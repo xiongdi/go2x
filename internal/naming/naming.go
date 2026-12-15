@@ -1,0 +1,335 @@
+// Package naming implements Go -> X identifier and module naming rules.
+package naming
+
+import (
+	"fmt"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+)
+
+// XKeywords is the exact keyword table of the X compiler
+// (src/cmd/compile/internal/syntax/x_scanner.x).
+var XKeywords = map[string]bool{
+	"alias": true, "and": true, "as": true, "break": true, "concurrently": true,
+	"const": true, "continue": true, "defer": true, "else": true, "export": true,
+	"extends": true, "extern": true, "false": true, "for": true, "function": true,
+	"if": true, "import": true, "in": true, "interface": true, "is": true,
+	"jump": true, "label": true, "let": true, "loop": true, "module": true,
+	"mutable": true, "nil": true, "not": true, "or": true, "private": true,
+	"public": true, "race": true, "return": true, "struct": true, "true": true,
+	"type": true, "wait": true, "when": true, "while": true,
+}
+
+// EscapeKeywords excludes contextual "in", which X accepts in member and
+// binding positions.
+var EscapeKeywords = func() map[string]bool {
+	m := make(map[string]bool, len(XKeywords))
+	for k := range XKeywords {
+		if k != "in" {
+			m[k] = true
+		}
+	}
+	return m
+}()
+
+var BuiltinTypeNames = map[string]bool{
+	"bool": true, "byte": true, "complex64": true, "complex128": true,
+	"error": true, "float32": true, "float64": true, "int": true,
+	"int8": true, "int16": true, "int32": true, "int64": true,
+	"rune": true, "string": true, "uint": true, "uint8": true,
+	"uint16": true, "uint32": true, "uint64": true, "uintptr": true,
+	"any": true,
+}
+
+var BuiltinFuncs = map[string]bool{
+	"append": true, "cap": true, "clear": true, "close": true,
+	"complex": true, "copy": true, "delete": true, "imag": true,
+	"len": true, "make": true, "max": true, "min": true,
+	"new": true, "panic": true, "print": true, "println": true,
+	"real": true, "recover": true,
+}
+
+var BuiltinTypeMap = map[string]string{
+	"bool":       "boolean",
+	"int":        "integer",
+	"rune":       "character",
+	"float64":    "float",
+	"complex64":  "complex32",
+	"complex128": "complex64",
+	"error":      "Error",
+	"any":        "any",
+	"byte":       "byte",
+	"string":     "string",
+	"uint":       "uint",
+	"uint8":      "uint8",
+	"uint16":     "uint16",
+	"uint32":     "uint32",
+	"uint64":     "uint64",
+	"uintptr":    "uintptr",
+	"int8":       "int8",
+	"int16":      "int16",
+	"int32":      "int32",
+	"int64":      "int64",
+	"float32":    "float32",
+}
+
+var ReservedTypeNames = map[string]string{
+	"Error":     "ErrorValue",
+	"Float":     "FloatValue",
+	"String":    "StringValue",
+	"Integer":   "IntegerValue",
+	"Boolean":   "BooleanValue",
+	"Character": "CharacterValue",
+	"Unit":      "UnitType",
+	"Any":       "AnyType",
+	"Never":     "NeverType",
+	"Dynamic":   "DynamicType",
+}
+
+func isASCIIUpper(r rune) bool { return r >= 'A' && r <= 'Z' }
+func isASCIILower(r rune) bool { return r >= 'a' && r <= 'z' }
+func isASCIIDigit(r rune) bool { return r >= '0' && r <= '9' }
+
+func isASCIIUpperByte(b byte) bool { return b >= 'A' && b <= 'Z' }
+
+func isPyWordRune(r rune) bool {
+	return unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_'
+}
+
+// pyIsUpper mirrors Python's str.isupper(): true when there is at least one
+// cased character and no lowercase characters.
+func pyIsUpper(s string) bool {
+	has := false
+	for _, r := range s {
+		if unicode.IsLower(r) {
+			return false
+		}
+		if unicode.IsUpper(r) || unicode.IsTitle(r) {
+			has = true
+		}
+	}
+	return has
+}
+
+// FirstRuneIsUpper mirrors Python's s[:1].isupper().
+func FirstRuneIsUpper(s string) bool {
+	if s == "" {
+		return false
+	}
+	r, _ := utf8.DecodeRuneInString(s)
+	return unicode.IsUpper(r) || unicode.IsTitle(r)
+}
+
+// PyIsUpper exports Python-style str.isupper for identifier checks.
+func PyIsUpper(s string) bool { return pyIsUpper(s) }
+
+// Snake encodes CamelCase / acronyms to snake_case.
+func Snake(name string) string {
+	if name == "" {
+		return name
+	}
+	rs := []rune(name)
+	n := len(rs)
+	var parts []string
+	for i := 0; i < n; {
+		start := i
+		matched := -1
+		// [A-Z]+(?![a-z])
+		if isASCIIUpper(rs[i]) {
+			j := i
+			for j < n && isASCIIUpper(rs[j]) {
+				j++
+			}
+			runLen := j - i
+			if runLen > 0 {
+				if j == n || !isASCIILower(rs[j]) {
+					matched = runLen
+				} else if runLen > 1 {
+					matched = runLen - 1
+				}
+			}
+		}
+		if matched < 0 {
+			// [A-Z][a-z0-9]*
+			if isASCIIUpper(rs[i]) {
+				j := i + 1
+				for j < n && (isASCIILower(rs[j]) || isASCIIDigit(rs[j])) {
+					j++
+				}
+				matched = j - i
+			} else if isASCIILower(rs[i]) || isASCIIDigit(rs[i]) {
+				// [a-z0-9]+
+				j := i
+				for j < n && (isASCIILower(rs[j]) || isASCIIDigit(rs[j])) {
+					j++
+				}
+				matched = j - i
+			} else if unicode.IsLetter(rs[i]) {
+				// [^\W\d_][\w]*
+				j := i + 1
+				for j < n && isPyWordRune(rs[j]) {
+					j++
+				}
+				matched = j - i
+			}
+		}
+		if matched > 0 {
+			parts = append(parts, string(rs[start:start+matched]))
+			i = start + matched
+		} else {
+			i++
+		}
+	}
+	var merged []string
+	for _, tok := range parts {
+		if len(merged) > 0 && utf8.RuneCountInString(tok) == 1 {
+			r, _ := utf8.DecodeRuneInString(tok)
+			if unicode.IsUpper(r) && !unicode.IsLower(r) {
+				last, _ := utf8.DecodeLastRuneInString(merged[len(merged)-1])
+				if unicode.IsLower(last) {
+					merged[len(merged)-1] += tok
+					continue
+				}
+			}
+		}
+		merged = append(merged, tok)
+	}
+	joined := strings.Join(merged, "_")
+	// re.sub(r"(?<=[A-Z])(?=_[0-9])_", "", joined)
+	var b strings.Builder
+	for idx := 0; idx < len(joined); idx++ {
+		if joined[idx] == '_' && idx > 0 && idx+1 < len(joined) &&
+			isASCIIUpperByte(joined[idx-1]) && joined[idx+1] >= '0' && joined[idx+1] <= '9' {
+			continue
+		}
+		b.WriteByte(joined[idx])
+	}
+	joined = strings.ToLower(b.String())
+	// re.sub(r"_+", "_", ...).strip("_")
+	var out strings.Builder
+	prevUnderscore := false
+	for _, r := range joined {
+		if r == '_' {
+			if prevUnderscore {
+				continue
+			}
+			prevUnderscore = true
+		} else {
+			prevUnderscore = false
+		}
+		out.WriteRune(r)
+	}
+	text := strings.Trim(out.String(), "_")
+	if text == "" {
+		return strings.ToLower(name)
+	}
+	return text
+}
+
+func Shouting(name string) string {
+	return strings.ToUpper(Snake(name))
+}
+
+func Pascal(name string) string {
+	if name == "" {
+		return name
+	}
+	stripped := strings.TrimLeft(name, "_")
+	if stripped == "" {
+		return "_"
+	}
+	r, size := utf8.DecodeRuneInString(stripped)
+	return strings.ToUpper(string(r)) + stripped[size:]
+}
+
+func TypeXName(goName string) string {
+	p := Pascal(goName)
+	if FirstRuneIsUpper(goName) {
+		if v, ok := ReservedTypeNames[p]; ok {
+			p = v
+		}
+	}
+	return SafeIdent(p)
+}
+
+func SafeIdent(name string) string {
+	if EscapeKeywords[name] {
+		return name + "_"
+	}
+	if name == "" {
+		return "_"
+	}
+	r, _ := utf8.DecodeRuneInString(name)
+	if unicode.IsDigit(r) {
+		return "_" + name
+	}
+	return name
+}
+
+func ModuleAlias(path string) string {
+	last := path
+	if idx := strings.LastIndex(last, "/"); idx >= 0 {
+		last = last[idx+1:]
+	}
+	var b strings.Builder
+	for _, r := range last {
+		if (r >= '0' && r <= '9') || (r >= 'A' && r <= 'Z') || (r >= 'a' && r <= 'z') || r == '_' {
+			b.WriteRune(r)
+		} else {
+			b.WriteByte('_')
+		}
+	}
+	last = b.String()
+	if EscapeKeywords[last] {
+		return last + "_"
+	}
+	if last == "" {
+		return "pkg"
+	}
+	return last
+}
+
+func SnakeKind(kind, goName string) string {
+	switch kind {
+	case "type":
+		return TypeXName(goName)
+	case "const":
+		return SafeIdent(Shouting(goName))
+	case "method", "field":
+		return Snake(goName)
+	default:
+		return SafeIdent(Snake(goName))
+	}
+}
+
+// UniqueNames allocates unique names in a namespace by appending _1, _2, ...
+type UniqueNames struct {
+	Used map[string]bool
+}
+
+func NewUniqueNames(reserved map[string]bool) *UniqueNames {
+	u := &UniqueNames{Used: make(map[string]bool)}
+	for k := range reserved {
+		u.Used[k] = true
+	}
+	return u
+}
+
+func (u *UniqueNames) Reserve(name string) {
+	u.Used[name] = true
+}
+
+func (u *UniqueNames) Fresh(desired string) string {
+	if !u.Used[desired] {
+		u.Used[desired] = true
+		return desired
+	}
+	i := 1
+	for u.Used[fmt.Sprintf("%s_%d", desired, i)] {
+		i++
+	}
+	name := fmt.Sprintf("%s_%d", desired, i)
+	u.Used[name] = true
+	return name
+}

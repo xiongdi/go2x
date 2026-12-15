@@ -1,0 +1,3639 @@
+{
+  "patches": [
+    {
+      "source": "src/cmd/compile/internal/syntax/error_test.go",
+      "target": "src/cmd/compile/internal/syntax/error_test.x",
+      "file": "src/cmd/compile/internal/syntax/error_test.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/syntax/parser_test.go",
+      "target": "src/cmd/compile/internal/syntax/parser_test.x",
+      "file": "src/cmd/compile/internal/syntax/parser_test.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/syntax/scanner_test.go",
+      "target": "src/cmd/compile/internal/syntax/scanner_test.x",
+      "file": "src/cmd/compile/internal/syntax/scanner_test.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/syntax/testdata/chans.go",
+      "target": "src/cmd/compile/internal/syntax/testdata/chans.x",
+      "file": "src/cmd/compile/internal/syntax/testdata/chans.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/syntax/testdata/fallthrough.go",
+      "target": "src/cmd/compile/internal/syntax/testdata/fallthrough.x",
+      "file": "src/cmd/compile/internal/syntax/testdata/fallthrough.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/syntax/testdata/interface.go",
+      "target": "src/cmd/compile/internal/syntax/testdata/interface.x",
+      "file": "src/cmd/compile/internal/syntax/testdata/interface.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/syntax/testdata/issue20789.go",
+      "target": "src/cmd/compile/internal/syntax/testdata/issue20789.x",
+      "file": "src/cmd/compile/internal/syntax/testdata/issue20789.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/syntax/testdata/issue23385.go",
+      "target": "src/cmd/compile/internal/syntax/testdata/issue23385.x",
+      "file": "src/cmd/compile/internal/syntax/testdata/issue23385.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/syntax/testdata/issue23434.go",
+      "target": "src/cmd/compile/internal/syntax/testdata/issue23434.x",
+      "file": "src/cmd/compile/internal/syntax/testdata/issue23434.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/syntax/testdata/issue31092.go",
+      "target": "src/cmd/compile/internal/syntax/testdata/issue31092.x",
+      "file": "src/cmd/compile/internal/syntax/testdata/issue31092.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/syntax/testdata/issue43527.go",
+      "target": "src/cmd/compile/internal/syntax/testdata/issue43527.x",
+      "file": "src/cmd/compile/internal/syntax/testdata/issue43527.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/syntax/testdata/issue43674.go",
+      "target": "src/cmd/compile/internal/syntax/testdata/issue43674.x",
+      "file": "src/cmd/compile/internal/syntax/testdata/issue43674.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/syntax/testdata/issue46558.go",
+      "target": "src/cmd/compile/internal/syntax/testdata/issue46558.x",
+      "file": "src/cmd/compile/internal/syntax/testdata/issue46558.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/syntax/testdata/issue47704.go",
+      "target": "src/cmd/compile/internal/syntax/testdata/issue47704.x",
+      "file": "src/cmd/compile/internal/syntax/testdata/issue47704.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/syntax/testdata/issue48382.go",
+      "target": "src/cmd/compile/internal/syntax/testdata/issue48382.x",
+      "file": "src/cmd/compile/internal/syntax/testdata/issue48382.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/syntax/testdata/issue49205.go",
+      "target": "src/cmd/compile/internal/syntax/testdata/issue49205.x",
+      "file": "src/cmd/compile/internal/syntax/testdata/issue49205.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/syntax/testdata/issue49482.go",
+      "target": "src/cmd/compile/internal/syntax/testdata/issue49482.x",
+      "file": "src/cmd/compile/internal/syntax/testdata/issue49482.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/syntax/testdata/issue52391.go",
+      "target": "src/cmd/compile/internal/syntax/testdata/issue52391.x",
+      "file": "src/cmd/compile/internal/syntax/testdata/issue52391.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/syntax/testdata/issue56022.go",
+      "target": "src/cmd/compile/internal/syntax/testdata/issue56022.x",
+      "file": "src/cmd/compile/internal/syntax/testdata/issue56022.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/syntax/testdata/issue60599.go",
+      "target": "src/cmd/compile/internal/syntax/testdata/issue60599.x",
+      "file": "src/cmd/compile/internal/syntax/testdata/issue60599.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/syntax/testdata/issue63835.go",
+      "target": "src/cmd/compile/internal/syntax/testdata/issue63835.x",
+      "file": "src/cmd/compile/internal/syntax/testdata/issue63835.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/syntax/testdata/issue65790.go",
+      "target": "src/cmd/compile/internal/syntax/testdata/issue65790.x",
+      "file": "src/cmd/compile/internal/syntax/testdata/issue65790.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/syntax/testdata/issue68589.go",
+      "target": "src/cmd/compile/internal/syntax/testdata/issue68589.x",
+      "file": "src/cmd/compile/internal/syntax/testdata/issue68589.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/syntax/testdata/issue69506.go",
+      "target": "src/cmd/compile/internal/syntax/testdata/issue69506.x",
+      "file": "src/cmd/compile/internal/syntax/testdata/issue69506.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/syntax/testdata/issue70957.go",
+      "target": "src/cmd/compile/internal/syntax/testdata/issue70957.x",
+      "file": "src/cmd/compile/internal/syntax/testdata/issue70957.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/syntax/testdata/issue70974.go",
+      "target": "src/cmd/compile/internal/syntax/testdata/issue70974.x",
+      "file": "src/cmd/compile/internal/syntax/testdata/issue70974.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/syntax/testdata/linalg.go",
+      "target": "src/cmd/compile/internal/syntax/testdata/linalg.x",
+      "file": "src/cmd/compile/internal/syntax/testdata/linalg.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/syntax/testdata/map.go",
+      "target": "src/cmd/compile/internal/syntax/testdata/map.x",
+      "file": "src/cmd/compile/internal/syntax/testdata/map.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/syntax/testdata/map2.go",
+      "target": "src/cmd/compile/internal/syntax/testdata/map2.x",
+      "file": "src/cmd/compile/internal/syntax/testdata/map2.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/syntax/testdata/sample.go",
+      "target": "src/cmd/compile/internal/syntax/testdata/sample.x",
+      "file": "src/cmd/compile/internal/syntax/testdata/sample.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/syntax/testdata/slices.go",
+      "target": "src/cmd/compile/internal/syntax/testdata/slices.x",
+      "file": "src/cmd/compile/internal/syntax/testdata/slices.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/syntax/testdata/smoketest.go",
+      "target": "src/cmd/compile/internal/syntax/testdata/smoketest.x",
+      "file": "src/cmd/compile/internal/syntax/testdata/smoketest.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/syntax/testdata/tparams.go",
+      "target": "src/cmd/compile/internal/syntax/testdata/tparams.x",
+      "file": "src/cmd/compile/internal/syntax/testdata/tparams.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/syntax/testdata/typeset.go",
+      "target": "src/cmd/compile/internal/syntax/testdata/typeset.x",
+      "file": "src/cmd/compile/internal/syntax/testdata/typeset.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/types2/api_test.go",
+      "target": "src/cmd/compile/internal/types2/api_test.x",
+      "file": "src/cmd/compile/internal/types2/api_test.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/types2/check_test.go",
+      "target": "src/cmd/compile/internal/types2/check_test.x",
+      "file": "src/cmd/compile/internal/types2/check_test.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/types2/issues_test.go",
+      "target": "src/cmd/compile/internal/types2/issues_test.x",
+      "file": "src/cmd/compile/internal/types2/issues_test.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/types2/resolver_test.go",
+      "target": "src/cmd/compile/internal/types2/resolver_test.x",
+      "file": "src/cmd/compile/internal/types2/resolver_test.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/types2/sizes_test.go",
+      "target": "src/cmd/compile/internal/types2/sizes_test.x",
+      "file": "src/cmd/compile/internal/types2/sizes_test.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/types2/stdlib_test.go",
+      "target": "src/cmd/compile/internal/types2/stdlib_test.x",
+      "file": "src/cmd/compile/internal/types2/stdlib_test.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/types2/testdata/local/issue47996.go",
+      "target": "src/cmd/compile/internal/types2/testdata/local/issue47996.x",
+      "file": "src/cmd/compile/internal/types2/testdata/local/issue47996.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/types2/testdata/local/issue68183.go",
+      "target": "src/cmd/compile/internal/types2/testdata/local/issue68183.x",
+      "file": "src/cmd/compile/internal/types2/testdata/local/issue68183.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/types2/testdata/local/issue71254.go",
+      "target": "src/cmd/compile/internal/types2/testdata/local/issue71254.x",
+      "file": "src/cmd/compile/internal/types2/testdata/local/issue71254.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/types2/testdata/manual.go",
+      "target": "src/cmd/compile/internal/types2/testdata/manual.x",
+      "file": "src/cmd/compile/internal/types2/testdata/manual.x"
+    },
+    {
+      "source": "src/cmd/cover/testdata/ranges/ranges.go",
+      "target": "src/cmd/cover/testdata/ranges/ranges.x",
+      "file": "src/cmd/cover/testdata/ranges/ranges.x"
+    },
+    {
+      "source": "src/cmd/go/internal/modindex/testdata/ignore_non_source/b.go",
+      "target": "src/cmd/x/internal/modindex/testdata/ignore_non_source/b.x",
+      "file": "src/cmd/x/internal/modindex/testdata/ignore_non_source/b.x"
+    },
+    {
+      "source": "src/crypto/internal/fips140test/entropy_test.go",
+      "target": "src/crypto/internal/fips140test/entropy_test.x",
+      "file": "src/crypto/internal/fips140test/entropy_test.x"
+    },
+    {
+      "source": "src/internal/trace/testdata/testprog/gc-stress.go",
+      "target": "src/internal/trace/testdata/testprog/gc-stress.x",
+      "file": "src/internal/trace/testdata/testprog/gc-stress.x"
+    },
+    {
+      "source": "src/internal/trace/trace_test.go",
+      "target": "src/internal/trace/trace_test.x",
+      "file": "src/internal/trace/trace_test.x"
+    },
+    {
+      "source": "src/internal/types/errors/codes_test.go",
+      "target": "src/internal/types/errors/codes_test.x",
+      "file": "src/internal/types/errors/codes_test.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/blank.go",
+      "target": "src/internal/types/testdata/check/blank.x",
+      "file": "src/internal/types/testdata/check/blank.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/builtins0.go",
+      "target": "src/internal/types/testdata/check/builtins0.x",
+      "file": "src/internal/types/testdata/check/builtins0.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/builtins1.go",
+      "target": "src/internal/types/testdata/check/builtins1.x",
+      "file": "src/internal/types/testdata/check/builtins1.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/chans.go",
+      "target": "src/internal/types/testdata/check/chans.x",
+      "file": "src/internal/types/testdata/check/chans.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/compliterals.go",
+      "target": "src/internal/types/testdata/check/compliterals.x",
+      "file": "src/internal/types/testdata/check/compliterals.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/const0.go",
+      "target": "src/internal/types/testdata/check/const0.x",
+      "file": "src/internal/types/testdata/check/const0.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/const1.go",
+      "target": "src/internal/types/testdata/check/const1.x",
+      "file": "src/internal/types/testdata/check/const1.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/constdecl.go",
+      "target": "src/internal/types/testdata/check/constdecl.x",
+      "file": "src/internal/types/testdata/check/constdecl.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/conversions0.go",
+      "target": "src/internal/types/testdata/check/conversions0.x",
+      "file": "src/internal/types/testdata/check/conversions0.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/conversions1.go",
+      "target": "src/internal/types/testdata/check/conversions1.x",
+      "file": "src/internal/types/testdata/check/conversions1.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/cycles0.go",
+      "target": "src/internal/types/testdata/check/cycles0.x",
+      "file": "src/internal/types/testdata/check/cycles0.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/cycles1.go",
+      "target": "src/internal/types/testdata/check/cycles1.x",
+      "file": "src/internal/types/testdata/check/cycles1.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/cycles2.go",
+      "target": "src/internal/types/testdata/check/cycles2.x",
+      "file": "src/internal/types/testdata/check/cycles2.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/cycles3.go",
+      "target": "src/internal/types/testdata/check/cycles3.x",
+      "file": "src/internal/types/testdata/check/cycles3.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/cycles4.go",
+      "target": "src/internal/types/testdata/check/cycles4.x",
+      "file": "src/internal/types/testdata/check/cycles4.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/cycles5.go",
+      "target": "src/internal/types/testdata/check/cycles5.x",
+      "file": "src/internal/types/testdata/check/cycles5.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/cycles6.go",
+      "target": "src/internal/types/testdata/check/cycles6.x",
+      "file": "src/internal/types/testdata/check/cycles6.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/decls0.go",
+      "target": "src/internal/types/testdata/check/decls0.x",
+      "file": "src/internal/types/testdata/check/decls0.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/decls1.go",
+      "target": "src/internal/types/testdata/check/decls1.x",
+      "file": "src/internal/types/testdata/check/decls1.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/decls2/decls2a.go",
+      "target": "src/internal/types/testdata/check/decls2/decls2a.x",
+      "file": "src/internal/types/testdata/check/decls2/decls2a.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/decls2/decls2b.go",
+      "target": "src/internal/types/testdata/check/decls2/decls2b.x",
+      "file": "src/internal/types/testdata/check/decls2/decls2b.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/decls3.go",
+      "target": "src/internal/types/testdata/check/decls3.x",
+      "file": "src/internal/types/testdata/check/decls3.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/decls4.go",
+      "target": "src/internal/types/testdata/check/decls4.x",
+      "file": "src/internal/types/testdata/check/decls4.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/decls5.go",
+      "target": "src/internal/types/testdata/check/decls5.x",
+      "file": "src/internal/types/testdata/check/decls5.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/doubled_labels.go",
+      "target": "src/internal/types/testdata/check/doubled_labels.x",
+      "file": "src/internal/types/testdata/check/doubled_labels.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/errors.go",
+      "target": "src/internal/types/testdata/check/errors.x",
+      "file": "src/internal/types/testdata/check/errors.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/expr0.go",
+      "target": "src/internal/types/testdata/check/expr0.x",
+      "file": "src/internal/types/testdata/check/expr0.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/expr1.go",
+      "target": "src/internal/types/testdata/check/expr1.x",
+      "file": "src/internal/types/testdata/check/expr1.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/expr2.go",
+      "target": "src/internal/types/testdata/check/expr2.x",
+      "file": "src/internal/types/testdata/check/expr2.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/expr3.go",
+      "target": "src/internal/types/testdata/check/expr3.x",
+      "file": "src/internal/types/testdata/check/expr3.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/funcinference.go",
+      "target": "src/internal/types/testdata/check/funcinference.x",
+      "file": "src/internal/types/testdata/check/funcinference.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/go1_12.go",
+      "target": "src/internal/types/testdata/check/go1_12.x",
+      "file": "src/internal/types/testdata/check/go1_12.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/go1_13.go",
+      "target": "src/internal/types/testdata/check/go1_13.x",
+      "file": "src/internal/types/testdata/check/go1_13.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/go1_16.go",
+      "target": "src/internal/types/testdata/check/go1_16.x",
+      "file": "src/internal/types/testdata/check/go1_16.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/go1_19.go",
+      "target": "src/internal/types/testdata/check/go1_19.x",
+      "file": "src/internal/types/testdata/check/go1_19.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/go1_19_20.go",
+      "target": "src/internal/types/testdata/check/go1_19_20.x",
+      "file": "src/internal/types/testdata/check/go1_19_20.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/go1_20_19.go",
+      "target": "src/internal/types/testdata/check/go1_20_19.x",
+      "file": "src/internal/types/testdata/check/go1_20_19.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/go1_21_19.go",
+      "target": "src/internal/types/testdata/check/go1_21_19.x",
+      "file": "src/internal/types/testdata/check/go1_21_19.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/go1_21_22.go",
+      "target": "src/internal/types/testdata/check/go1_21_22.x",
+      "file": "src/internal/types/testdata/check/go1_21_22.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/go1_22_21.go",
+      "target": "src/internal/types/testdata/check/go1_22_21.x",
+      "file": "src/internal/types/testdata/check/go1_22_21.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/go1_25.go",
+      "target": "src/internal/types/testdata/check/go1_25.x",
+      "file": "src/internal/types/testdata/check/go1_25.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/go1_8.go",
+      "target": "src/internal/types/testdata/check/go1_8.x",
+      "file": "src/internal/types/testdata/check/go1_8.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/go1_xx_19.go",
+      "target": "src/internal/types/testdata/check/go1_xx_19.x",
+      "file": "src/internal/types/testdata/check/go1_xx_19.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/gotos.go",
+      "target": "src/internal/types/testdata/check/gotos.x",
+      "file": "src/internal/types/testdata/check/gotos.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/importC.go",
+      "target": "src/internal/types/testdata/check/importC.x",
+      "file": "src/internal/types/testdata/check/importC.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/importdecl0/importdecl0a.go",
+      "target": "src/internal/types/testdata/check/importdecl0/importdecl0a.x",
+      "file": "src/internal/types/testdata/check/importdecl0/importdecl0a.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/importdecl0/importdecl0b.go",
+      "target": "src/internal/types/testdata/check/importdecl0/importdecl0b.x",
+      "file": "src/internal/types/testdata/check/importdecl0/importdecl0b.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/importdecl1/importdecl1a.go",
+      "target": "src/internal/types/testdata/check/importdecl1/importdecl1a.x",
+      "file": "src/internal/types/testdata/check/importdecl1/importdecl1a.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/importdecl1/importdecl1b.go",
+      "target": "src/internal/types/testdata/check/importdecl1/importdecl1b.x",
+      "file": "src/internal/types/testdata/check/importdecl1/importdecl1b.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/init0.go",
+      "target": "src/internal/types/testdata/check/init0.x",
+      "file": "src/internal/types/testdata/check/init0.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/init1.go",
+      "target": "src/internal/types/testdata/check/init1.x",
+      "file": "src/internal/types/testdata/check/init1.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/init2.go",
+      "target": "src/internal/types/testdata/check/init2.x",
+      "file": "src/internal/types/testdata/check/init2.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/issue25008/issue25008a.go",
+      "target": "src/internal/types/testdata/check/issue25008/issue25008a.x",
+      "file": "src/internal/types/testdata/check/issue25008/issue25008a.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/issue25008/issue25008b.go",
+      "target": "src/internal/types/testdata/check/issue25008/issue25008b.x",
+      "file": "src/internal/types/testdata/check/issue25008/issue25008b.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/issue70974.go",
+      "target": "src/internal/types/testdata/check/issue70974.x",
+      "file": "src/internal/types/testdata/check/issue70974.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/issues0.go",
+      "target": "src/internal/types/testdata/check/issues0.x",
+      "file": "src/internal/types/testdata/check/issues0.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/issues1.go",
+      "target": "src/internal/types/testdata/check/issues1.x",
+      "file": "src/internal/types/testdata/check/issues1.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/labels.go",
+      "target": "src/internal/types/testdata/check/labels.x",
+      "file": "src/internal/types/testdata/check/labels.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/linalg.go",
+      "target": "src/internal/types/testdata/check/linalg.x",
+      "file": "src/internal/types/testdata/check/linalg.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/literals.go",
+      "target": "src/internal/types/testdata/check/literals.x",
+      "file": "src/internal/types/testdata/check/literals.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/lookup1.go",
+      "target": "src/internal/types/testdata/check/lookup1.x",
+      "file": "src/internal/types/testdata/check/lookup1.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/lookup2.go",
+      "target": "src/internal/types/testdata/check/lookup2.x",
+      "file": "src/internal/types/testdata/check/lookup2.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/main0.go",
+      "target": "src/internal/types/testdata/check/main0.x",
+      "file": "src/internal/types/testdata/check/main0.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/main1.go",
+      "target": "src/internal/types/testdata/check/main1.x",
+      "file": "src/internal/types/testdata/check/main1.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/map0.go",
+      "target": "src/internal/types/testdata/check/map0.x",
+      "file": "src/internal/types/testdata/check/map0.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/map1.go",
+      "target": "src/internal/types/testdata/check/map1.x",
+      "file": "src/internal/types/testdata/check/map1.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/methodsets.go",
+      "target": "src/internal/types/testdata/check/methodsets.x",
+      "file": "src/internal/types/testdata/check/methodsets.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/shifts.go",
+      "target": "src/internal/types/testdata/check/shifts.x",
+      "file": "src/internal/types/testdata/check/shifts.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/slices.go",
+      "target": "src/internal/types/testdata/check/slices.x",
+      "file": "src/internal/types/testdata/check/slices.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/stmt0.go",
+      "target": "src/internal/types/testdata/check/stmt0.x",
+      "file": "src/internal/types/testdata/check/stmt0.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/stmt1.go",
+      "target": "src/internal/types/testdata/check/stmt1.x",
+      "file": "src/internal/types/testdata/check/stmt1.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/typeinference.go",
+      "target": "src/internal/types/testdata/check/typeinference.x",
+      "file": "src/internal/types/testdata/check/typeinference.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/typeinst0.go",
+      "target": "src/internal/types/testdata/check/typeinst0.x",
+      "file": "src/internal/types/testdata/check/typeinst0.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/typeinst1.go",
+      "target": "src/internal/types/testdata/check/typeinst1.x",
+      "file": "src/internal/types/testdata/check/typeinst1.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/typeinstcycles.go",
+      "target": "src/internal/types/testdata/check/typeinstcycles.x",
+      "file": "src/internal/types/testdata/check/typeinstcycles.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/typeparams.go",
+      "target": "src/internal/types/testdata/check/typeparams.x",
+      "file": "src/internal/types/testdata/check/typeparams.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/unions.go",
+      "target": "src/internal/types/testdata/check/unions.x",
+      "file": "src/internal/types/testdata/check/unions.x"
+    },
+    {
+      "source": "src/internal/types/testdata/check/vardecl.go",
+      "target": "src/internal/types/testdata/check/vardecl.x",
+      "file": "src/internal/types/testdata/check/vardecl.x"
+    },
+    {
+      "source": "src/internal/types/testdata/examples/constraints.go",
+      "target": "src/internal/types/testdata/examples/constraints.x",
+      "file": "src/internal/types/testdata/examples/constraints.x"
+    },
+    {
+      "source": "src/internal/types/testdata/examples/functions.go",
+      "target": "src/internal/types/testdata/examples/functions.x",
+      "file": "src/internal/types/testdata/examples/functions.x"
+    },
+    {
+      "source": "src/internal/types/testdata/examples/inference.go",
+      "target": "src/internal/types/testdata/examples/inference.x",
+      "file": "src/internal/types/testdata/examples/inference.x"
+    },
+    {
+      "source": "src/internal/types/testdata/examples/inference2.go",
+      "target": "src/internal/types/testdata/examples/inference2.x",
+      "file": "src/internal/types/testdata/examples/inference2.x"
+    },
+    {
+      "source": "src/internal/types/testdata/examples/methods.go",
+      "target": "src/internal/types/testdata/examples/methods.x",
+      "file": "src/internal/types/testdata/examples/methods.x"
+    },
+    {
+      "source": "src/internal/types/testdata/examples/operations.go",
+      "target": "src/internal/types/testdata/examples/operations.x",
+      "file": "src/internal/types/testdata/examples/operations.x"
+    },
+    {
+      "source": "src/internal/types/testdata/examples/types.go",
+      "target": "src/internal/types/testdata/examples/types.x",
+      "file": "src/internal/types/testdata/examples/types.x"
+    },
+    {
+      "source": "src/internal/types/testdata/examples/typesets.go",
+      "target": "src/internal/types/testdata/examples/typesets.x",
+      "file": "src/internal/types/testdata/examples/typesets.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue20583.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue20583.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue20583.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue23203a.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue23203a.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue23203a.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue23203b.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue23203b.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue23203b.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue25838.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue25838.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue25838.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue26390.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue26390.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue26390.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue28251.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue28251.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue28251.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue3117.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue3117.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue3117.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue39634.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue39634.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue39634.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue39664.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue39664.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue39664.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue39680.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue39680.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue39680.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue39693.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue39693.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue39693.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue39699.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue39699.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue39699.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue39711.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue39711.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue39711.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue39723.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue39723.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue39723.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue39725.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue39725.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue39725.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue39754.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue39754.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue39754.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue39755.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue39755.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue39755.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue39768.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue39768.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue39768.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue39938.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue39938.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue39938.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue39948.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue39948.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue39948.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue39976.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue39976.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue39976.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue39982.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue39982.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue39982.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue40038.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue40038.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue40038.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue40056.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue40056.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue40056.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue40057.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue40057.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue40057.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue40301.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue40301.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue40301.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue40350.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue40350.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue40350.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue40684.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue40684.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue40684.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue40789.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue40789.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue40789.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue41124.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue41124.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue41124.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue41176.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue41176.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue41176.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue42695.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue42695.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue42695.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue42758.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue42758.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue42758.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue42881.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue42881.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue42881.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue42987.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue42987.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue42987.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue43056.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue43056.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue43056.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue43087.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue43087.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue43087.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue43109.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue43109.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue43109.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue43110.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue43110.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue43110.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue43124.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue43124.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue43124.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue43190.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue43190.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue43190.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue43527.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue43527.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue43527.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue43671.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue43671.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue43671.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue44688.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue44688.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue44688.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue44799.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue44799.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue44799.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue45114.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue45114.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue45114.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue45548.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue45548.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue45548.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue45550.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue45550.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue45550.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue45635.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue45635.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue45635.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue45639.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue45639.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue45639.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue45920.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue45920.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue45920.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue45985.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue45985.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue45985.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue46090.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue46090.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue46090.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue46275.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue46275.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue46275.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue46403.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue46403.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue46403.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue46404.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue46404.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue46404.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue46461.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue46461.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue46461.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue46583.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue46583.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue46583.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue47031.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue47031.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue47031.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue47115.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue47115.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue47115.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue47127.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue47127.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue47127.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue47411.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue47411.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue47411.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue47747.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue47747.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue47747.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue47796.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue47796.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue47796.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue47818.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue47818.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue47818.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue47887.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue47887.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue47887.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue47968.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue47968.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue47968.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue48008.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue48008.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue48008.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue48018.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue48018.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue48018.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue48048.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue48048.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue48048.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue48082.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue48082.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue48082.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue48083.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue48083.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue48083.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue48136.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue48136.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue48136.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue48234.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue48234.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue48234.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue48312.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue48312.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue48312.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue48472.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue48472.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue48472.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue48529.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue48529.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue48529.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue48582.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue48582.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue48582.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue48619.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue48619.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue48619.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue48656.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue48656.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue48656.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue48695.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue48695.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue48695.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue48703.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue48703.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue48703.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue48712.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue48712.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue48712.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue48819.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue48819.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue48819.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue48827.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue48827.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue48827.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue48951.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue48951.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue48951.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue48962.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue48962.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue48962.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue48974.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue48974.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue48974.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue49003.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue49003.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue49003.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue49005.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue49005.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue49005.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue49043.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue49043.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue49043.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue49112.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue49112.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue49112.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue49179.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue49179.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue49179.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue49242.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue49242.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue49242.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue49247.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue49247.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue49247.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue49276.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue49276.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue49276.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue49296.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue49296.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue49296.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue49439.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue49439.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue49439.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue49482.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue49482.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue49482.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue49541.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue49541.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue49541.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue49579.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue49579.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue49579.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue49592.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue49592.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue49592.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue49602.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue49602.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue49602.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue49705.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue49705.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue49705.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue49735.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue49735.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue49735.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue49736.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue49736.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue49736.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue49739.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue49739.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue49739.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue49864.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue49864.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue49864.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue50259.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue50259.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue50259.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue50276.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue50276.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue50276.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue50281.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue50281.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue50281.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue50321.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue50321.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue50321.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue50372.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue50372.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue50372.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue50417.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue50417.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue50417.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue50426.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue50426.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue50426.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue50427a.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue50427a.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue50427a.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue50427b.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue50427b.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue50427b.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue50450.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue50450.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue50450.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue50516.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue50516.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue50516.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue50646.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue50646.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue50646.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue50729.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue50729.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue50729.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue50729b.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue50729b.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue50729b.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue50755.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue50755.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue50755.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue50779.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue50779.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue50779.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue50782.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue50782.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue50782.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue50816.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue50816.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue50816.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue50833.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue50833.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue50833.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue50912.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue50912.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue50912.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue50918.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue50918.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue50918.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue50929.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue50929.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue50929.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue50965.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue50965.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue50965.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue51025.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue51025.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue51025.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue51048.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue51048.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue51048.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue51139.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue51139.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue51139.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue51145.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue51145.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue51145.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue51158.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue51158.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue51158.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue51229.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue51229.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue51229.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue51232.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue51232.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue51232.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue51233.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue51233.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue51233.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue51257.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue51257.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue51257.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue51335.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue51335.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue51335.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue51339.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue51339.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue51339.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue51360.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue51360.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue51360.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue51376.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue51376.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue51376.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue51386.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue51386.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue51386.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue51437.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue51437.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue51437.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue51472.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue51472.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue51472.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue51503.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue51503.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue51503.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue51509.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue51509.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue51509.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue51525.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue51525.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue51525.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue51533.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue51533.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue51533.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue51578.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue51578.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue51578.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue51593.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue51593.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue51593.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue51607.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue51607.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue51607.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue51610.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue51610.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue51610.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue51616.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue51616.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue51616.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue51658.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue51658.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue51658.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue51877.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue51877.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue51877.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue52031.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue52031.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue52031.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue52401.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue52401.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue52401.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue52529.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue52529.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue52529.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue52698.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue52698.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue52698.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue52915.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue52915.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue52915.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue53358.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue53358.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue53358.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue53535.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue53535.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue53535.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue53650.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue53650.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue53650.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue53692.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue53692.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue53692.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue54280.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue54280.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue54280.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue54405.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue54405.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue54405.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue54424.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue54424.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue54424.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue54942.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue54942.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue54942.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue56351.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue56351.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue56351.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue56425.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue56425.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue56425.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue56665.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue56665.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue56665.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue57155.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue57155.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue57155.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue57160.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue57160.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue57160.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue57192.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue57192.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue57192.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue57352.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue57352.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue57352.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue57486.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue57486.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue57486.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue57500.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue57500.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue57500.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue57522.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue57522.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue57522.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue58611.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue58611.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue58611.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue58612.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue58612.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue58612.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue58671.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue58671.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue58671.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue58742.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue58742.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue58742.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue59190.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue59190.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue59190.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue59207.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue59207.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue59207.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue59209.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue59209.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue59209.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue59338a.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue59338a.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue59338a.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue59338b.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue59338b.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue59338b.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue59371.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue59371.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue59371.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue59639.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue59639.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue59639.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue59740.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue59740.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue59740.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue59848.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue59848.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue59848.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue59890.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue59890.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue59890.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue59953.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue59953.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue59953.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue59956.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue59956.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue59956.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue59958.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue59958.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue59958.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue60346.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue60346.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue60346.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue60377.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue60377.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue60377.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue60434.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue60434.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue60434.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue60460.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue60460.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue60460.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue60500.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue60500.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue60500.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue60542.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue60542.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue60542.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue60556.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue60556.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue60556.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue60562.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue60562.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue60562.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue60688.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue60688.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue60688.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue60747.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue60747.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue60747.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue60906.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue60906.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue60906.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue60933.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue60933.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue60933.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue60946.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue60946.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue60946.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue61486.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue61486.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue61486.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue61685.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue61685.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue61685.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue61822.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue61822.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue61822.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue61879.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue61879.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue61879.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue61903.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue61903.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue61903.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue62157.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue62157.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue62157.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue63563.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue63563.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue63563.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue64406.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue64406.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue64406.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue64704.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue64704.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue64704.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue65344.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue65344.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue65344.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue65711.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue65711.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue65711.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue65854.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue65854.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue65854.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue66064.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue66064.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue66064.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue66285.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue66285.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue66285.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue66323.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue66323.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue66323.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue66751.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue66751.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue66751.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue66878.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue66878.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue66878.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue67547.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue67547.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue67547.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue67628.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue67628.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue67628.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue67683.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue67683.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue67683.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue67872.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue67872.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue67872.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue67962.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue67962.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue67962.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue6814.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue6814.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue6814.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue68162.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue68162.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue68162.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue68184.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue68184.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue68184.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue68903.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue68903.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue68903.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue68935.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue68935.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue68935.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue69576.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue69576.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue69576.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue6977.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue6977.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue6977.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue69955.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue69955.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue69955.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue70150.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue70150.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue70150.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue70417.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue70417.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue70417.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue70526.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue70526.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue70526.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue70549.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue70549.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue70549.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue71131.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue71131.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue71131.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue71198.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue71198.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue71198.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue71284.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue71284.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue71284.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue72936.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue72936.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue72936.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue73428.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue73428.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue73428.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue75194.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue75194.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue75194.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue75883.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue75883.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue75883.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue75885.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue75885.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue75885.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue75918.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue75918.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue75918.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue75986.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue75986.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue75986.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue76103.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue76103.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue76103.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue76220.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue76220.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue76220.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue76366.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue76366.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue76366.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue76383.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue76383.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue76383.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue76384.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue76384.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue76384.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue76478.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue76478.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue76478.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue77245.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue77245.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue77245.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue77382.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue77382.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue77382.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue77905.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue77905.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue77905.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue78163.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue78163.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue78163.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue78346.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue78346.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue78346.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue78483.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue78483.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue78483.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue78884.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue78884.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue78884.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue79265.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue79265.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue79265.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue79687.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue79687.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue79687.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue79832.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue79832.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue79832.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue79883.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue79883.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue79883.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue80042.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue80042.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue80042.x"
+    },
+    {
+      "source": "src/internal/types/testdata/fixedbugs/issue80172.go",
+      "target": "src/internal/types/testdata/fixedbugs/issue80172.x",
+      "file": "src/internal/types/testdata/fixedbugs/issue80172.x"
+    },
+    {
+      "source": "src/internal/types/testdata/spec/assignability.go",
+      "target": "src/internal/types/testdata/spec/assignability.x",
+      "file": "src/internal/types/testdata/spec/assignability.x"
+    },
+    {
+      "source": "src/internal/types/testdata/spec/comparable.go",
+      "target": "src/internal/types/testdata/spec/comparable.x",
+      "file": "src/internal/types/testdata/spec/comparable.x"
+    },
+    {
+      "source": "src/internal/types/testdata/spec/comparable1.19.go",
+      "target": "src/internal/types/testdata/spec/comparable1.19.x",
+      "file": "src/internal/types/testdata/spec/comparable1.19.x"
+    },
+    {
+      "source": "src/internal/types/testdata/spec/comparisons.go",
+      "target": "src/internal/types/testdata/spec/comparisons.x",
+      "file": "src/internal/types/testdata/spec/comparisons.x"
+    },
+    {
+      "source": "src/internal/types/testdata/spec/conversions.go",
+      "target": "src/internal/types/testdata/spec/conversions.x",
+      "file": "src/internal/types/testdata/spec/conversions.x"
+    },
+    {
+      "source": "src/internal/types/testdata/spec/methods.go",
+      "target": "src/internal/types/testdata/spec/methods.x",
+      "file": "src/internal/types/testdata/spec/methods.x"
+    },
+    {
+      "source": "src/internal/types/testdata/spec/range.go",
+      "target": "src/internal/types/testdata/spec/range.x",
+      "file": "src/internal/types/testdata/spec/range.x"
+    },
+    {
+      "source": "src/internal/types/testdata/spec/range_int.go",
+      "target": "src/internal/types/testdata/spec/range_int.x",
+      "file": "src/internal/types/testdata/spec/range_int.x"
+    },
+    {
+      "source": "src/internal/types/testdata/spec/receivers.go",
+      "target": "src/internal/types/testdata/spec/receivers.x",
+      "file": "src/internal/types/testdata/spec/receivers.x"
+    },
+    {
+      "source": "src/internal/types/testdata/spec/structLits.go",
+      "target": "src/internal/types/testdata/spec/structLits.x",
+      "file": "src/internal/types/testdata/spec/structLits.x"
+    },
+    {
+      "source": "src/internal/types/testdata/spec/typeAliases1.22.go",
+      "target": "src/internal/types/testdata/spec/typeAliases1.22.x",
+      "file": "src/internal/types/testdata/spec/typeAliases1.22.x"
+    },
+    {
+      "source": "src/internal/types/testdata/spec/typeAliases1.23.go",
+      "target": "src/internal/types/testdata/spec/typeAliases1.23.x",
+      "file": "src/internal/types/testdata/spec/typeAliases1.23.x"
+    },
+    {
+      "source": "src/internal/types/testdata/spec/typeAliases1.8.go",
+      "target": "src/internal/types/testdata/spec/typeAliases1.8.x",
+      "file": "src/internal/types/testdata/spec/typeAliases1.8.x"
+    },
+    {
+      "source": "src/runtime/crash_test.go",
+      "target": "src/runtime/crash_test.x",
+      "file": "src/runtime/crash_test.x"
+    },
+    {
+      "source": "src/runtime/gc_test.go",
+      "target": "src/runtime/gc_test.x",
+      "file": "src/runtime/gc_test.x"
+    },
+    {
+      "source": "src/runtime/goroutineleakprofile_test.go",
+      "target": "src/runtime/goroutineleakprofile_test.x",
+      "file": "src/runtime/goroutineleakprofile_test.x"
+    },
+    {
+      "source": "src/runtime/metrics/description.go",
+      "target": "src/runtime/metrics/description.x",
+      "file": "src/runtime/metrics/description.x"
+    },
+    {
+      "source": "src/runtime/metrics/doc.go",
+      "target": "src/runtime/metrics/doc.x",
+      "file": "src/runtime/metrics/doc.x"
+    },
+    {
+      "source": "src/runtime/race/testdata/mop_test.go",
+      "target": "src/runtime/race/testdata/mop_test.x",
+      "file": "src/runtime/race/testdata/mop_test.x"
+    },
+    {
+      "source": "src/runtime/signal_windows_test.go",
+      "target": "src/runtime/signal_windows_test.x",
+      "file": "src/runtime/signal_windows_test.x"
+    },
+    {
+      "source": "src/runtime/stack_test.go",
+      "target": "src/runtime/stack_test.x",
+      "file": "src/runtime/stack_test.x"
+    },
+    {
+      "source": "src/runtime/testdata/testexithooks/testexithooks.go",
+      "target": "src/runtime/testdata/testexithooks/testexithooks.x",
+      "file": "src/runtime/testdata/testexithooks/testexithooks.x"
+    },
+    {
+      "source": "src/runtime/testdata/testfaketime/faketime.go",
+      "target": "src/runtime/testdata/testfaketime/faketime.x",
+      "file": "src/runtime/testdata/testfaketime/faketime.x"
+    },
+    {
+      "source": "src/runtime/testdata/testfds/main.go",
+      "target": "src/runtime/testdata/testfds/main.x",
+      "file": "src/runtime/testdata/testfds/main.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/commonpatterns.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/commonpatterns.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/commonpatterns.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach10214.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach10214.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach10214.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach1055.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach1055.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach1055.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach10790.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach10790.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach10790.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach13197.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach13197.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach13197.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach13755.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach13755.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach13755.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach1462.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach1462.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach1462.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach16167.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach16167.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach16167.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach18101.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach18101.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach18101.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach2448.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach2448.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach2448.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach24808.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach24808.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach24808.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach25456.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach25456.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach25456.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach35073.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach35073.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach35073.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach35931.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach35931.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach35931.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach3710.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach3710.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach3710.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach584.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach584.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach584.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach6181.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach6181.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach6181.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach7504.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach7504.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach7504.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach9935.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach9935.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/cockroach9935.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/etcd10492.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/etcd10492.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/etcd10492.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/etcd5509.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/etcd5509.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/etcd5509.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/etcd6708.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/etcd6708.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/etcd6708.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/etcd6857.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/etcd6857.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/etcd6857.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/etcd6873.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/etcd6873.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/etcd6873.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/etcd7492.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/etcd7492.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/etcd7492.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/etcd7902.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/etcd7902.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/etcd7902.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/grpc1275.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/grpc1275.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/grpc1275.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/grpc1424.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/grpc1424.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/grpc1424.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/grpc1460.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/grpc1460.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/grpc1460.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/grpc3017.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/grpc3017.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/grpc3017.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/grpc660.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/grpc660.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/grpc660.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/grpc795.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/grpc795.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/grpc795.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/grpc862.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/grpc862.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/grpc862.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/hugo3251.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/hugo3251.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/hugo3251.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/hugo5379.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/hugo5379.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/hugo5379.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/istio16224.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/istio16224.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/istio16224.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/istio17860.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/istio17860.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/istio17860.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/istio18454.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/istio18454.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/istio18454.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/kubernetes10182.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/kubernetes10182.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/kubernetes10182.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/kubernetes11298.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/kubernetes11298.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/kubernetes11298.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/kubernetes13135.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/kubernetes13135.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/kubernetes13135.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/kubernetes1321.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/kubernetes1321.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/kubernetes1321.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/kubernetes25331.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/kubernetes25331.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/kubernetes25331.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/kubernetes26980.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/kubernetes26980.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/kubernetes26980.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/kubernetes30872.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/kubernetes30872.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/kubernetes30872.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/kubernetes38669.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/kubernetes38669.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/kubernetes38669.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/kubernetes5316.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/kubernetes5316.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/kubernetes5316.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/kubernetes58107.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/kubernetes58107.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/kubernetes58107.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/kubernetes62464.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/kubernetes62464.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/kubernetes62464.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/kubernetes6632.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/kubernetes6632.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/kubernetes6632.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/kubernetes70277.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/kubernetes70277.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/kubernetes70277.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/main.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/main.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/main.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/moby17176.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/moby17176.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/moby17176.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/moby21233.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/moby21233.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/moby21233.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/moby25384.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/moby25384.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/moby25384.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/moby27782.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/moby27782.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/moby27782.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/moby28462.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/moby28462.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/moby28462.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/moby30408.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/moby30408.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/moby30408.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/moby33781.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/moby33781.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/moby33781.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/moby36114.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/moby36114.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/moby36114.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/moby4951.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/moby4951.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/moby4951.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/moby7559.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/moby7559.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/moby7559.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/serving2137.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/serving2137.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/serving2137.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/syncthing4829.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/syncthing4829.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/syncthing4829.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/goker/syncthing5795.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/goker/syncthing5795.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/goker/syncthing5795.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/main.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/main.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/main.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/simple.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/simple.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/simple.x"
+    },
+    {
+      "source": "src/runtime/testdata/testgoroutineleakprofile/stresstests.go",
+      "target": "src/runtime/testdata/testgoroutineleakprofile/stresstests.x",
+      "file": "src/runtime/testdata/testgoroutineleakprofile/stresstests.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/abort.go",
+      "target": "src/runtime/testdata/testprog/abort.x",
+      "file": "src/runtime/testdata/testprog/abort.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/badtraceback.go",
+      "target": "src/runtime/testdata/testprog/badtraceback.x",
+      "file": "src/runtime/testdata/testprog/badtraceback.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/checkfinalizers.go",
+      "target": "src/runtime/testdata/testprog/checkfinalizers.x",
+      "file": "src/runtime/testdata/testprog/checkfinalizers.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/checkptr.go",
+      "target": "src/runtime/testdata/testprog/checkptr.x",
+      "file": "src/runtime/testdata/testprog/checkptr.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/coro.go",
+      "target": "src/runtime/testdata/testprog/coro.x",
+      "file": "src/runtime/testdata/testprog/coro.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/cpuflags_amd64.s",
+      "target": "src/runtime/testdata/testprog/cpuflags_amd64.s",
+      "file": "src/runtime/testdata/testprog/cpuflags_amd64.s"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/cpuflags_amd64.go",
+      "target": "src/runtime/testdata/testprog/cpuflags_amd64.x",
+      "file": "src/runtime/testdata/testprog/cpuflags_amd64.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/crash.go",
+      "target": "src/runtime/testdata/testprog/crash.x",
+      "file": "src/runtime/testdata/testprog/crash.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/crashdump.go",
+      "target": "src/runtime/testdata/testprog/crashdump.x",
+      "file": "src/runtime/testdata/testprog/crashdump.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/deadlock.go",
+      "target": "src/runtime/testdata/testprog/deadlock.x",
+      "file": "src/runtime/testdata/testprog/deadlock.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/finalizer_deadlock.go",
+      "target": "src/runtime/testdata/testprog/finalizer_deadlock.x",
+      "file": "src/runtime/testdata/testprog/finalizer_deadlock.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/framepointer.go",
+      "target": "src/runtime/testdata/testprog/framepointer.x",
+      "file": "src/runtime/testdata/testprog/framepointer.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/framepointer_amd64.s",
+      "target": "src/runtime/testdata/testprog/framepointer_amd64.s",
+      "file": "src/runtime/testdata/testprog/framepointer_amd64.s"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/framepointer_arm64.s",
+      "target": "src/runtime/testdata/testprog/framepointer_arm64.s",
+      "file": "src/runtime/testdata/testprog/framepointer_arm64.s"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/gc.go",
+      "target": "src/runtime/testdata/testprog/gc.x",
+      "file": "src/runtime/testdata/testprog/gc.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/gomaxprocs.go",
+      "target": "src/runtime/testdata/testprog/gomaxprocs.x",
+      "file": "src/runtime/testdata/testprog/gomaxprocs.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/gomaxprocs_windows.go",
+      "target": "src/runtime/testdata/testprog/gomaxprocs_windows.x",
+      "file": "src/runtime/testdata/testprog/gomaxprocs_windows.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/lockosthread.go",
+      "target": "src/runtime/testdata/testprog/lockosthread.x",
+      "file": "src/runtime/testdata/testprog/lockosthread.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/lockosthread_linux.go",
+      "target": "src/runtime/testdata/testprog/lockosthread_linux.x",
+      "file": "src/runtime/testdata/testprog/lockosthread_linux.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/main.go",
+      "target": "src/runtime/testdata/testprog/main.x",
+      "file": "src/runtime/testdata/testprog/main.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/map.go",
+      "target": "src/runtime/testdata/testprog/map.x",
+      "file": "src/runtime/testdata/testprog/map.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/memprof.go",
+      "target": "src/runtime/testdata/testprog/memprof.x",
+      "file": "src/runtime/testdata/testprog/memprof.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/misc.go",
+      "target": "src/runtime/testdata/testprog/misc.x",
+      "file": "src/runtime/testdata/testprog/misc.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/numcpu_freebsd.go",
+      "target": "src/runtime/testdata/testprog/numcpu_freebsd.x",
+      "file": "src/runtime/testdata/testprog/numcpu_freebsd.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/panicprint.go",
+      "target": "src/runtime/testdata/testprog/panicprint.x",
+      "file": "src/runtime/testdata/testprog/panicprint.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/panicrace.go",
+      "target": "src/runtime/testdata/testprog/panicrace.x",
+      "file": "src/runtime/testdata/testprog/panicrace.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/pipe_unix.go",
+      "target": "src/runtime/testdata/testprog/pipe_unix.x",
+      "file": "src/runtime/testdata/testprog/pipe_unix.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/pipe_windows.go",
+      "target": "src/runtime/testdata/testprog/pipe_windows.x",
+      "file": "src/runtime/testdata/testprog/pipe_windows.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/preempt.go",
+      "target": "src/runtime/testdata/testprog/preempt.x",
+      "file": "src/runtime/testdata/testprog/preempt.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/schedmetrics.go",
+      "target": "src/runtime/testdata/testprog/schedmetrics.x",
+      "file": "src/runtime/testdata/testprog/schedmetrics.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/segv.go",
+      "target": "src/runtime/testdata/testprog/segv.x",
+      "file": "src/runtime/testdata/testprog/segv.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/segv_linux.go",
+      "target": "src/runtime/testdata/testprog/segv_linux.x",
+      "file": "src/runtime/testdata/testprog/segv_linux.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/setcgotraceback.go",
+      "target": "src/runtime/testdata/testprog/setcxtraceback.x",
+      "file": "src/runtime/testdata/testprog/setcxtraceback.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/signal.go",
+      "target": "src/runtime/testdata/testprog/signal.x",
+      "file": "src/runtime/testdata/testprog/signal.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/signal_bogus.go",
+      "target": "src/runtime/testdata/testprog/signal_bogus.x",
+      "file": "src/runtime/testdata/testprog/signal_bogus.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/signal_pid1.go",
+      "target": "src/runtime/testdata/testprog/signal_pid1.x",
+      "file": "src/runtime/testdata/testprog/signal_pid1.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/sleep.go",
+      "target": "src/runtime/testdata/testprog/sleep.x",
+      "file": "src/runtime/testdata/testprog/sleep.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/stringconcat.go",
+      "target": "src/runtime/testdata/testprog/stringconcat.x",
+      "file": "src/runtime/testdata/testprog/stringconcat.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/stw_mexit.go",
+      "target": "src/runtime/testdata/testprog/stw_mexit.x",
+      "file": "src/runtime/testdata/testprog/stw_mexit.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/stw_trace.go",
+      "target": "src/runtime/testdata/testprog/stw_trace.x",
+      "file": "src/runtime/testdata/testprog/stw_trace.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/synctest.go",
+      "target": "src/runtime/testdata/testprog/synctest.x",
+      "file": "src/runtime/testdata/testprog/synctest.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/syscall_windows.go",
+      "target": "src/runtime/testdata/testprog/syscall_windows.x",
+      "file": "src/runtime/testdata/testprog/syscall_windows.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/syscalls.go",
+      "target": "src/runtime/testdata/testprog/syscalls.x",
+      "file": "src/runtime/testdata/testprog/syscalls.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/syscalls_linux.go",
+      "target": "src/runtime/testdata/testprog/syscalls_linux.x",
+      "file": "src/runtime/testdata/testprog/syscalls_linux.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/syscalls_none.go",
+      "target": "src/runtime/testdata/testprog/syscalls_none.x",
+      "file": "src/runtime/testdata/testprog/syscalls_none.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/timeprof.go",
+      "target": "src/runtime/testdata/testprog/timeprof.x",
+      "file": "src/runtime/testdata/testprog/timeprof.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/traceback_ancestors.go",
+      "target": "src/runtime/testdata/testprog/traceback_ancestors.x",
+      "file": "src/runtime/testdata/testprog/traceback_ancestors.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/typelinksrace.go",
+      "target": "src/runtime/testdata/testprog/typelinksrace.x",
+      "file": "src/runtime/testdata/testprog/typelinksrace.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/unsafe.go",
+      "target": "src/runtime/testdata/testprog/unsafe.x",
+      "file": "src/runtime/testdata/testprog/unsafe.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprog/vdso.go",
+      "target": "src/runtime/testdata/testprog/vdso.x",
+      "file": "src/runtime/testdata/testprog/vdso.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/aprof.go",
+      "target": "src/runtime/testdata/testprogcx/aprof.x",
+      "file": "src/runtime/testdata/testprogcx/aprof.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/bigstack_windows.go",
+      "target": "src/runtime/testdata/testprogcx/bigstack_windows.x",
+      "file": "src/runtime/testdata/testprogcx/bigstack_windows.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/bindm.go",
+      "target": "src/runtime/testdata/testprogcx/bindm.x",
+      "file": "src/runtime/testdata/testprogcx/bindm.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/callback.go",
+      "target": "src/runtime/testdata/testprogcx/callback.x",
+      "file": "src/runtime/testdata/testprogcx/callback.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/callback_amd64.go",
+      "target": "src/runtime/testdata/testprogcx/callback_amd64.x",
+      "file": "src/runtime/testdata/testprogcx/callback_amd64.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/callback_pprof.go",
+      "target": "src/runtime/testdata/testprogcx/callback_pprof.x",
+      "file": "src/runtime/testdata/testprogcx/callback_pprof.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/catchpanic.go",
+      "target": "src/runtime/testdata/testprogcx/catchpanic.x",
+      "file": "src/runtime/testdata/testprogcx/catchpanic.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/coro.go",
+      "target": "src/runtime/testdata/testprogcx/coro.x",
+      "file": "src/runtime/testdata/testprogcx/coro.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/crash.go",
+      "target": "src/runtime/testdata/testprogcx/crash.x",
+      "file": "src/runtime/testdata/testprogcx/crash.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/cgo.go",
+      "target": "src/runtime/testdata/testprogcx/cx.x",
+      "file": "src/runtime/testdata/testprogcx/cx.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/cgonocallback.go",
+      "target": "src/runtime/testdata/testprogcx/cxnocallback.x",
+      "file": "src/runtime/testdata/testprogcx/cxnocallback.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/cgonoescape.go",
+      "target": "src/runtime/testdata/testprogcx/cxnoescape.x",
+      "file": "src/runtime/testdata/testprogcx/cxnoescape.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/deadlock.go",
+      "target": "src/runtime/testdata/testprogcx/deadlock.x",
+      "file": "src/runtime/testdata/testprogcx/deadlock.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/destructor.go",
+      "target": "src/runtime/testdata/testprogcx/destructor.x",
+      "file": "src/runtime/testdata/testprogcx/destructor.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/dll_windows.go",
+      "target": "src/runtime/testdata/testprogcx/dll_windows.x",
+      "file": "src/runtime/testdata/testprogcx/dll_windows.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/dropm.go",
+      "target": "src/runtime/testdata/testprogcx/dropm.x",
+      "file": "src/runtime/testdata/testprogcx/dropm.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/dropm_stub.go",
+      "target": "src/runtime/testdata/testprogcx/dropm_stub.x",
+      "file": "src/runtime/testdata/testprogcx/dropm_stub.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/eintr.go",
+      "target": "src/runtime/testdata/testprogcx/eintr.x",
+      "file": "src/runtime/testdata/testprogcx/eintr.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/exec.go",
+      "target": "src/runtime/testdata/testprogcx/exec.x",
+      "file": "src/runtime/testdata/testprogcx/exec.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/goasm/x15_amd64.go",
+      "target": "src/runtime/testdata/testprogcx/goasm/x15_amd64.x",
+      "file": "src/runtime/testdata/testprogcx/goasm/x15_amd64.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/gprof.go",
+      "target": "src/runtime/testdata/testprogcx/gprof.x",
+      "file": "src/runtime/testdata/testprogcx/gprof.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/issue63739.go",
+      "target": "src/runtime/testdata/testprogcx/issue63739.x",
+      "file": "src/runtime/testdata/testprogcx/issue63739.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/lockosthread.go",
+      "target": "src/runtime/testdata/testprogcx/lockosthread.x",
+      "file": "src/runtime/testdata/testprogcx/lockosthread.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/main.go",
+      "target": "src/runtime/testdata/testprogcx/main.x",
+      "file": "src/runtime/testdata/testprogcx/main.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/needmdeadlock.go",
+      "target": "src/runtime/testdata/testprogcx/needmdeadlock.x",
+      "file": "src/runtime/testdata/testprogcx/needmdeadlock.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/notingo.go",
+      "target": "src/runtime/testdata/testprogcx/notingo.x",
+      "file": "src/runtime/testdata/testprogcx/notingo.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/numgoroutine.go",
+      "target": "src/runtime/testdata/testprogcx/numgoroutine.x",
+      "file": "src/runtime/testdata/testprogcx/numgoroutine.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/panic.go",
+      "target": "src/runtime/testdata/testprogcx/panic.x",
+      "file": "src/runtime/testdata/testprogcx/panic.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/pprof.go",
+      "target": "src/runtime/testdata/testprogcx/pprof.x",
+      "file": "src/runtime/testdata/testprogcx/pprof.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/pprof_callback.go",
+      "target": "src/runtime/testdata/testprogcx/pprof_callback.x",
+      "file": "src/runtime/testdata/testprogcx/pprof_callback.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/raceprof.go",
+      "target": "src/runtime/testdata/testprogcx/raceprof.x",
+      "file": "src/runtime/testdata/testprogcx/raceprof.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/racesig.go",
+      "target": "src/runtime/testdata/testprogcx/racesig.x",
+      "file": "src/runtime/testdata/testprogcx/racesig.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/secretcgo.go",
+      "target": "src/runtime/testdata/testprogcx/secretcx.x",
+      "file": "src/runtime/testdata/testprogcx/secretcx.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/segv.go",
+      "target": "src/runtime/testdata/testprogcx/segv.x",
+      "file": "src/runtime/testdata/testprogcx/segv.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/segv_linux.go",
+      "target": "src/runtime/testdata/testprogcx/segv_linux.x",
+      "file": "src/runtime/testdata/testprogcx/segv_linux.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/sigfwd.go",
+      "target": "src/runtime/testdata/testprogcx/sigfwd.x",
+      "file": "src/runtime/testdata/testprogcx/sigfwd.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/sigpanic.go",
+      "target": "src/runtime/testdata/testprogcx/sigpanic.x",
+      "file": "src/runtime/testdata/testprogcx/sigpanic.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/sigstack.go",
+      "target": "src/runtime/testdata/testprogcx/sigstack.x",
+      "file": "src/runtime/testdata/testprogcx/sigstack.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/sigthrow.go",
+      "target": "src/runtime/testdata/testprogcx/sigthrow.x",
+      "file": "src/runtime/testdata/testprogcx/sigthrow.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/stack_windows.go",
+      "target": "src/runtime/testdata/testprogcx/stack_windows.x",
+      "file": "src/runtime/testdata/testprogcx/stack_windows.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/stackswitch.go",
+      "target": "src/runtime/testdata/testprogcx/stackswitch.x",
+      "file": "src/runtime/testdata/testprogcx/stackswitch.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/threadpanic.go",
+      "target": "src/runtime/testdata/testprogcx/threadpanic.x",
+      "file": "src/runtime/testdata/testprogcx/threadpanic.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/threadpprof.go",
+      "target": "src/runtime/testdata/testprogcx/threadpprof.x",
+      "file": "src/runtime/testdata/testprogcx/threadpprof.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/threadprof.go",
+      "target": "src/runtime/testdata/testprogcx/threadprof.x",
+      "file": "src/runtime/testdata/testprogcx/threadprof.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/trace.go",
+      "target": "src/runtime/testdata/testprogcx/trace.x",
+      "file": "src/runtime/testdata/testprogcx/trace.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/traceback.go",
+      "target": "src/runtime/testdata/testprogcx/traceback.x",
+      "file": "src/runtime/testdata/testprogcx/traceback.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/tracebackctxt.go",
+      "target": "src/runtime/testdata/testprogcx/tracebackctxt.x",
+      "file": "src/runtime/testdata/testprogcx/tracebackctxt.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprogcgo/windows/win.go",
+      "target": "src/runtime/testdata/testprogcx/windows/win.x",
+      "file": "src/runtime/testdata/testprogcx/windows/win.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprognet/main.go",
+      "target": "src/runtime/testdata/testprognet/main.x",
+      "file": "src/runtime/testdata/testprognet/main.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprognet/net.go",
+      "target": "src/runtime/testdata/testprognet/net.x",
+      "file": "src/runtime/testdata/testprognet/net.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprognet/signal.go",
+      "target": "src/runtime/testdata/testprognet/signal.x",
+      "file": "src/runtime/testdata/testprognet/signal.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprognet/signalexec.go",
+      "target": "src/runtime/testdata/testprognet/signalexec.x",
+      "file": "src/runtime/testdata/testprognet/signalexec.x"
+    },
+    {
+      "source": "src/runtime/testdata/testprognet/waiters.go",
+      "target": "src/runtime/testdata/testprognet/waiters.x",
+      "file": "src/runtime/testdata/testprognet/waiters.x"
+    },
+    {
+      "source": "src/runtime/testdata/testsuid/main.go",
+      "target": "src/runtime/testdata/testsuid/main.x",
+      "file": "src/runtime/testdata/testsuid/main.x"
+    },
+    {
+      "source": "src/runtime/testdata/testsynctest/main.go",
+      "target": "src/runtime/testdata/testsynctest/main.x",
+      "file": "src/runtime/testdata/testsynctest/main.x"
+    },
+    {
+      "source": "src/runtime/testdata/testsyscall/testsyscall.go",
+      "target": "src/runtime/testdata/testsyscall/testsyscall.x",
+      "file": "src/runtime/testdata/testsyscall/testsyscall.x"
+    },
+    {
+      "source": "src/runtime/testdata/testsyscall/testsyscallc/testsyscallc.go",
+      "target": "src/runtime/testdata/testsyscall/testsyscallc/testsyscallc.x",
+      "file": "src/runtime/testdata/testsyscall/testsyscallc/testsyscallc.x"
+    },
+    {
+      "source": "src/runtime/testdata/testwinlib/main.go",
+      "target": "src/runtime/testdata/testwinlib/main.x",
+      "file": "src/runtime/testdata/testwinlib/main.x"
+    },
+    {
+      "source": "src/runtime/testdata/testwinlibsignal/dummy.go",
+      "target": "src/runtime/testdata/testwinlibsignal/dummy.x",
+      "file": "src/runtime/testdata/testwinlibsignal/dummy.x"
+    },
+    {
+      "source": "src/runtime/testdata/testwinlibthrow/main.go",
+      "target": "src/runtime/testdata/testwinlibthrow/main.x",
+      "file": "src/runtime/testdata/testwinlibthrow/main.x"
+    },
+    {
+      "source": "src/runtime/testdata/testwinsignal/main.go",
+      "target": "src/runtime/testdata/testwinsignal/main.x",
+      "file": "src/runtime/testdata/testwinsignal/main.x"
+    },
+    {
+      "source": "src/runtime/testdata/testwintls/main.go",
+      "target": "src/runtime/testdata/testwintls/main.x",
+      "file": "src/runtime/testdata/testwintls/main.x"
+    },
+    {
+      "source": "src/runtime/traceback.go",
+      "target": "src/runtime/traceback.x",
+      "file": "src/runtime/traceback.x"
+    },
+    {
+      "source": "src/go/build/build_test.go",
+      "target": "src/x/build/build_test.x",
+      "file": "src/x/build/build_test.x"
+    },
+    {
+      "source": "src/go/build/read.go",
+      "target": "src/x/build/read.x",
+      "file": "src/x/build/read.x"
+    },
+    {
+      "source": "src/go/build/testdata/alltags/alltags.go",
+      "target": "src/x/build/testdata/alltags/alltags.x",
+      "file": "src/x/build/testdata/alltags/alltags.x"
+    },
+    {
+      "source": "src/go/build/testdata/alltags/x_netbsd_arm.go",
+      "target": "src/x/build/testdata/alltags/x_netbsd_arm.x",
+      "file": "src/x/build/testdata/alltags/x_netbsd_arm.x"
+    },
+    {
+      "source": "src/go/build/testdata/cgo_disabled/cgo_disabled.go",
+      "target": "src/x/build/testdata/cx_disabled/cx_disabled.x",
+      "file": "src/x/build/testdata/cx_disabled/cx_disabled.x"
+    },
+    {
+      "source": "src/go/build/testdata/cgo_disabled/empty.go",
+      "target": "src/x/build/testdata/cx_disabled/empty.x",
+      "file": "src/x/build/testdata/cx_disabled/empty.x"
+    },
+    {
+      "source": "src/go/build/testdata/directives/a.go",
+      "target": "src/x/build/testdata/directives/a.x",
+      "file": "src/x/build/testdata/directives/a.x"
+    },
+    {
+      "source": "src/go/build/testdata/directives/a_test.go",
+      "target": "src/x/build/testdata/directives/a_test.x",
+      "file": "src/x/build/testdata/directives/a_test.x"
+    },
+    {
+      "source": "src/go/build/testdata/directives/b_test.go",
+      "target": "src/x/build/testdata/directives/b_test.x",
+      "file": "src/x/build/testdata/directives/b_test.x"
+    },
+    {
+      "source": "src/go/build/testdata/directives/c_test.go",
+      "target": "src/x/build/testdata/directives/c_test.x",
+      "file": "src/x/build/testdata/directives/c_test.x"
+    },
+    {
+      "source": "src/go/build/testdata/directives/d_test.go",
+      "target": "src/x/build/testdata/directives/d_test.x",
+      "file": "src/x/build/testdata/directives/d_test.x"
+    },
+    {
+      "source": "src/go/build/testdata/directives/eve.go",
+      "target": "src/x/build/testdata/directives/eve.x",
+      "file": "src/x/build/testdata/directives/eve.x"
+    },
+    {
+      "source": "src/go/build/testdata/doc/a_test.go",
+      "target": "src/x/build/testdata/doc/a_test.x",
+      "file": "src/x/build/testdata/doc/a_test.x"
+    },
+    {
+      "source": "src/go/build/testdata/doc/b_test.go",
+      "target": "src/x/build/testdata/doc/b_test.x",
+      "file": "src/x/build/testdata/doc/b_test.x"
+    },
+    {
+      "source": "src/go/build/testdata/doc/c_test.go",
+      "target": "src/x/build/testdata/doc/c_test.x",
+      "file": "src/x/build/testdata/doc/c_test.x"
+    },
+    {
+      "source": "src/go/build/testdata/doc/d_test.go",
+      "target": "src/x/build/testdata/doc/d_test.x",
+      "file": "src/x/build/testdata/doc/d_test.x"
+    },
+    {
+      "source": "src/go/build/testdata/doc/e.go",
+      "target": "src/x/build/testdata/doc/e.x",
+      "file": "src/x/build/testdata/doc/e.x"
+    },
+    {
+      "source": "src/go/build/testdata/doc/f.go",
+      "target": "src/x/build/testdata/doc/f.x",
+      "file": "src/x/build/testdata/doc/f.x"
+    },
+    {
+      "source": "src/go/build/testdata/multi/file.go",
+      "target": "src/x/build/testdata/multi/file.x",
+      "file": "src/x/build/testdata/multi/file.x"
+    },
+    {
+      "source": "src/go/build/testdata/multi/file_appengine.go",
+      "target": "src/x/build/testdata/multi/file_appengine.x",
+      "file": "src/x/build/testdata/multi/file_appengine.x"
+    },
+    {
+      "source": "src/go/build/testdata/non_source_tags/non_source_tags.go",
+      "target": "src/x/build/testdata/non_source_tags/non_source_tags.x",
+      "file": "src/x/build/testdata/non_source_tags/non_source_tags.x"
+    },
+    {
+      "source": "src/go/build/testdata/other/file/file.go",
+      "target": "src/x/build/testdata/other/file/file.x",
+      "file": "src/x/build/testdata/other/file/file.x"
+    },
+    {
+      "source": "src/go/build/testdata/other/main.go",
+      "target": "src/x/build/testdata/other/main.x",
+      "file": "src/x/build/testdata/other/main.x"
+    },
+    {
+      "source": "src/go/build/testdata/withvendor/src/a/b/b.go",
+      "target": "src/x/build/testdata/withvendor/src/a/b/b.x",
+      "file": "src/x/build/testdata/withvendor/src/a/b/b.x"
+    },
+    {
+      "source": "src/go/build/testdata/withvendor/src/a/vendor/c/d/d.go",
+      "target": "src/x/build/testdata/withvendor/src/a/vendor/c/d/d.x",
+      "file": "src/x/build/testdata/withvendor/src/a/vendor/c/d/d.x"
+    },
+    {
+      "source": "src/go/doc/testdata/a0.go",
+      "target": "src/x/doc/testdata/a0.x",
+      "file": "src/x/doc/testdata/a0.x"
+    },
+    {
+      "source": "src/go/doc/testdata/a1.go",
+      "target": "src/x/doc/testdata/a1.x",
+      "file": "src/x/doc/testdata/a1.x"
+    },
+    {
+      "source": "src/go/doc/testdata/b.go",
+      "target": "src/x/doc/testdata/b.x",
+      "file": "src/x/doc/testdata/b.x"
+    },
+    {
+      "source": "src/go/doc/testdata/benchmark.go",
+      "target": "src/x/doc/testdata/benchmark.x",
+      "file": "src/x/doc/testdata/benchmark.x"
+    },
+    {
+      "source": "src/go/doc/testdata/blank.go",
+      "target": "src/x/doc/testdata/blank.x",
+      "file": "src/x/doc/testdata/blank.x"
+    },
+    {
+      "source": "src/go/doc/testdata/bugpara.go",
+      "target": "src/x/doc/testdata/bugpara.x",
+      "file": "src/x/doc/testdata/bugpara.x"
+    },
+    {
+      "source": "src/go/doc/testdata/c.go",
+      "target": "src/x/doc/testdata/c.x",
+      "file": "src/x/doc/testdata/c.x"
+    },
+    {
+      "source": "src/go/doc/testdata/d1.go",
+      "target": "src/x/doc/testdata/d1.x",
+      "file": "src/x/doc/testdata/d1.x"
+    },
+    {
+      "source": "src/go/doc/testdata/d2.go",
+      "target": "src/x/doc/testdata/d2.x",
+      "file": "src/x/doc/testdata/d2.x"
+    },
+    {
+      "source": "src/go/doc/testdata/e.go",
+      "target": "src/x/doc/testdata/e.x",
+      "file": "src/x/doc/testdata/e.x"
+    },
+    {
+      "source": "src/go/doc/testdata/error1.go",
+      "target": "src/x/doc/testdata/error1.x",
+      "file": "src/x/doc/testdata/error1.x"
+    },
+    {
+      "source": "src/go/doc/testdata/error2.go",
+      "target": "src/x/doc/testdata/error2.x",
+      "file": "src/x/doc/testdata/error2.x"
+    },
+    {
+      "source": "src/go/doc/testdata/example.go",
+      "target": "src/x/doc/testdata/example.x",
+      "file": "src/x/doc/testdata/example.x"
+    },
+    {
+      "source": "src/go/doc/testdata/examples/empty.go",
+      "target": "src/x/doc/testdata/examples/empty.x",
+      "file": "src/x/doc/testdata/examples/empty.x"
+    },
+    {
+      "source": "src/go/doc/testdata/examples/generic_constraints.go",
+      "target": "src/x/doc/testdata/examples/generic_constraints.x",
+      "file": "src/x/doc/testdata/examples/generic_constraints.x"
+    },
+    {
+      "source": "src/go/doc/testdata/examples/import_groups.go",
+      "target": "src/x/doc/testdata/examples/import_groups.x",
+      "file": "src/x/doc/testdata/examples/import_groups.x"
+    },
+    {
+      "source": "src/go/doc/testdata/examples/import_groups_named.go",
+      "target": "src/x/doc/testdata/examples/import_groups_named.x",
+      "file": "src/x/doc/testdata/examples/import_groups_named.x"
+    },
+    {
+      "source": "src/go/doc/testdata/examples/inspect_signature.go",
+      "target": "src/x/doc/testdata/examples/inspect_signature.x",
+      "file": "src/x/doc/testdata/examples/inspect_signature.x"
+    },
+    {
+      "source": "src/go/doc/testdata/examples/iota.go",
+      "target": "src/x/doc/testdata/examples/iota.x",
+      "file": "src/x/doc/testdata/examples/iota.x"
+    },
+    {
+      "source": "src/go/doc/testdata/examples/issue43658.go",
+      "target": "src/x/doc/testdata/examples/issue43658.x",
+      "file": "src/x/doc/testdata/examples/issue43658.x"
+    },
+    {
+      "source": "src/go/doc/testdata/examples/major_version.go",
+      "target": "src/x/doc/testdata/examples/major_version.x",
+      "file": "src/x/doc/testdata/examples/major_version.x"
+    },
+    {
+      "source": "src/go/doc/testdata/examples/multiple.go",
+      "target": "src/x/doc/testdata/examples/multiple.x",
+      "file": "src/x/doc/testdata/examples/multiple.x"
+    },
+    {
+      "source": "src/go/doc/testdata/examples/shadow_predeclared.go",
+      "target": "src/x/doc/testdata/examples/shadow_predeclared.x",
+      "file": "src/x/doc/testdata/examples/shadow_predeclared.x"
+    },
+    {
+      "source": "src/go/doc/testdata/examples/values.go",
+      "target": "src/x/doc/testdata/examples/values.x",
+      "file": "src/x/doc/testdata/examples/values.x"
+    },
+    {
+      "source": "src/go/doc/testdata/examples/whole_file.go",
+      "target": "src/x/doc/testdata/examples/whole_file.x",
+      "file": "src/x/doc/testdata/examples/whole_file.x"
+    },
+    {
+      "source": "src/go/doc/testdata/examples/whole_function.go",
+      "target": "src/x/doc/testdata/examples/whole_function.x",
+      "file": "src/x/doc/testdata/examples/whole_function.x"
+    },
+    {
+      "source": "src/go/doc/testdata/examples/whole_function_external.go",
+      "target": "src/x/doc/testdata/examples/whole_function_external.x",
+      "file": "src/x/doc/testdata/examples/whole_function_external.x"
+    },
+    {
+      "source": "src/go/doc/testdata/f.go",
+      "target": "src/x/doc/testdata/f.x",
+      "file": "src/x/doc/testdata/f.x"
+    },
+    {
+      "source": "src/go/doc/testdata/g.go",
+      "target": "src/x/doc/testdata/g.x",
+      "file": "src/x/doc/testdata/g.x"
+    },
+    {
+      "source": "src/go/doc/testdata/generics.go",
+      "target": "src/x/doc/testdata/generics.x",
+      "file": "src/x/doc/testdata/generics.x"
+    },
+    {
+      "source": "src/go/doc/testdata/issue12839.go",
+      "target": "src/x/doc/testdata/issue12839.x",
+      "file": "src/x/doc/testdata/issue12839.x"
+    },
+    {
+      "source": "src/go/doc/testdata/issue13742.go",
+      "target": "src/x/doc/testdata/issue13742.x",
+      "file": "src/x/doc/testdata/issue13742.x"
+    },
+    {
+      "source": "src/go/doc/testdata/issue16153.go",
+      "target": "src/x/doc/testdata/issue16153.x",
+      "file": "src/x/doc/testdata/issue16153.x"
+    },
+    {
+      "source": "src/go/doc/testdata/issue17788.go",
+      "target": "src/x/doc/testdata/issue17788.x",
+      "file": "src/x/doc/testdata/issue17788.x"
+    },
+    {
+      "source": "src/go/doc/testdata/issue22856.go",
+      "target": "src/x/doc/testdata/issue22856.x",
+      "file": "src/x/doc/testdata/issue22856.x"
+    },
+    {
+      "source": "src/go/doc/testdata/issue62640.go",
+      "target": "src/x/doc/testdata/issue62640.x",
+      "file": "src/x/doc/testdata/issue62640.x"
+    },
+    {
+      "source": "src/go/doc/testdata/pkgdoc/doc.go",
+      "target": "src/x/doc/testdata/pkgdoc/doc.x",
+      "file": "src/x/doc/testdata/pkgdoc/doc.x"
+    },
+    {
+      "source": "src/go/doc/testdata/predeclared.go",
+      "target": "src/x/doc/testdata/predeclared.x",
+      "file": "src/x/doc/testdata/predeclared.x"
+    },
+    {
+      "source": "src/go/doc/testdata/testing.go",
+      "target": "src/x/doc/testdata/testing.x",
+      "file": "src/x/doc/testdata/testing.x"
+    },
+    {
+      "source": "src/go/internal/gccgoimporter/testdata/aliases.go",
+      "target": "src/x/internal/gccgoimporter/testdata/aliases.x",
+      "file": "src/x/internal/gccgoimporter/testdata/aliases.x"
+    },
+    {
+      "source": "src/go/internal/gccgoimporter/testdata/complexnums.go",
+      "target": "src/x/internal/gccgoimporter/testdata/complexnums.x",
+      "file": "src/x/internal/gccgoimporter/testdata/complexnums.x"
+    },
+    {
+      "source": "src/go/internal/gccgoimporter/testdata/conversions.go",
+      "target": "src/x/internal/gccgoimporter/testdata/conversions.x",
+      "file": "src/x/internal/gccgoimporter/testdata/conversions.x"
+    },
+    {
+      "source": "src/go/internal/gccgoimporter/testdata/escapeinfo.go",
+      "target": "src/x/internal/gccgoimporter/testdata/escapeinfo.x",
+      "file": "src/x/internal/gccgoimporter/testdata/escapeinfo.x"
+    },
+    {
+      "source": "src/go/internal/gccgoimporter/testdata/imports.go",
+      "target": "src/x/internal/gccgoimporter/testdata/imports.x",
+      "file": "src/x/internal/gccgoimporter/testdata/imports.x"
+    },
+    {
+      "source": "src/go/internal/gccgoimporter/testdata/issue27856.go",
+      "target": "src/x/internal/gccgoimporter/testdata/issue27856.x",
+      "file": "src/x/internal/gccgoimporter/testdata/issue27856.x"
+    },
+    {
+      "source": "src/go/internal/gccgoimporter/testdata/issue29198.go",
+      "target": "src/x/internal/gccgoimporter/testdata/issue29198.x",
+      "file": "src/x/internal/gccgoimporter/testdata/issue29198.x"
+    },
+    {
+      "source": "src/go/internal/gccgoimporter/testdata/issue30628.go",
+      "target": "src/x/internal/gccgoimporter/testdata/issue30628.x",
+      "file": "src/x/internal/gccgoimporter/testdata/issue30628.x"
+    },
+    {
+      "source": "src/go/internal/gccgoimporter/testdata/issue31540.go",
+      "target": "src/x/internal/gccgoimporter/testdata/issue31540.x",
+      "file": "src/x/internal/gccgoimporter/testdata/issue31540.x"
+    },
+    {
+      "source": "src/go/internal/gccgoimporter/testdata/issue34182.go",
+      "target": "src/x/internal/gccgoimporter/testdata/issue34182.x",
+      "file": "src/x/internal/gccgoimporter/testdata/issue34182.x"
+    },
+    {
+      "source": "src/go/internal/gccgoimporter/testdata/nointerface.go",
+      "target": "src/x/internal/gccgoimporter/testdata/nointerface.x",
+      "file": "src/x/internal/gccgoimporter/testdata/nointerface.x"
+    },
+    {
+      "source": "src/go/internal/gccgoimporter/testdata/notinheap.go",
+      "target": "src/x/internal/gccgoimporter/testdata/notinheap.x",
+      "file": "src/x/internal/gccgoimporter/testdata/notinheap.x"
+    },
+    {
+      "source": "src/go/internal/gccgoimporter/testdata/pointer.go",
+      "target": "src/x/internal/gccgoimporter/testdata/pointer.x",
+      "file": "src/x/internal/gccgoimporter/testdata/pointer.x"
+    },
+    {
+      "source": "src/go/internal/gcimporter/gcimporter_test.go",
+      "target": "src/x/internal/gcimporter/gcimporter_test.x",
+      "file": "src/x/internal/gcimporter/gcimporter_test.x"
+    },
+    {
+      "source": "src/go/internal/gcimporter/testdata/a.go",
+      "target": "src/x/internal/gcimporter/testdata/a.x",
+      "file": "src/x/internal/gcimporter/testdata/a.x"
+    },
+    {
+      "source": "src/go/internal/gcimporter/testdata/b.go",
+      "target": "src/x/internal/gcimporter/testdata/b.x",
+      "file": "src/x/internal/gcimporter/testdata/b.x"
+    },
+    {
+      "source": "src/go/internal/gcimporter/testdata/exports.go",
+      "target": "src/x/internal/gcimporter/testdata/exports.x",
+      "file": "src/x/internal/gcimporter/testdata/exports.x"
+    },
+    {
+      "source": "src/go/internal/gcimporter/testdata/g.go",
+      "target": "src/x/internal/gcimporter/testdata/g.x",
+      "file": "src/x/internal/gcimporter/testdata/g.x"
+    },
+    {
+      "source": "src/go/internal/gcimporter/testdata/generics.go",
+      "target": "src/x/internal/gcimporter/testdata/generics.x",
+      "file": "src/x/internal/gcimporter/testdata/generics.x"
+    },
+    {
+      "source": "src/go/internal/gcimporter/testdata/genmeth.go",
+      "target": "src/x/internal/gcimporter/testdata/genmeth.x",
+      "file": "src/x/internal/gcimporter/testdata/genmeth.x"
+    },
+    {
+      "source": "src/go/internal/gcimporter/testdata/issue15920.go",
+      "target": "src/x/internal/gcimporter/testdata/issue15920.x",
+      "file": "src/x/internal/gcimporter/testdata/issue15920.x"
+    },
+    {
+      "source": "src/go/internal/gcimporter/testdata/issue20046.go",
+      "target": "src/x/internal/gcimporter/testdata/issue20046.x",
+      "file": "src/x/internal/gcimporter/testdata/issue20046.x"
+    },
+    {
+      "source": "src/go/internal/gcimporter/testdata/issue25301.go",
+      "target": "src/x/internal/gcimporter/testdata/issue25301.x",
+      "file": "src/x/internal/gcimporter/testdata/issue25301.x"
+    },
+    {
+      "source": "src/go/internal/gcimporter/testdata/issue25596.go",
+      "target": "src/x/internal/gcimporter/testdata/issue25596.x",
+      "file": "src/x/internal/gcimporter/testdata/issue25596.x"
+    },
+    {
+      "source": "src/go/internal/gcimporter/testdata/issue57015.go",
+      "target": "src/x/internal/gcimporter/testdata/issue57015.x",
+      "file": "src/x/internal/gcimporter/testdata/issue57015.x"
+    },
+    {
+      "source": "src/go/internal/gcimporter/testdata/issue69912.go",
+      "target": "src/x/internal/gcimporter/testdata/issue69912.x",
+      "file": "src/x/internal/gcimporter/testdata/issue69912.x"
+    },
+    {
+      "source": "src/go/internal/gcimporter/testdata/p.go",
+      "target": "src/x/internal/gcimporter/testdata/p.x",
+      "file": "src/x/internal/gcimporter/testdata/p.x"
+    },
+    {
+      "source": "src/go/internal/gcimporter/testdata/versions/test.go",
+      "target": "src/x/internal/gcimporter/testdata/versions/test.x",
+      "file": "src/x/internal/gcimporter/testdata/versions/test.x"
+    },
+    {
+      "source": "src/go/internal/srcimporter/srcimporter_test.go",
+      "target": "src/x/internal/srcimporter/srcimporter_test.x",
+      "file": "src/x/internal/srcimporter/srcimporter_test.x"
+    },
+    {
+      "source": "src/go/internal/srcimporter/testdata/issue20855/issue20855.go",
+      "target": "src/x/internal/srcimporter/testdata/issue20855/issue20855.x",
+      "file": "src/x/internal/srcimporter/testdata/issue20855/issue20855.x"
+    },
+    {
+      "source": "src/go/internal/srcimporter/testdata/issue23092/issue23092.go",
+      "target": "src/x/internal/srcimporter/testdata/issue23092/issue23092.x",
+      "file": "src/x/internal/srcimporter/testdata/issue23092/issue23092.x"
+    },
+    {
+      "source": "src/go/internal/srcimporter/testdata/issue24392/issue24392.go",
+      "target": "src/x/internal/srcimporter/testdata/issue24392/issue24392.x",
+      "file": "src/x/internal/srcimporter/testdata/issue24392/issue24392.x"
+    },
+    {
+      "source": "src/go/parser/interface.go",
+      "target": "src/x/parser/interface.x",
+      "file": "src/x/parser/interface.x"
+    },
+    {
+      "source": "src/go/parser/parser_test.go",
+      "target": "src/x/parser/parser_test.x",
+      "file": "src/x/parser/parser_test.x"
+    },
+    {
+      "source": "src/go/parser/testdata/goversion/t01.go",
+      "target": "src/x/parser/testdata/goversion/t01.x",
+      "file": "src/x/parser/testdata/goversion/t01.x"
+    },
+    {
+      "source": "src/go/parser/testdata/goversion/t02.go",
+      "target": "src/x/parser/testdata/goversion/t02.x",
+      "file": "src/x/parser/testdata/goversion/t02.x"
+    },
+    {
+      "source": "src/go/parser/testdata/goversion/t03.go",
+      "target": "src/x/parser/testdata/goversion/t03.x",
+      "file": "src/x/parser/testdata/goversion/t03.x"
+    },
+    {
+      "source": "src/go/parser/testdata/goversion/t04.go",
+      "target": "src/x/parser/testdata/goversion/t04.x",
+      "file": "src/x/parser/testdata/goversion/t04.x"
+    },
+    {
+      "source": "src/go/parser/testdata/goversion/t05.go",
+      "target": "src/x/parser/testdata/goversion/t05.x",
+      "file": "src/x/parser/testdata/goversion/t05.x"
+    },
+    {
+      "source": "src/go/parser/testdata/goversion/t06.go",
+      "target": "src/x/parser/testdata/goversion/t06.x",
+      "file": "src/x/parser/testdata/goversion/t06.x"
+    },
+    {
+      "source": "src/go/parser/testdata/issue42951/not_a_file.go/invalid.go",
+      "target": "src/x/parser/testdata/issue42951/not_a_file.go/invalid.x",
+      "file": "src/x/parser/testdata/issue42951/not_a_file.go/invalid.x"
+    },
+    {
+      "source": "src/go/printer/testdata/comments.x",
+      "target": "src/x/printer/testdata/comments.x",
+      "file": "src/x/printer/testdata/comments.x"
+    },
+    {
+      "source": "src/go/printer/testdata/complit.x",
+      "target": "src/x/printer/testdata/complit.x",
+      "file": "src/x/printer/testdata/complit.x"
+    },
+    {
+      "source": "src/go/printer/testdata/parser.go",
+      "target": "src/x/printer/testdata/parser.x",
+      "file": "src/x/printer/testdata/parser.x"
+    },
+    {
+      "source": "src/go/types/check_test.go",
+      "target": "src/x/types/check_test.x",
+      "file": "src/x/types/check_test.x"
+    },
+    {
+      "source": "src/go/types/testdata/local/issue47996.go",
+      "target": "src/x/types/testdata/local/issue47996.x",
+      "file": "src/x/types/testdata/local/issue47996.x"
+    },
+    {
+      "source": "src/go/types/testdata/local/shifts.go",
+      "target": "src/x/types/testdata/local/shifts.x",
+      "file": "src/x/types/testdata/local/shifts.x"
+    },
+    {
+      "source": "src/go/types/testdata/manual.go",
+      "target": "src/x/types/testdata/manual.x",
+      "file": "src/x/types/testdata/manual.x"
+    }
+  ]
+}

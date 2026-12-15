@@ -1,0 +1,389 @@
+// Package project implements project-level translation: tree copy, path
+// renaming, and module conversion.
+package project
+
+import (
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"sort"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
+
+	"go2x/internal/emitter"
+	"go2x/internal/packages"
+	"go2x/patches"
+)
+
+type Stats struct {
+	Files    int
+	Packages int
+	Modules  int
+	Skipped  int
+	Patches  int
+}
+
+// Options controls a project translation.
+type Options struct {
+	// XRoot is the X toolchain root (defaults to $XROOT).
+	XRoot string
+	// ModulePath overrides the module path; nil keeps the detected one.
+	ModulePath *string
+	// Verbose prints per-file translation progress.
+	Verbose bool
+	// NoPatches disables the embedded hand-fixed overlay archive.
+	NoPatches bool
+	// PatchFS overrides the embedded overlay archive (tests). When nil, the
+	// archive compiled into the patches package is used.
+	PatchFS fs.FS
+}
+
+var reSanitizeModule = regexp.MustCompile(`[^0-9A-Za-z_]`)
+
+func SanitizeModuleName(name string) string {
+	n := reSanitizeModule.ReplaceAllString(name, "_")
+	first, _ := utf8.DecodeRuneInString(n)
+	if n == "" || unicode.IsDigit(first) {
+		n = "_" + n
+	}
+	return n
+}
+
+func splitLines(s string) []string {
+	if s == "" {
+		return nil
+	}
+	var lines []string
+	start := 0
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c == '\n' {
+			lines = append(lines, s[start:i])
+			start = i + 1
+		} else if c == '\r' {
+			lines = append(lines, s[start:i])
+			if i+1 < len(s) && s[i+1] == '\n' {
+				i++
+			}
+			start = i + 1
+		}
+	}
+	if start < len(s) {
+		lines = append(lines, s[start:])
+	}
+	return lines
+}
+
+var (
+	reModModuleLine = regexp.MustCompile(`^\s*module\s+(\S+)\s*$`)
+	reModGoLine     = regexp.MustCompile(`^\s*go\s+([0-9][^\s]*)\s*$`)
+	reModToolchain  = regexp.MustCompile(`^\s*toolchain\s+`)
+	reModGoPrefix   = regexp.MustCompile(`^\s*go\s+`)
+	reModHasX       = regexp.MustCompile(`(?m)^\s*x\s+`)
+	reModuleSearch  = regexp.MustCompile(`\s*module\s+(\S+)`)
+)
+
+func TranslateGoMod(src string, modulePath string) string {
+	var outLines []string
+	sawModule := false
+	for _, line := range splitLines(src) {
+		if m := reModModuleLine.FindStringSubmatch(line); m != nil {
+			sawModule = true
+			outLines = append(outLines, "module "+m[1])
+			continue
+		}
+		if m := reModGoLine.FindStringSubmatch(line); m != nil {
+			_ = m
+			outLines = append(outLines, "")
+			outLines = append(outLines, "x 0.0.3")
+			continue
+		}
+		if reModToolchain.MatchString(line) {
+			continue
+		}
+		if reModGoPrefix.MatchString(line) {
+			outLines = append(outLines, "x 0.0.3")
+			continue
+		}
+		outLines = append(outLines, line)
+	}
+	for len(outLines) > 0 && strings.TrimSpace(outLines[len(outLines)-1]) == "" {
+		outLines = outLines[:len(outLines)-1]
+	}
+	if !sawModule {
+		if len(outLines) > 0 {
+			outLines = append([]string{""}, outLines...)
+		}
+		mp := modulePath
+		if mp == "" {
+			mp = "main"
+		}
+		outLines = append([]string{"module " + SanitizeModuleName(mp)}, outLines...)
+	}
+	var compact []string
+	for _, ln := range outLines {
+		if strings.TrimSpace(ln) == "" && len(compact) > 0 && strings.TrimSpace(compact[len(compact)-1]) == "" {
+			continue
+		}
+		compact = append(compact, ln)
+	}
+	text := strings.Join(compact, "\n")
+	if !reModHasX.MatchString(text) {
+		text += "\n\nx 0.0.3"
+	}
+	return text + "\n"
+}
+
+func writeTextFile(path, text string) error {
+	if runtime.GOOS == "windows" {
+		text = strings.ReplaceAll(text, "\n", "\r\n")
+	}
+	return os.WriteFile(path, []byte(text), 0666)
+}
+
+func copy2(src, dst string) error {
+	data, err := os.ReadFile(src)
+	if err != nil {
+		return err
+	}
+	info, err := os.Stat(src)
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(dst, data, info.Mode().Perm()); err != nil {
+		return err
+	}
+	if !info.ModTime().IsZero() {
+		_ = os.Chtimes(dst, info.ModTime(), info.ModTime())
+	}
+	return nil
+}
+
+func splitExt(p string) (string, string) {
+	sepIdx := -1
+	for i := len(p) - 1; i >= 0; i-- {
+		if p[i] == '/' || p[i] == '\\' {
+			sepIdx = i
+			break
+		}
+	}
+	dotIdx := -1
+	for i := len(p) - 1; i > sepIdx; i-- {
+		if p[i] == '.' {
+			dotIdx = i
+			break
+		}
+	}
+	if dotIdx > sepIdx {
+		fnIdx := sepIdx + 1
+		for fnIdx < len(p) && p[fnIdx] == '.' {
+			fnIdx++
+		}
+		if dotIdx >= fnIdx {
+			return p[:dotIdx], p[dotIdx:]
+		}
+	}
+	return p, ""
+}
+
+func translateProject(srcRoot, dstRoot string, opts Options) (Stats, error) {
+	stats := Stats{}
+	if st, err := os.Stat(srcRoot); err != nil || !st.IsDir() {
+		return stats, fmt.Errorf("source is not a directory: %s", srcRoot)
+	}
+	modGo := filepath.Join(srcRoot, "go.mod")
+	detected := ""
+	moduleSpecified := opts.ModulePath != nil
+	if moduleSpecified {
+		detected = *opts.ModulePath
+	} else {
+		found := false
+		if st, err := os.Stat(modGo); err == nil && !st.IsDir() {
+			for _, line := range splitLines(packages.ReadTextReplace(modGo)) {
+				if m := reModuleSearch.FindStringSubmatch(line); m != nil {
+					detected = m[1]
+					found = true
+					break
+				}
+			}
+		}
+		if !found {
+			detected = SanitizeModuleName(filepath.Base(filepath.Clean(srcRoot)))
+		}
+	}
+	env := packages.NewEnvironment(opts.XRoot, detected)
+	models := packages.CollectPackageModels(srcRoot, env)
+	if err := os.MkdirAll(dstRoot, 0777); err != nil {
+		return stats, err
+	}
+	if st, err := os.Stat(modGo); err == nil && !st.IsDir() {
+		xmodText := TranslateGoMod(packages.ReadTextReplace(modGo), detected)
+		if err := writeTextFile(filepath.Join(dstRoot, "x.mod"), xmodText); err != nil {
+			return stats, err
+		}
+	} else {
+		text := fmt.Sprintf("module %s\n\nx 0.0.3\n", SanitizeModuleName(detected))
+		if err := writeTextFile(filepath.Join(dstRoot, "x.mod"), text); err != nil {
+			return stats, err
+		}
+	}
+	stats.Modules++
+
+	emittedPaths := map[string]bool{}
+	for _, pm := range models {
+		stats.Packages++
+		for _, fm := range pm.Files {
+			origRel, rerr := filepath.Rel(srcRoot, fm.SrcPath)
+			if rerr != nil {
+				origRel = fm.RelPath
+			}
+			origRel = strings.ReplaceAll(origRel, "\\", "/")
+			em := emitter.New(env, pm, fm)
+			text, err := em.EmitFile()
+			if err != nil {
+				fmt.Printf("warning: cannot translate %s: %v\n", origRel, err)
+				stats.Skipped++
+				continue
+			}
+			newRel := packages.RenameRelPath(fm.RelPath)
+			if emittedPaths[newRel] {
+				base, ext := splitExt(newRel)
+				newRel = base + "_" + pm.XName + ext
+			}
+			emittedPaths[newRel] = true
+			newRel = packages.RenameRelPath(origRel)
+			if emittedPaths[newRel] && newRel != packages.RenameRelPath(fm.RelPath) {
+				base, ext := splitExt(newRel)
+				newRel = base + "_" + pm.XName + ext
+			}
+			emittedPaths[newRel] = true
+			outPath := filepath.Join(dstRoot, filepath.FromSlash(newRel))
+			if err := os.MkdirAll(filepath.Dir(outPath), 0777); err != nil {
+				return stats, err
+			}
+			if err := writeTextFile(outPath, text); err != nil {
+				return stats, err
+			}
+			stats.Files++
+			if opts.Verbose {
+				fmt.Printf("translated %s -> %s\n", origRel, newRel)
+			}
+		}
+	}
+
+	// Copy remaining non-Go files with path renaming (os.walk order).
+	var rec func(dir string, parts []string)
+	rec = func(dir string, parts []string) {
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			return
+		}
+		var dirs, files []string
+		for _, ent := range entries {
+			name := ent.Name()
+			if ent.IsDir() {
+				if name == ".git" || name == "node_modules" || name == ".hg" || name == ".svn" || strings.HasPrefix(name, ".") {
+					continue
+				}
+				dirs = append(dirs, name)
+			} else {
+				files = append(files, name)
+			}
+		}
+		sort.Strings(dirs)
+		sort.Strings(files)
+		for _, fn := range files {
+			rel := fn
+			if len(parts) > 0 {
+				rel = strings.Join(parts, "/") + "/" + fn
+			}
+			if rel == "go.mod" {
+				continue
+			}
+			if strings.HasPrefix(rel, ".") || strings.HasSuffix(rel, ".go") {
+				continue
+			}
+			if strings.HasPrefix(fn, ".") {
+				continue
+			}
+			if rel == "go.sum" {
+				newRel := "x.sum"
+				if len(parts) > 0 {
+					newRel = parts[0] + "/x.sum"
+				}
+				target := filepath.Join(dstRoot, filepath.FromSlash(newRel))
+				_ = os.MkdirAll(filepath.Dir(target), 0777)
+				if err := copy2(filepath.Join(dir, fn), target); err != nil {
+					fmt.Printf("warning: copy %s: %v\n", rel, err)
+					stats.Skipped++
+				} else {
+					stats.Files++
+				}
+				continue
+			}
+			newRel := packages.RenameRelPath(rel)
+			target := filepath.Join(dstRoot, filepath.FromSlash(newRel))
+			_ = os.MkdirAll(filepath.Dir(target), 0777)
+			if err := copy2(filepath.Join(dir, fn), target); err != nil {
+				fmt.Printf("warning: copy %s: %v\n", rel, err)
+				stats.Skipped++
+			} else {
+				stats.Files++
+			}
+		}
+		for _, d := range dirs {
+			rec(filepath.Join(dir, d), append(append([]string{}, parts...), d))
+		}
+	}
+	rec(srcRoot, nil)
+
+	// Apply the hand-fixed overlay archive last, so archived bytes override
+	// generated files verbatim.
+	if !opts.NoPatches {
+		patchFS := opts.PatchFS
+		if patchFS == nil {
+			patchFS = patches.FS()
+		}
+		n, err := patches.ApplyForSource(patchFS, srcRoot, dstRoot)
+		if err != nil {
+			return stats, fmt.Errorf("apply patches: %w", err)
+		}
+		stats.Patches = n
+		if opts.Verbose {
+			fmt.Printf("applied %d patch(es)\n", n)
+		}
+	}
+
+	// Backdate generated files slightly so an immediate `x test`/`x run`
+	// sees the translated tree as stable.
+	stamp := time.Now().Add(-5 * time.Second)
+	_ = filepath.Walk(dstRoot, func(p string, info os.FileInfo, err error) error {
+		if err != nil || info == nil || info.IsDir() {
+			return nil
+		}
+		_ = os.Chtimes(p, stamp, stamp)
+		return nil
+	})
+	return stats, nil
+}
+
+// Translate translates a Go project rooted at srcRoot to dstRoot and applies
+// the embedded hand-fixed overlay archive.
+func Translate(srcRoot, dstRoot, xroot string, modulePath *string, verbose bool) (Stats, error) {
+	return TranslateWithOptions(srcRoot, dstRoot, Options{
+		XRoot:      xroot,
+		ModulePath: modulePath,
+		Verbose:    verbose,
+	})
+}
+
+// TranslateWithOptions translates a Go project rooted at srcRoot to dstRoot
+// according to opts.
+func TranslateWithOptions(srcRoot, dstRoot string, opts Options) (Stats, error) {
+	return translateProject(srcRoot, dstRoot, opts)
+}

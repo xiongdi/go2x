@@ -1,2 +1,4 @@
-__pycache__/
-*.pyc
+/go2x
+/go2x.exe
+/verify
+/verify.exe
