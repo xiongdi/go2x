@@ -177,7 +177,7 @@ export function test_panic_systemstack(mutable t: &testing::T) {
     if err != nil {
         t.fatal("reading traceback from pipe: ", err)
     }
-    let user_func = "testPanicSystemstackInternal"
+    let user_func = "test_panic_systemstack_internal"
     let sys_func = "blockOnSystemStackInternal"
     let n_user = bytes::count(tb, user_func as [byte])
     let n_sys = bytes::count(tb, sys_func as [byte])
