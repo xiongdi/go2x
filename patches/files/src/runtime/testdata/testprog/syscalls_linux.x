@@ -23,7 +23,7 @@ function tid_exists(mutable tid: integer) -> (boolean, boolean, Error) {
     {
         let (mutable errno, mutable ok) = try_as<syscall::Errno>(err)
         if ok {
-            if (errno == syscall::enoent) or (errno == syscall::ESRCH) {
+            if (errno == syscall::ENOENT) or (errno == syscall::ESRCH) {
                 return (false, true, nil)
             }
         }
@@ -47,7 +47,7 @@ function tid_exists(mutable tid: integer) -> (boolean, boolean, Error) {
     if state_line_idx < 0 {
         return (false, false, fmt::errorf("unexpected status file format: %s:\n%s", status_file, status))
     }
-    let mutable state_line = bytes::splitn(lines[state_line_idx], ([byte]) { ':' }, 2)
+    let mutable state_line = bytes::split_n(lines[state_line_idx], ([byte]) { ':' }, 2)
     if state_line.length() != 2 {
         return (false, false, fmt::errorf("unexpected status file format: %s:\n%s", status_file, status))
     }

@@ -330,16 +330,16 @@ export function test_trace_stacks(t: &testing::T) {
         }
         if runtime::GOOS != "windows" and runtime::GOOS != "plan9" {
             want = want.extend(([EvDesc]) { EvDesc { kind: trace::EVENT_STATE_TRANSITION, match: "Goroutine Running->Waiting", frames: [
-                Frame { fn: "internal/poll.(*FD).Accept", line: 0 },
-                Frame { fn: "net.(*netFD).accept", line: 0 },
+                Frame { fn: "internal/poll.(*FD).accept", line: 0 },
+                Frame { fn: "net.(*NetFD).accept_inner", line: 0 },
+                Frame { fn: "net.(*TCPListener).accept_inner", line: 0 },
                 Frame { fn: "net.(*TCPListener).accept", line: 0 },
-                Frame { fn: "net.(*TCPListener).Accept", line: 0 },
                 Frame { fn: "main.main.func10", line: 0 }
             ] }, EvDesc { kind: trace::EVENT_STATE_TRANSITION, match: "Goroutine Running->Syscall", frames: [
                 Frame { fn: "syscall.read", line: 0 }, Frame { fn: "syscall.Read", line: 0 },
                 Frame { fn: "internal/poll.ignoringEINTRIO", line: 0 },
-                Frame { fn: "internal/poll.(*FD).Read", line: 0 },
-                Frame { fn: "os.(*File).read", line: 0 }, Frame { fn: "os.(*File).Read", line: 0 },
+                Frame { fn: "internal/poll.(*FD).read", line: 0 },
+                Frame { fn: "os.(*File).read_inner", line: 0 }, Frame { fn: "os.(*File).read", line: 0 },
                 Frame { fn: "main.main.func11", line: 0 }
             ] } })
             if runtime::GOOS == "darwin" {

@@ -3824,6 +3824,61 @@
       "source": "src/runtime/os_linux.go",
       "target": "src/runtime/os_linux.x",
       "file": "src/runtime/os_linux.x"
+    },
+    {
+      "source": "src/syscall/export_linux_test.go",
+      "target": "src/syscall/export_linux_test.x",
+      "file": "src/syscall/export_linux_test.x"
+    },
+    {
+      "source": "src/runtime/time_fake.go",
+      "target": "src/runtime/time_fake.x",
+      "file": "src/runtime/time_fake.x"
+    },
+    {
+      "source": "src/internal/syscall/unix/siginfo_linux_test.go",
+      "target": "src/internal/syscall/unix/siginfo_linux_test.x",
+      "file": "src/internal/syscall/unix/siginfo_linux_test.x"
+    },
+    {
+      "source": "src/net/http/transport_test.go",
+      "target": "src/net/http/transport_test.x",
+      "file": "src/net/http/transport_test.x"
+    },
+    {
+      "source": "src/net/http/fs_test.go",
+      "target": "src/net/http/fs_test.x",
+      "file": "src/net/http/fs_test.x"
+    },
+    {
+      "source": "src/os/exec/exec_test.go",
+      "target": "src/os/exec/exec_test.x",
+      "file": "src/os/exec/exec_test.x"
+    },
+    {
+      "source": "src/os/pipe_test.go",
+      "target": "src/os/pipe_test.x",
+      "file": "src/os/pipe_test.x"
+    },
+    {
+      "source": "src/os/signal/signal_test.go",
+      "target": "src/os/signal/signal_test.x",
+      "file": "src/os/signal/signal_test.x"
+    },
+    {
+      "source": "src/os/executable_test.go",
+      "target": "src/os/executable_test.x",
+      "file": "src/os/executable_test.x"
+    },
+    {
+      "source": "src/runtime/crash_unix_test.go",
+      "target": "src/runtime/crash_unix_test.x",
+      "file": "src/runtime/crash_unix_test.x"
+    },
+    {
+      "source": "src/syscall/syscall_linux_test.go",
+      "target": "src/syscall/syscall_linux_test.x",
+      "file": "src/syscall/syscall_linux_test.x"
     }
   ]
 }
