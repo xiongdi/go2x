@@ -3904,6 +3904,71 @@
       "source": "src/syscall/rlimit_test.go",
       "target": "src/syscall/rlimit_test.x",
       "file": "src/syscall/rlimit_test.x"
+    },
+    {
+      "source": "src/cmd/vendor/golang.org/x/sys/unix/mremap.go",
+      "target": "src/cmd/vendor/golang.org/x/sys/unix/mremap.x",
+      "file": "src/cmd/vendor/golang.org/x/sys/unix/mremap.x"
+    },
+    {
+      "source": "src/cmd/vendor/golang.org/x/sys/unix/syscall_unix.go",
+      "target": "src/cmd/vendor/golang.org/x/sys/unix/syscall_unix.x",
+      "file": "src/cmd/vendor/golang.org/x/sys/unix/syscall_unix.x"
+    },
+    {
+      "source": "src/cmd/vendor/golang.org/x/term/term_unix.go",
+      "target": "src/cmd/vendor/golang.org/x/term/term_unix.x",
+      "file": "src/cmd/vendor/golang.org/x/term/term_unix.x"
+    },
+    {
+      "source": "src/cmd/vendor/golang.org/x/term/term_unix_bsd.go",
+      "target": "src/cmd/vendor/golang.org/x/term/term_unix_bsd.x",
+      "file": "src/cmd/vendor/golang.org/x/term/term_unix_bsd.x"
+    },
+    {
+      "source": "src/cmd/vendor/golang.org/x/term/term_unix_other.go",
+      "target": "src/cmd/vendor/golang.org/x/term/term_unix_other.x",
+      "file": "src/cmd/vendor/golang.org/x/term/term_unix_other.x"
+    },
+    {
+      "source": "src/internal/runtime/syscall/windows/defs_windows_386.go",
+      "target": "src/internal/runtime/syscall/windows/defs_windows_386.x",
+      "file": "src/internal/runtime/syscall/windows/defs_windows_386.x"
+    },
+    {
+      "source": "src/internal/runtime/syscall/windows/defs_windows_amd64.go",
+      "target": "src/internal/runtime/syscall/windows/defs_windows_amd64.x",
+      "file": "src/internal/runtime/syscall/windows/defs_windows_amd64.x"
+    },
+    {
+      "source": "src/runtime/os_windows.go",
+      "target": "src/runtime/os_windows.x",
+      "file": "src/runtime/os_windows.x"
+    },
+    {
+      "source": "src/runtime/runtime-seh_windows_test.go",
+      "target": "src/runtime/runtime-seh_windows_test.x",
+      "file": "src/runtime/runtime-seh_windows_test.x"
+    },
+    {
+      "source": "src/runtime/signal_windows.go",
+      "target": "src/runtime/signal_windows.x",
+      "file": "src/runtime/signal_windows.x"
+    },
+    {
+      "source": "src/runtime/syscall_windows_test.go",
+      "target": "src/runtime/syscall_windows_test.x",
+      "file": "src/runtime/syscall_windows_test.x"
+    },
+    {
+      "source": "src/runtime/runtime-gdb_test.go",
+      "target": "src/runtime/runtime-gdb_test.x",
+      "file": "src/runtime/runtime-gdb_test.x"
+    },
+    {
+      "source": "src/os/os_windows_test.go",
+      "target": "src/os/os_windows_test.x",
+      "file": "src/os/os_windows_test.x"
     }
   ]
 }
