@@ -3819,6 +3819,11 @@
       "source": "src/cmd/vendor/golang.org/x/sys/unix/affinity_linux.go",
       "target": "src/cmd/vendor/golang.org/x/sys/unix/affinity_linux.x",
       "file": "src/cmd/vendor/golang.org/x/sys/unix/affinity_linux.x"
+    },
+    {
+      "source": "src/runtime/os_linux.go",
+      "target": "src/runtime/os_linux.x",
+      "file": "src/runtime/os_linux.x"
     }
   ]
 }
