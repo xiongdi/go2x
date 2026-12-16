@@ -191,6 +191,27 @@ func splitExt(p string) (string, string) {
 	return p, ""
 }
 
+func hasNestedGoMod(root string) bool {
+	found := false
+	_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if d.IsDir() {
+			if d.Name() == ".git" || d.Name() == "node_modules" {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if d.Name() == "go.mod" && filepath.Clean(filepath.Dir(p)) != filepath.Clean(root) {
+			found = true
+			return fs.SkipAll
+		}
+		return nil
+	})
+	return found
+}
+
 func translateProject(srcRoot, dstRoot string, opts Options) (Stats, error) {
 	stats := Stats{}
 	if st, err := os.Stat(srcRoot); err != nil || !st.IsDir() {
@@ -226,13 +247,14 @@ func translateProject(srcRoot, dstRoot string, opts Options) (Stats, error) {
 		if err := writeTextFile(filepath.Join(dstRoot, "x.mod"), xmodText); err != nil {
 			return stats, err
 		}
-	} else {
+		stats.Modules++
+	} else if !hasNestedGoMod(srcRoot) {
 		text := fmt.Sprintf("module %s\n\nx 0.0.3\n", SanitizeModuleName(detected))
 		if err := writeTextFile(filepath.Join(dstRoot, "x.mod"), text); err != nil {
 			return stats, err
 		}
+		stats.Modules++
 	}
-	stats.Modules++
 
 	emittedPaths := map[string]bool{}
 	for _, pm := range models {
@@ -276,7 +298,11 @@ func translateProject(srcRoot, dstRoot string, opts Options) (Stats, error) {
 		}
 	}
 
-	// Copy remaining non-Go files with path renaming (os.walk order).
+	// Copy remaining files with path renaming, including hidden files and
+	// testdata/vendor fixtures. A .go file that could not be parsed or
+	// emitted (for example an intentional syntax-error test) is preserved
+	// verbatim at its formal .x path so the output tree stays 1:1 with the
+	// upstream Go tree.
 	var rec func(dir string, parts []string)
 	rec = func(dir string, parts []string) {
 		entries, err := os.ReadDir(dir)
@@ -287,7 +313,7 @@ func translateProject(srcRoot, dstRoot string, opts Options) (Stats, error) {
 		for _, ent := range entries {
 			name := ent.Name()
 			if ent.IsDir() {
-				if name == ".git" || name == "node_modules" || name == ".hg" || name == ".svn" || strings.HasPrefix(name, ".") {
+				if name == ".git" || name == "node_modules" || name == ".hg" || name == ".svn" {
 					continue
 				}
 				dirs = append(dirs, name)
@@ -305,29 +331,13 @@ func translateProject(srcRoot, dstRoot string, opts Options) (Stats, error) {
 			if rel == "go.mod" {
 				continue
 			}
-			if strings.HasPrefix(rel, ".") || strings.HasSuffix(rel, ".go") {
-				continue
-			}
-			if strings.HasPrefix(fn, ".") {
-				continue
-			}
-			if rel == "go.sum" {
-				newRel := "x.sum"
-				if len(parts) > 0 {
-					newRel = parts[0] + "/x.sum"
-				}
-				target := filepath.Join(dstRoot, filepath.FromSlash(newRel))
-				_ = os.MkdirAll(filepath.Dir(target), 0777)
-				if err := copy2(filepath.Join(dir, fn), target); err != nil {
-					fmt.Printf("warning: copy %s: %v\n", rel, err)
-					stats.Skipped++
-				} else {
-					stats.Files++
-				}
-				continue
-			}
 			newRel := packages.RenameRelPath(rel)
 			target := filepath.Join(dstRoot, filepath.FromSlash(newRel))
+			if strings.HasSuffix(rel, ".go") {
+				if _, err := os.Stat(target); err == nil {
+					continue
+				}
+			}
 			_ = os.MkdirAll(filepath.Dir(target), 0777)
 			if err := copy2(filepath.Join(dir, fn), target); err != nil {
 				fmt.Printf("warning: copy %s: %v\n", rel, err)

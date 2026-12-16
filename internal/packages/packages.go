@@ -71,6 +71,24 @@ func readXText(p string) string {
 	return normalizeNewlines(strings.ToValidUTF8(string(b), "\ufffd"))
 }
 
+// replaceCgo applies the formal cgo -> cx rename to a single path segment.
+// The Go identifiers gccgo (and its derivatives) and gcgort are not the cgo
+// toolchain name and are kept verbatim, matching the x-lang master tree.
+func replaceCgo(seg string) string {
+	if !strings.Contains(seg, "cgo") {
+		return seg
+	}
+	seg = strings.ReplaceAll(seg, "gccgo", "\x00GCCGO\x00")
+	seg = strings.ReplaceAll(seg, "gcgort", "\x00GCGORT\x00")
+	seg = strings.ReplaceAll(seg, "cgo", "cx")
+	seg = strings.ReplaceAll(seg, "\x00GCCGO\x00", "gccgo")
+	seg = strings.ReplaceAll(seg, "\x00GCGORT\x00", "gcgort")
+	return seg
+}
+
+// RenamePathSegment maps one path or import-path segment using the formal
+// Go -> X naming rules. It is context-free; use RenameRelPath for complete
+// tree paths where vendor/testdata subtrees keep literal go/gofmt segments.
 func RenamePathSegment(seg string) string {
 	switch seg {
 	case "go":
@@ -84,14 +102,44 @@ func RenamePathSegment(seg string) string {
 	case "go.work":
 		return "x.work"
 	}
-	return seg
+	return replaceCgo(seg)
 }
 
+// RenameRelPath maps a Go source-tree relative path to its X counterpart.
+//
+// The mapping is a 1:1 structural rename:
+//   - path segments named exactly go/gofmt become x/xfmt, except inside
+//     vendor/ and testdata/ subtrees, whose literal directory names belong
+//     to external modules or test fixtures and are preserved;
+//   - the substring cgo becomes cx in every segment (except gccgo/gcgort);
+//   - module files go.mod/go.sum/go.work become x.mod/x.sum/x.work;
+//   - a .go source file suffix becomes .x.
 func RenameRelPath(rel string) string {
 	parts := strings.Split(strings.ReplaceAll(rel, "\\", "/"), "/")
 	out := make([]string, len(parts))
+	protected := false
 	for i, p := range parts {
-		q := RenamePathSegment(p)
+		if p == "vendor" || p == "testdata" {
+			protected = true
+		}
+		q := p
+		if !protected {
+			if q == "go" {
+				q = "x"
+			} else if q == "gofmt" {
+				q = "xfmt"
+			}
+		}
+		switch q {
+		case "go.mod":
+			q = "x.mod"
+		case "go.sum":
+			q = "x.sum"
+		case "go.work":
+			q = "x.work"
+		default:
+			q = replaceCgo(q)
+		}
 		if i == len(parts)-1 && strings.HasSuffix(q, ".go") {
 			q = q[:len(q)-3] + ".x"
 		}
@@ -100,6 +148,7 @@ func RenameRelPath(rel string) string {
 	return strings.Join(out, "/")
 }
 
+// RewriteImportPath maps a Go import path to its X import path.
 func RewriteImportPath(p, modulePath string) string {
 	if p == "C" {
 		return p
@@ -109,11 +158,7 @@ func RewriteImportPath(p, modulePath string) string {
 		if rest == "" {
 			return modulePath
 		}
-		parts := strings.Split(rest, "/")
-		for i := range parts {
-			parts[i] = RenamePathSegment(parts[i])
-		}
-		return modulePath + "/" + strings.Join(parts, "/")
+		return modulePath + "/" + RenameRelPath(rest)
 	}
 	parts := strings.Split(p, "/")
 	if len(parts) > 0 && parts[0] == "go" {
@@ -126,6 +171,9 @@ func RewriteImportPath(p, modulePath string) string {
 		}
 	} else if len(parts) > 0 && parts[0] == "gofmt" {
 		parts[0] = "xfmt"
+	}
+	for i := range parts {
+		parts[i] = replaceCgo(parts[i])
 	}
 	return strings.Join(parts, "/")
 }
@@ -592,7 +640,7 @@ func walkSourceFiles(root string) []walkFile {
 		for _, ent := range entries {
 			name := ent.Name()
 			if ent.IsDir() {
-				if name == ".git" || name == "testdata" || name == "vendor" || name == "node_modules" || strings.HasPrefix(name, ".") {
+				if name == ".git" || name == ".hg" || name == ".svn" || name == "node_modules" {
 					continue
 				}
 				dirs = append(dirs, name)
@@ -603,7 +651,7 @@ func walkSourceFiles(root string) []walkFile {
 		sort.Strings(dirs)
 		sort.Strings(names)
 		for _, fn := range names {
-			if !strings.HasSuffix(fn, ".go") || strings.HasPrefix(fn, ".") {
+			if !strings.HasSuffix(fn, ".go") {
 				continue
 			}
 			rel := fn

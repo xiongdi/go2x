@@ -6,7 +6,7 @@
 
 ## 快速开始
 
-需要 Go 1.26 或更新版本（使用了 `go/ast.BasicLit.ValueEnd`）。
+需要 Go 1.27.5（与上游锁定版本一致；使用了 `go/ast.BasicLit.ValueEnd`）。
 
 ```bash
 # 构建 CLI
@@ -75,9 +75,9 @@ cd path/to/x-project && $XROOT/bin/x.exe test . -count=1
 
 - **项目与模块**
   - `go.mod` → `x.mod`（保留 module 路径，`go <ver>` / `toolchain` 转为 `x 0.0.3`）；`go.sum` → `x.sum`；`go.work` → `x.work`
-  - 路径段重命名：`go` → `x`、`gofmt` → `xfmt`；`.go` → `.x`；目录 `go/`、`gofmt/` 同步改名
+  - 形式路径映射（`internal/packages.RenameRelPath`）：路径段 `go` → `x`、`gofmt` → `xfmt`（`vendor/` 与 `testdata/` 子树内保留字面目录名）；`cgo` → `cx`（保留 `gccgo`、`gcgort`）；`go.mod`/`go.sum`/`go.work` → `x.mod`/`x.sum`/`x.work`；`.go` → `.x`；目录 `go/`、`gofmt/`、`cgo/` 同步改名
   - 模块内导入路径按新目录重写；标准库 `go/...` → `x/...`、`cmd/go` → `cmd/x`、`cmd/gofmt` → `cmd/xfmt`
-  - 非 Go 文件原样复制（跳过隐藏文件，`testdata`/`vendor` 等规则见 `internal/packages`）
+  - 非 Go 文件原样复制（含隐藏文件与 `testdata`/`vendor` 夹具）；无法解析/发射的 Go 源文件（如故意语法错误的负向测试）原样保留为 `.x` 以保持与上游树的 1:1 形式结构
 - **命名与风格**
   - 函数/方法/变量/字段/局部变量/参数 → `snake_case`；常量 → `UPPER_SNAKE_CASE`；类型/类型参数 → `PascalCase`
   - 导出声明加 `export`；结构体导出字段加 `export`，未导出嵌入字段/接口方法使用 `private` 或普通声明
