@@ -3899,6 +3899,11 @@
       "source": "src/syscall/syscall_unix_test.go",
       "target": "src/syscall/syscall_unix_test.x",
       "file": "src/syscall/syscall_unix_test.x"
+    },
+    {
+      "source": "src/syscall/rlimit_test.go",
+      "target": "src/syscall/rlimit_test.x",
+      "file": "src/syscall/rlimit_test.x"
     }
   ]
 }
