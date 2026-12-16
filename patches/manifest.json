@@ -3814,6 +3814,11 @@
       "source": "src/go/types/testdata/manual.go",
       "target": "src/x/types/testdata/manual.x",
       "file": "src/x/types/testdata/manual.x"
+    },
+    {
+      "source": "src/cmd/vendor/golang.org/x/sys/unix/affinity_linux.go",
+      "target": "src/cmd/vendor/golang.org/x/sys/unix/affinity_linux.x",
+      "file": "src/cmd/vendor/golang.org/x/sys/unix/affinity_linux.x"
     }
   ]
 }
