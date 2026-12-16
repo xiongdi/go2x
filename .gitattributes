@@ -1,0 +1,4 @@
+# The embedded X sources and manifest must stay byte-identical to x-lang
+# (patches/README.md): disable end-of-line conversion for the archive.
+patches/files/** -text
+patches/manifest.json -text
