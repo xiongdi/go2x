@@ -26,7 +26,7 @@ import (
 // archived file contents. Manifest "file" values are relative to it.
 const embedPrefix = "files"
 
-//go:embed manifest.json files
+//go:embed manifest.json all:files
 var embedded embed.FS
 
 // Patch is one manifest entry: a hand-fixed X file archived under files/.

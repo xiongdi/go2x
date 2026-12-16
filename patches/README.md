@@ -2,14 +2,14 @@
 
 `patches/` 是 go2x 编译进二进制的「手补丁」归档。`go2x translate` 正常翻译完成后，会把这里归档的最终 X 文件逐字节覆盖到翻译产物上，因此人工修正过的输出不再需要每次翻译后手工回贴：一个 `go2x translate` 命令即可得到可测试的 X 项目。
 
-归档通过 `//go:embed manifest.json files` 嵌入（见 `patches.go`），不依赖运行目录，也不依赖外部文件。
+归档通过 `//go:embed manifest.json all:files` 嵌入（见 `patches.go`），不依赖运行目录，也不依赖外部文件。
 
 ## 来源与快照
 
 - 条目对应 X 0.0.3 工具链（`x-lang`）中已经手工修正并通过验证的 X 文件。
 - `source` 是上游 golang/go 仓库的相对路径，用于溯源；`target` 是当前 x-lang 仓库的相对路径，也是翻译产物中的覆盖位置。
 - x-lang 的目录已重命名（`src/go` → `src/x`，`.go` → `.x`），所以 `source` 路径通常不在 x-lang 工作树中存在，它只标识上游文件。
-- `files/` 下的内容是 **2026-12-16 从 x-lang 对应 `target` 路径原样复制的快照**（共 727 条），保持当时的字节内容和换行符（源文件已统一为 LF）。不要对它们运行 gofmt，也不要做换行转换。
+- `files/` 下的内容是 **2026-12-16 从 x-lang 对应 `target` 路径原样复制的快照**（共 763 条），保持当时的字节内容和换行符（源文件已统一为 LF）。不要对它们运行 gofmt，也不要做换行转换。
 - 覆盖仅在 `source` 存在于输入 Go 源树时生效（`patches.ApplyForSource`），因此把同一份内嵌归档用于无关项目时不会误写文件。
 
 ## 清单格式
@@ -30,7 +30,7 @@
 
 ## 现有条目
 
-`manifest.json` 共 727 条，按来源可分为：
+`manifest.json` 共 763 条，按来源可分为：
 
 - `src/go/{build,doc,format,parser,printer,types}/**` 与对应 `testdata/**`：`go/*` 包测试与夹具的手工修正输出（Go 语法夹具保留在 `.x` 路径中供 Go parser 测试使用）。
 - `src/go/internal/{gcimporter,gccgoimporter,srcimporter}/testdata/**`、`src/internal/types/testdata/**`、`src/cmd/compile/internal/{syntax,types2}/testdata/**`：编译器前端与类型检查器测试夹具（含 47 个手工翻译的故意错误夹具）。
@@ -39,6 +39,7 @@
 - `src/runtime/**`：`traceback.x` 对 bootstrap 链接器 `cxcallback` 名称的兼容；`testdata/testprog`、`testdata/testgoroutineleakprofile`、`testdata/testsynctest` 的 X 命名/类型别名/汇编符号修正；运行时测试期望的 snake_case 适配。
 - `src/internal/trace/**`：trace 测试夹具与测试期望修正（行号、符号名）。
 - `src/internal/types/errors`、`src/runtime/metrics`、`src/crypto/internal/fips140test`：生成文档与测试期望修正。
+- `src/cmd/{compile,cover,internal,x}/**`、`src/{net,runtime,crypto/tls,syscall,text/template}/**`：X 0.0.3 工具链自举与全量测试适配（snake_case 字段/符号名兼容、嵌入字段解析、cover 输出与 JSON 键、IPv6 回环探测、测试期望与 bogo shim 标志补齐）。
 
 完整映射以 `manifest.json` 为准。分组说明（JSON 不支持注释，因此在这里说明）：每条记录的 `source` 来自 golang/go 1.27.5 源码树，`target` 为 x-lang 路径，`files/<target>` 是该文件最终快照。
 

@@ -1,9 +1,79 @@
 {
   "patches": [
     {
+      "source": "src/cmd/asm/internal/lex/input.go",
+      "target": "src/cmd/asm/internal/lex/input.x",
+      "file": "src/cmd/asm/internal/lex/input.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/base/flag.go",
+      "target": "src/cmd/compile/internal/base/flag.x",
+      "file": "src/cmd/compile/internal/base/flag.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/escape/call.go",
+      "target": "src/cmd/compile/internal/escape/call.x",
+      "file": "src/cmd/compile/internal/escape/call.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/escape/leaks.go",
+      "target": "src/cmd/compile/internal/escape/leaks.x",
+      "file": "src/cmd/compile/internal/escape/leaks.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/inline/inl.go",
+      "target": "src/cmd/compile/internal/inline/inl.x",
+      "file": "src/cmd/compile/internal/inline/inl.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/inline/inlheur/funcprop_string.go",
+      "target": "src/cmd/compile/internal/inline/inlheur/funcprop_string.x",
+      "file": "src/cmd/compile/internal/inline/inlheur/funcprop_string.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/rttype/rttype.go",
+      "target": "src/cmd/compile/internal/rttype/rttype.x",
+      "file": "src/cmd/compile/internal/rttype/rttype.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/ssa/_gen/generic.rules",
+      "target": "src/cmd/compile/internal/ssa/_gen/generic.rules",
+      "file": "src/cmd/compile/internal/ssa/_gen/generic.rules"
+    },
+    {
+      "source": "src/cmd/compile/internal/ssa/known_bits.go",
+      "target": "src/cmd/compile/internal/ssa/known_bits.x",
+      "file": "src/cmd/compile/internal/ssa/known_bits.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/ssa/poset.go",
+      "target": "src/cmd/compile/internal/ssa/poset.x",
+      "file": "src/cmd/compile/internal/ssa/poset.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/ssa/rewritegeneric.go",
+      "target": "src/cmd/compile/internal/ssa/rewritegeneric.x",
+      "file": "src/cmd/compile/internal/ssa/rewritegeneric.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/ssagen/ssa.go",
+      "target": "src/cmd/compile/internal/ssagen/ssa.x",
+      "file": "src/cmd/compile/internal/ssagen/ssa.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/staticinit/sched.go",
+      "target": "src/cmd/compile/internal/staticinit/sched.x",
+      "file": "src/cmd/compile/internal/staticinit/sched.x"
+    },
+    {
       "source": "src/cmd/compile/internal/syntax/error_test.go",
       "target": "src/cmd/compile/internal/syntax/error_test.x",
       "file": "src/cmd/compile/internal/syntax/error_test.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/syntax/parser.go",
+      "target": "src/cmd/compile/internal/syntax/parser.x",
+      "file": "src/cmd/compile/internal/syntax/parser.x"
     },
     {
       "source": "src/cmd/compile/internal/syntax/parser_test.go",
@@ -171,6 +241,11 @@
       "file": "src/cmd/compile/internal/syntax/testdata/typeset.x"
     },
     {
+      "source": "src/cmd/compile/internal/types/type.go",
+      "target": "src/cmd/compile/internal/types/type.x",
+      "file": "src/cmd/compile/internal/types/type.x"
+    },
+    {
       "source": "src/cmd/compile/internal/types2/api_test.go",
       "target": "src/cmd/compile/internal/types2/api_test.x",
       "file": "src/cmd/compile/internal/types2/api_test.x"
@@ -221,9 +296,54 @@
       "file": "src/cmd/compile/internal/types2/testdata/manual.x"
     },
     {
+      "source": "src/cmd/compile/internal/walk/stmt.go",
+      "target": "src/cmd/compile/internal/walk/stmt.x",
+      "file": "src/cmd/compile/internal/walk/stmt.x"
+    },
+    {
+      "source": "src/cmd/cover/cover.go",
+      "target": "src/cmd/cover/cover.x",
+      "file": "src/cmd/cover/cover.x"
+    },
+    {
+      "source": "src/cmd/cover/func.go",
+      "target": "src/cmd/cover/func.x",
+      "file": "src/cmd/cover/func.x"
+    },
+    {
       "source": "src/cmd/cover/testdata/ranges/ranges.go",
       "target": "src/cmd/cover/testdata/ranges/ranges.x",
       "file": "src/cmd/cover/testdata/ranges/ranges.x"
+    },
+    {
+      "source": "src/cmd/internal/objabi/flag.go",
+      "target": "src/cmd/internal/objabi/flag.x",
+      "file": "src/cmd/internal/objabi/flag.x"
+    },
+    {
+      "source": "src/cmd/vendor/golang.org/x/mod/zip/zip.go",
+      "target": "src/cmd/vendor/golang.org/x/mod/zip/zip.x",
+      "file": "src/cmd/vendor/golang.org/x/mod/zip/zip.x"
+    },
+    {
+      "source": "src/cmd/go/internal/load/pkg.go",
+      "target": "src/cmd/x/internal/load/pkg.x",
+      "file": "src/cmd/x/internal/load/pkg.x"
+    },
+    {
+      "source": "src/cmd/go/internal/load/test.go",
+      "target": "src/cmd/x/internal/load/test.x",
+      "file": "src/cmd/x/internal/load/test.x"
+    },
+    {
+      "source": "src/cmd/go/internal/modindex/build.go",
+      "target": "src/cmd/x/internal/modindex/build.x",
+      "file": "src/cmd/x/internal/modindex/build.x"
+    },
+    {
+      "source": "src/cmd/go/internal/modindex/read.go",
+      "target": "src/cmd/x/internal/modindex/read.x",
+      "file": "src/cmd/x/internal/modindex/read.x"
     },
     {
       "source": "src/cmd/go/internal/modindex/testdata/ignore_non_source/b.go",
@@ -231,9 +351,34 @@
       "file": "src/cmd/x/internal/modindex/testdata/ignore_non_source/b.x"
     },
     {
+      "source": "src/cmd/go/internal/modload/search.go",
+      "target": "src/cmd/x/internal/modload/search.x",
+      "file": "src/cmd/x/internal/modload/search.x"
+    },
+    {
+      "source": "src/cmd/go/internal/str/str.go",
+      "target": "src/cmd/x/internal/str/str.x",
+      "file": "src/cmd/x/internal/str/str.x"
+    },
+    {
+      "source": "src/cmd/go/internal/work/exec.go",
+      "target": "src/cmd/x/internal/work/exec.x",
+      "file": "src/cmd/x/internal/work/exec.x"
+    },
+    {
       "source": "src/crypto/internal/fips140test/entropy_test.go",
       "target": "src/crypto/internal/fips140test/entropy_test.x",
       "file": "src/crypto/internal/fips140test/entropy_test.x"
+    },
+    {
+      "source": "src/crypto/tls/bogo_shim_test.go",
+      "target": "src/crypto/tls/bogo_shim_test.x",
+      "file": "src/crypto/tls/bogo_shim_test.x"
+    },
+    {
+      "source": "src/internal/coverage/cfile/emitdata_test.go",
+      "target": "src/internal/coverage/cfile/emitdata_test.x",
+      "file": "src/internal/coverage/cfile/emitdata_test.x"
     },
     {
       "source": "src/internal/trace/testdata/testprog/gc-stress.go",
@@ -2116,9 +2261,24 @@
       "file": "src/internal/types/testdata/spec/typeAliases1.8.x"
     },
     {
+      "source": "src/net/http/http_test.go",
+      "target": "src/net/http/http_test.x",
+      "file": "src/net/http/http_test.x"
+    },
+    {
+      "source": "src/net/ipsock_posix.go",
+      "target": "src/net/ipsock_posix.x",
+      "file": "src/net/ipsock_posix.x"
+    },
+    {
       "source": "src/runtime/crash_test.go",
       "target": "src/runtime/crash_test.x",
       "file": "src/runtime/crash_test.x"
+    },
+    {
+      "source": "src/runtime/ehooks_test.go",
+      "target": "src/runtime/ehooks_test.x",
+      "file": "src/runtime/ehooks_test.x"
     },
     {
       "source": "src/runtime/gc_test.go",
@@ -2131,6 +2291,11 @@
       "file": "src/runtime/goroutineleakprofile_test.x"
     },
     {
+      "source": "src/runtime/malloc_test.go",
+      "target": "src/runtime/malloc_test.x",
+      "file": "src/runtime/malloc_test.x"
+    },
+    {
       "source": "src/runtime/metrics/description.go",
       "target": "src/runtime/metrics/description.x",
       "file": "src/runtime/metrics/description.x"
@@ -2139,6 +2304,11 @@
       "source": "src/runtime/metrics/doc.go",
       "target": "src/runtime/metrics/doc.x",
       "file": "src/runtime/metrics/doc.x"
+    },
+    {
+      "source": "src/runtime/proc_test.go",
+      "target": "src/runtime/proc_test.x",
+      "file": "src/runtime/proc_test.x"
     },
     {
       "source": "src/runtime/race/testdata/mop_test.go",
@@ -3074,6 +3244,16 @@
       "source": "src/runtime/traceback.go",
       "target": "src/runtime/traceback.x",
       "file": "src/runtime/traceback.x"
+    },
+    {
+      "source": "src/syscall/syscall_windows.go",
+      "target": "src/syscall/syscall_windows.x",
+      "file": "src/syscall/syscall_windows.x"
+    },
+    {
+      "source": "src/text/template/exec.go",
+      "target": "src/text/template/exec.x",
+      "file": "src/text/template/exec.x"
     },
     {
       "source": "src/go/build/build_test.go",

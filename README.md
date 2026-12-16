@@ -47,7 +47,7 @@ cd path/to/x-project && $XROOT/bin/x.exe test . -count=1
 
 ## 手补丁归档（patches/）
 
-`patches/` 包把已经人工修正的 X 输出以 `//go:embed manifest.json files` 的方式编译进 go2x 二进制。`go2x translate` 在正常翻译结束后，会把清单中 `source` 存在于输入 Go 源树的归档文件**逐字节**（不做换行转换、不做文本变换）写入 `dstRoot/target`，目录不存在时自动创建；归档条目会覆盖同路径的生成文件。这样翻译 Go 源码树（尤其是 golang/go → x-lang）只需一条命令，无需再手工回贴修正。
+`patches/` 包把已经人工修正的 X 输出以 `//go:embed manifest.json all:files` 的方式编译进 go2x 二进制。`go2x translate` 在正常翻译结束后，会把清单中 `source` 存在于输入 Go 源树的归档文件**逐字节**（不做换行转换、不做文本变换）写入 `dstRoot/target`，目录不存在时自动创建；归档条目会覆盖同路径的生成文件。这样翻译 Go 源码树（尤其是 golang/go → x-lang）只需一条命令，无需再手工回贴修正。
 
 - 清单格式：`{"patches":[{"source":"<Go srcRoot 相对路径>","target":"<X dstRoot 相对路径>","file":"<patches/files 相对路径>"}]}`；`target` 为空时由 `packages.RenameRelPath(source)` 推导。
 - 加载即校验：拒绝绝对路径、盘符路径、反斜杠、`.`、空路径段和 `..` 逃逸；JSON 损坏或归档文件缺失会返回明确错误。
