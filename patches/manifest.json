@@ -3879,6 +3879,26 @@
       "source": "src/syscall/syscall_linux_test.go",
       "target": "src/syscall/syscall_linux_test.x",
       "file": "src/syscall/syscall_linux_test.x"
+    },
+    {
+      "source": "src/syscall/exec_freebsd_test.go",
+      "target": "src/syscall/exec_freebsd_test.x",
+      "file": "src/syscall/exec_freebsd_test.x"
+    },
+    {
+      "source": "src/syscall/exec_linux_test.go",
+      "target": "src/syscall/exec_linux_test.x",
+      "file": "src/syscall/exec_linux_test.x"
+    },
+    {
+      "source": "src/syscall/exec_unix_test.go",
+      "target": "src/syscall/exec_unix_test.x",
+      "file": "src/syscall/exec_unix_test.x"
+    },
+    {
+      "source": "src/syscall/syscall_unix_test.go",
+      "target": "src/syscall/syscall_unix_test.x",
+      "file": "src/syscall/syscall_unix_test.x"
     }
   ]
 }

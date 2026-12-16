@@ -750,7 +750,7 @@ export function test_prlimit_file_limit(mutable t: &testing::T) {
     defer r2.close()
     defer w2.close()
     let mutable output = strings::Builder {}
-    const ARG = "-test.run=^TestPrlimitFileLimit$"
+    const ARG = "-test.run=^test_prlimit_file_limit$"
     let mutable cmd = testenv::command_context(t, t.context(), exe, ARG, "-test.v")
     cmd = testenv::clean_cmd_env(cmd)
     cmd.env = cmd.env.appending("GO_WANT_HELPER_PROCESS=prlimit1")
@@ -797,7 +797,7 @@ export function test_prlimit_file_limit(mutable t: &testing::T) {
     }
 }
 
-// test_prlimit_file_limit_helper1 is run by TestPrlimitFileLimit.
+// test_prlimit_file_limit_helper1 is run by test_prlimit_file_limit.
 function test_prlimit_file_limit_helper1(mutable t: &testing::T) {
     let mutable lim = syscall::Rlimit {}
     {
@@ -849,7 +849,7 @@ function test_prlimit_file_limit_helper1(mutable t: &testing::T) {
     if err != nil {
         t.fatal(err)
     }
-    const ARG = "-test.run=^TestPrlimitFileLimit$"
+    const ARG = "-test.run=^test_prlimit_file_limit$"
     let mutable cmd = testenv::command_context(t, t.context(), exe, ARG, "-test.v")
     cmd = testenv::clean_cmd_env(cmd)
     cmd.env = cmd.env.appending("GO_WANT_HELPER_PROCESS=prlimit2")
