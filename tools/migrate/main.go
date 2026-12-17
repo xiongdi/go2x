@@ -243,7 +243,7 @@ func (c *Config) prepare(args []string) error {
 		return fmt.Errorf("git rev-parse: %v: %s", err, shaOut)
 	}
 	sha := strings.TrimSpace(shaOut)
-	archive, err := exec.Command("git", "-C", wd, "archive", "origin/master").Output()
+	archive, err := exec.Command("git", "-C", wd, "-c", "core.autocrlf=false", "-c", "core.eol=lf", "archive", "origin/master").Output()
 	if err != nil {
 		return fmt.Errorf("git archive: %v", err)
 	}
@@ -588,17 +588,19 @@ func (c *Config) reproduce(args []string) error {
 
 func (c *Config) archive(args []string) error {
 	if len(args) < 2 || len(args) > 3 {
-		return errors.New("archive <repo> <target.x> [source.go]")
+		return errors.New("archive <repo> <target.x|target.s> [source.go|source.s]")
 	}
 	repo, targetRel := args[0], filepath.ToSlash(args[1])
 	sourceRel := ""
 	if len(args) == 3 {
 		sourceRel = filepath.ToSlash(args[2])
-	} else {
+	} else if strings.HasSuffix(targetRel, ".x") {
 		sourceRel = strings.TrimSuffix(targetRel, ".x") + ".go"
+	} else if strings.HasSuffix(targetRel, ".s") {
+		sourceRel = targetRel
 	}
-	if !strings.HasSuffix(targetRel, ".x") {
-		return fmt.Errorf("target %q is not an .x file", targetRel)
+	if !strings.HasSuffix(targetRel, ".x") && !strings.HasSuffix(targetRel, ".s") {
+		return fmt.Errorf("target %q is not an .x or .s file", targetRel)
 	}
 	srcFile := filepath.Join(c.outDir(repo), filepath.FromSlash(targetRel))
 	data, err := os.ReadFile(srcFile)

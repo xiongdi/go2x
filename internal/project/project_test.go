@@ -241,7 +241,7 @@ func TestTranslateImportedScalarZeroAndAltStdlibName(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := string(data)
-	for _, want := range []string{"let mutable d: time::Duration = 0", "strings::split_n("} {
+	for _, want := range []string{"let d: time::Duration = 0", "strings::split_n("} {
 		if !strings.Contains(text, want) {
 			t.Errorf("app.x missing %q:\n%s", want, text)
 		}

@@ -129,6 +129,11 @@ func Snake(name string) string {
 	if name == "" {
 		return name
 	}
+	// Preserve the established x-lang spelling of the special NaN word
+	// (NaN -> nan, IsNaN -> is_nan) while allowing ordinary trailing
+	// single-letter capitals to split as words (IntN -> int_n, makeN ->
+	// make_n, sendmsgN -> sendmsg_n).
+	name = strings.ReplaceAll(name, "NaN", "NAN")
 	rs := []rune(name)
 	n := len(rs)
 	var parts []string
@@ -181,21 +186,7 @@ func Snake(name string) string {
 			i++
 		}
 	}
-	var merged []string
-	for _, tok := range parts {
-		if len(merged) > 0 && utf8.RuneCountInString(tok) == 1 {
-			r, _ := utf8.DecodeRuneInString(tok)
-			if unicode.IsUpper(r) && !unicode.IsLower(r) {
-				last, _ := utf8.DecodeLastRuneInString(merged[len(merged)-1])
-				if unicode.IsLower(last) {
-					merged[len(merged)-1] += tok
-					continue
-				}
-			}
-		}
-		merged = append(merged, tok)
-	}
-	joined := strings.Join(merged, "_")
+	joined := strings.Join(parts, "_")
 	// re.sub(r"(?<=[A-Z])(?=_[0-9])_", "", joined)
 	var b strings.Builder
 	for idx := 0; idx < len(joined); idx++ {
@@ -224,7 +215,21 @@ func Snake(name string) string {
 	if text == "" {
 		return strings.ToLower(name)
 	}
-	return text
+	return replaceCgoIdent(text)
+}
+
+// replaceCgoIdent applies x-lang's cgo -> cx identifier rename while keeping
+// the unrelated names gccgo and gcgort intact.
+func replaceCgoIdent(s string) string {
+	if !strings.Contains(s, "cgo") {
+		return s
+	}
+	s = strings.ReplaceAll(s, "gccgo", "\x00GCCGO\x00")
+	s = strings.ReplaceAll(s, "gcgort", "\x00GCGORT\x00")
+	s = strings.ReplaceAll(s, "cgo", "cx")
+	s = strings.ReplaceAll(s, "\x00GCCGO\x00", "gccgo")
+	s = strings.ReplaceAll(s, "\x00GCGORT\x00", "gcgort")
+	return s
 }
 
 func Shouting(name string) string {
@@ -251,6 +256,26 @@ func TypeXName(goName string) string {
 		}
 	}
 	return SafeIdent(p)
+}
+
+// SafeDeclIdent renames package-level declarations whose X name would shadow
+// a predeclared X/Go type name (for example Go func Bool -> bool, which makes
+// ``-> boolean`` resolve the function instead of the builtin type). x-lang's
+// convention for these collisions is a "_val" suffix.
+func SafeDeclIdent(name string) string {
+	if BuiltinTypeNames[name] || name == "Error" || name == "comparable" || name == "unit" {
+		return name + "_val"
+	}
+	return name
+}
+
+// SafeImportAlias returns an explicit X import alias when the natural Go
+// package name collides with an X keyword or predeclared type name.
+func SafeImportAlias(name string) string {
+	if EscapeKeywords[name] || BuiltinTypeNames[name] || name == "Error" {
+		return name + "_val"
+	}
+	return name
 }
 
 func SafeIdent(name string) string {
@@ -299,7 +324,11 @@ func SnakeKind(kind, goName string) string {
 	case "method", "field":
 		return Snake(goName)
 	default:
-		return SafeIdent(Snake(goName))
+		n := SafeIdent(Snake(goName))
+		if kind == "func" || kind == "var" {
+			n = SafeDeclIdent(n)
+		}
+		return n
 	}
 }
 

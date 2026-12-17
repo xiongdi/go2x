@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -85,7 +86,7 @@ var (
 	reModToolchain  = regexp.MustCompile(`^\s*toolchain\s+`)
 	reModGoPrefix   = regexp.MustCompile(`^\s*go\s+`)
 	reModHasX       = regexp.MustCompile(`(?m)^\s*x\s+`)
-	reModuleSearch  = regexp.MustCompile(`\s*module\s+(\S+)`)
+	reModuleSearch  = regexp.MustCompile(`^\s*module\s+(\S+)`)
 )
 
 func TranslateGoMod(src string, modulePath string) string {
@@ -139,6 +140,60 @@ func TranslateGoMod(src string, modulePath string) string {
 	return text + "\n"
 }
 
+// normalizeVendorModules raises the recorded go version of vendored modules
+// to at least 1.22. X uses the go directive from vendor/modules.txt as the
+// compile language version; old modules without a go line default to go1.16
+// and then reject constructs used by their translated X sources.
+func normalizeVendorModules(text string) string {
+	lines := splitLines(text)
+	for i, ln := range lines {
+		if !strings.HasPrefix(ln, "## ") {
+			continue
+		}
+		parts := strings.Split(ln[3:], ";")
+		var anns []string
+		hasGo := false
+		for _, p := range parts {
+			p = strings.TrimSpace(p)
+			if p == "" {
+				continue
+			}
+			if strings.HasPrefix(p, "go ") {
+				ver := strings.TrimSpace(strings.TrimPrefix(p, "go "))
+				if goLangBefore122(ver) {
+					ver = "1.22"
+				}
+				anns = append(anns, "go "+ver)
+				hasGo = true
+			} else {
+				anns = append(anns, p)
+			}
+		}
+		if !hasGo {
+			anns = append(anns, "go 1.22")
+		}
+		lines[i] = "## " + strings.Join(anns, "; ")
+	}
+	out := strings.Join(lines, "\n")
+	if strings.HasSuffix(text, "\n") || out != "" {
+		out += "\n"
+	}
+	return out
+}
+
+func goLangBefore122(ver string) bool {
+	parts := strings.Split(ver, ".")
+	if len(parts) < 2 {
+		return true
+	}
+	maj, err1 := strconv.Atoi(parts[0])
+	min, err2 := strconv.Atoi(parts[1])
+	if err1 != nil || err2 != nil {
+		return true
+	}
+	return maj < 1 || (maj == 1 && min < 22)
+}
+
 func writeTextFile(path, text string) error {
 	if runtime.GOOS == "windows" {
 		text = strings.ReplaceAll(text, "\n", "\r\n")
@@ -189,6 +244,15 @@ func splitExt(p string) (string, string) {
 		}
 	}
 	return p, ""
+}
+
+func hasTestdataPart(parts []string) bool {
+	for _, p := range parts {
+		if p == "testdata" {
+			return true
+		}
+	}
+	return false
 }
 
 // inProtectedSubtree reports whether any directory segment is testdata or
@@ -362,6 +426,23 @@ func translateProject(srcRoot, dstRoot string, opts Options) (Stats, error) {
 				if opts.Verbose {
 					fmt.Printf("translated %s -> %s\n", rel, newRel)
 				}
+				continue
+			}
+			if fn == "modules.txt" && len(parts) > 0 && parts[len(parts)-1] == "vendor" && !hasTestdataPart(parts) {
+				text := packages.ReadTextReplace(filepath.Join(dir, fn))
+				newRel := packages.RenameRelPath(rel)
+				target := filepath.Join(dstRoot, filepath.FromSlash(newRel))
+				if err := os.MkdirAll(filepath.Dir(target), 0777); err != nil {
+					fmt.Printf("warning: mkdir for %s: %v\n", rel, err)
+					stats.Skipped++
+					continue
+				}
+				if err := writeTextFile(target, normalizeVendorModules(text)); err != nil {
+					fmt.Printf("warning: translate %s: %v\n", rel, err)
+					stats.Skipped++
+					continue
+				}
+				stats.Files++
 				continue
 			}
 			newRel := packages.RenameRelPath(rel)

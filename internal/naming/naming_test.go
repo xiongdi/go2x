@@ -15,6 +15,10 @@ func TestSnakeAndVariants(t *testing.T) {
 		{"HTTPServer", "http_server", "HTTP_SERVER", "HTTPServer"},
 		{"UTF8", "utf8", "UTF8", "UTF8"},
 		{"NaN", "nan", "NAN", "NaN"},
+		{"IsNaN", "is_nan", "IS_NAN", "IsNaN"},
+		{"IntN", "int_n", "INT_N", "IntN"},
+		{"makeN", "make_n", "MAKE_N", "MakeN"},
+		{"sendmsgN", "sendmsg_n", "SENDMSG_N", "SendmsgN"},
 		{"ABc", "a_bc", "A_BC", "ABc"},
 		{"ABCd", "ab_cd", "AB_CD", "ABCd"},
 		{"_embedded", "embedded", "EMBEDDED", "Embedded"},
@@ -81,3 +85,4 @@ func TestUniqueNames(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+

@@ -3999,6 +3999,138 @@
       "source": "syncmap/map.go",
       "target": "syncmap/map.x",
       "file": "golang.org/x/sync/syncmap/map.x"
+    },
+    {
+      "module": "github.com/golang/snappy",
+      "source": "decode_amd64.s",
+      "target": "decode_amd64.s",
+      "file": "github.com/golang/snappy/decode_amd64.s"
+    },
+    {
+      "module": "github.com/golang/snappy",
+      "source": "decode_arm64.s",
+      "target": "decode_arm64.s",
+      "file": "github.com/golang/snappy/decode_arm64.s"
+    },
+    {
+      "module": "github.com/golang/snappy",
+      "source": "encode_amd64.s",
+      "target": "encode_amd64.s",
+      "file": "github.com/golang/snappy/encode_amd64.s"
+    },
+    {
+      "module": "github.com/golang/snappy",
+      "source": "encode_arm64.s",
+      "target": "encode_arm64.s",
+      "file": "github.com/golang/snappy/encode_arm64.s"
+    },
+    {
+      "module": "golang.org/x/mod",
+      "source": "zip/zip_test.go",
+      "target": "zip/zip_test.x",
+      "file": "golang.org/x/mod/zip/zip_test.x"
+    },
+    {
+      "module": "golang.org/x/arch",
+      "source": "arm64/instgen/decoderemit_test.go",
+      "target": "arm64/instgen/decoderemit_test.x",
+      "file": "golang.org/x/arch/arm64/instgen/decoderemit_test.x"
+    },
+    {
+      "module": "github.com/golang/glog",
+      "source": "glog_flags.go",
+      "target": "glog_flags.x",
+      "file": "github.com/golang/glog/glog_flags.x"
+    },
+    {
+      "module": "github.com/golang/glog",
+      "source": "glog_test.go",
+      "target": "glog_test.x",
+      "file": "github.com/golang/glog/glog_test.x"
+    },
+    {
+      "module": "github.com/golang/glog",
+      "source": "internal/logsink/logsink_test.go",
+      "target": "internal/logsink/logsink_test.x",
+      "file": "github.com/golang/glog/internal/logsink/logsink_test.x"
+    },
+    {
+      "module": "github.com/golang/glog",
+      "source": "internal/stackdump/stackdump_test.go",
+      "target": "internal/stackdump/stackdump_test.x",
+      "file": "github.com/golang/glog/internal/stackdump/stackdump_test.x"
+    },
+    {
+      "module": "github.com/golang/glog",
+      "source": "vendor/github.com/google/go-cmp/cmp/compare.go",
+      "target": "vendor/github.com/google/go-cmp/cmp/compare.x",
+      "file": "github.com/golang/glog/vendor/github.com/google/go-cmp/cmp/compare.x"
+    },
+    {
+      "module": "github.com/golang/groupcache",
+      "source": "http_test.go",
+      "target": "http_test.x",
+      "file": "github.com/golang/groupcache/http_test.x"
+    },
+    {
+      "module": "github.com/golang/protobuf",
+      "source": "vendor/google.golang.org/protobuf/internal/impl/message.go",
+      "target": "vendor/google.golang.org/protobuf/internal/impl/message.x",
+      "file": "github.com/golang/protobuf/vendor/google.golang.org/protobuf/internal/impl/message.x"
+    },
+    {
+      "module": "golang.org/x/text",
+      "source": "unicode/cldr/resolve.go",
+      "target": "unicode/cldr/resolve.x",
+      "file": "golang.org/x/text/unicode/cldr/resolve.x"
+    },
+    {
+      "module": "golang.org/x/text",
+      "source": "unicode/cldr/resolve_test.go",
+      "target": "unicode/cldr/resolve_test.x",
+      "file": "golang.org/x/text/unicode/cldr/resolve_test.x"
+    },
+    {
+      "module": "golang.org/x/text",
+      "source": "language/coverage_test.go",
+      "target": "language/coverage_test.x",
+      "file": "golang.org/x/text/language/coverage_test.x"
+    },
+    {
+      "module": "golang.org/x/text",
+      "source": "message/fmt_test.go",
+      "target": "message/fmt_test.x",
+      "file": "golang.org/x/text/message/fmt_test.x"
+    },
+    {
+      "module": "golang.org/x/text",
+      "source": "internal/cldrtree/cldrtree_test.go",
+      "target": "internal/cldrtree/cldrtree_test.x",
+      "file": "golang.org/x/text/internal/cldrtree/cldrtree_test.x"
+    },
+    {
+      "module": "golang.org/x/text",
+      "source": "internal/gen/bitfield/bitfield_test.go",
+      "target": "internal/gen/bitfield/bitfield_test.x",
+      "file": "golang.org/x/text/internal/gen/bitfield/bitfield_test.x"
+    },
+    {
+      "module": "golang.org/x/text",
+      "source": "vendor/golang.org/x/tools/go/ast/edge/edge.go",
+      "target": "vendor/golang.org/x/tools/go/ast/edge/edge.x",
+      "file": "golang.org/x/text/vendor/golang.org/x/tools/go/ast/edge/edge.x"
+    },
+    {
+      "module": "golang.org/x/text",
+      "source": "message/pipeline/pipeline_test.go",
+      "target": "message/pipeline/pipeline_test.x",
+      "file": "golang.org/x/text/message/pipeline/pipeline_test.x"
+    },
+    {
+      "module": "golang.org/x/sys",
+      "source": "windows/svc/svc_test.go",
+      "target": "windows/svc/svc_test.x",
+      "file": "golang.org/x/sys/windows/svc/svc_test.x"
     }
   ]
 }

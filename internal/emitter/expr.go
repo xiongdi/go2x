@@ -179,8 +179,19 @@ func (e *Emitter) emitSelector(n *xast.Node, scope *Scope, ind int, hint string)
 		if mi := ti.Methods[selName]; mi != nil {
 			return xs + "." + mi.XName
 		}
-		if found := e.lookupEmbeddedMember(ti, selName, scope, map[string]bool{}); found != "" {
-			return xs + "." + found
+		if path, explicit, fi, mi := e.lookupEmbeddedMemberPath(ti, selName, scope, map[string]bool{}); fi != nil {
+			if explicit || e.xMemberNameCollides(ti, fi.XName) {
+				return xs + "." + path + "." + fi.XName
+			}
+			return xs + "." + fi.XName
+		} else if mi != nil {
+			if explicit || e.xMemberNameCollides(ti, mi.XName) {
+				return xs + "." + path + "." + mi.XName
+			}
+			return xs + "." + mi.XName
+		}
+		if sub, ok := e.namedEmbeddedExternalSelector(ti, selName, scope, hint); ok {
+			return xs + "." + sub
 		}
 	}
 	kindArg := "field"
@@ -188,36 +199,270 @@ func (e *Emitter) emitSelector(n *xast.Node, scope *Scope, ind int, hint string)
 		kindArg = "method"
 	}
 	name := naming.SnakeKind(kindArg, selName)
-	if hint != "call" && e.Pkg.CollisionFields[naming.Snake(selName)] {
-		name = naming.Snake(selName) + "_field"
+	if hint != "call" {
+		if fname, ok := e.externalFieldXName(recvT, scope, selName); ok {
+			name = fname
+		}
 	}
 	return xs + "." + name
 }
 
-func (e *Emitter) lookupEmbeddedMember(ti *packages.TypeInfo, selName string, scope *Scope, seen map[string]bool) string {
-	if seen[ti.GoName] {
-		return ""
+func (e *Emitter) externalFieldXName(recvT *xast.Node, scope *Scope, goField string) (string, bool) {
+	if recvT == nil {
+		return "", false
 	}
-	seen[ti.GoName] = true
+	t := unwrapParen(e.unwrapPtr(recvT))
+	if xast.Kind(t) != "SelectorExpr" {
+		return "", false
+	}
+	x := t.Node("x")
+	sel := t.Node("sel")
+	if xast.Kind(x) != "Ident" || xast.Kind(sel) != "Ident" {
+		return "", false
+	}
+	if scope != nil && scope.Lookup(x.Str("name")) != nil {
+		return "", false
+	}
+	imp := e.Fm.ImportByName[x.Str("name")]
+	if imp == nil {
+		return "", false
+	}
+	if imp.Path == "archive/zip" {
+		if fname, ok := zipExternalField(sel.Str("name"), goField); ok {
+			return fname, true
+		}
+	}
+	if imp.XSyms == nil {
+		return "", false
+	}
+	pa := naming.Pascal(sel.Str("name"))
+	if v, ok := naming.ReservedTypeNames[pa]; ok {
+		pa = v
+	}
+	fields, ok := imp.XSyms.StructFields[pa]
+	if !ok {
+		return "", false
+	}
+	cand := naming.Snake(goField)
+	alt := cand + "_field"
+	hasCand := false
+	hasAlt := false
+	for _, f := range fields {
+		if f == cand {
+			hasCand = true
+		}
+		if f == alt {
+			hasAlt = true
+		}
+	}
+	if hasCand {
+		return cand, true
+	}
+	if hasAlt {
+		return alt, true
+	}
+	return "", false
+}
+
+func (e *Emitter) lookupEmbeddedMemberInfo(ti *packages.TypeInfo, selName string, scope *Scope, seen map[string]bool) (*packages.FieldInfo, *packages.MethodInfo) {
+	key := ti.GoName
+	if key == "" {
+		key = fmt.Sprintf("%p", ti)
+	}
+	if seen[key] {
+		return nil, nil
+	}
+	seen[key] = true
 	for _, fi := range ti.Fields {
 		if !fi.Embedded {
 			continue
 		}
+		owner := fi.Owner
+		if owner == nil {
+			owner = ti.Owner
+		}
+		e.markTypeNodeOwner(fi.TypeNode, owner)
 		sub := e.resolveTypeInfo(fi.TypeNode, scope)
 		if sub == nil || sub.Kind != "struct" {
 			continue
 		}
 		if sf := sub.FieldByGo[selName]; sf != nil {
-			return sf.XName
+			return sf, nil
 		}
 		if sm := sub.Methods[selName]; sm != nil {
-			return sm.XName
+			return nil, sm
 		}
-		if r := e.lookupEmbeddedMember(sub, selName, scope, seen); r != "" {
-			return r
+		if sf, sm := e.lookupEmbeddedMemberInfo(sub, selName, scope, seen); sf != nil || sm != nil {
+			return sf, sm
 		}
 	}
+	return nil, nil
+}
+
+func (e *Emitter) lookupEmbeddedMember(ti *packages.TypeInfo, selName string, scope *Scope, seen map[string]bool) string {
+	fi, mi := e.lookupEmbeddedMemberInfo(ti, selName, scope, seen)
+	if fi != nil {
+		return fi.XName
+	}
+	if mi != nil {
+		return mi.XName
+	}
 	return ""
+}
+
+func (e *Emitter) xMemberNameCollides(ti *packages.TypeInfo, xname string) bool {
+	if ti == nil || xname == "" {
+		return false
+	}
+	for _, fi := range ti.Fields {
+		if fi != nil && fi.XName == xname {
+			return true
+		}
+	}
+	for _, mi := range ti.Methods {
+		if mi != nil && mi.XName == xname {
+			return true
+		}
+	}
+	return false
+}
+
+// embeddedFieldNeedsNamed reports whether an embedded field must be emitted as
+// a named field instead of anonymous embedding. X lowercases standard-library
+// method names, so an embedded stdlib type can promote a method whose X name
+// collides with a method defined on the outer struct (for example BlockSet.add
+// vs big.Int.add); the compiler then fails while generating method wrappers.
+func (e *Emitter) embeddedFieldNeedsNamed(ti *packages.TypeInfo, fi *packages.FieldInfo, scope *Scope) bool {
+	if ti == nil || fi == nil || !fi.Embedded {
+		return false
+	}
+	raw := unwrapParen(fi.TypeNode)
+	if xast.Kind(raw) == "StarExpr" {
+		return false
+	}
+	typ := e.unwrapPtr(raw)
+	if xast.Kind(typ) != "SelectorExpr" {
+		return false
+	}
+	x := typ.Node("x")
+	sel := typ.Node("sel")
+	if xast.Kind(x) != "Ident" || xast.Kind(sel) != "Ident" {
+		return false
+	}
+	if scope != nil && scope.Lookup(x.Str("name")) != nil {
+		return false
+	}
+	imp := e.Fm.ImportByName[x.Str("name")]
+	if imp == nil || imp.XSyms == nil {
+		return false
+	}
+	recv := naming.Pascal(sel.Str("name"))
+	if v, ok := naming.ReservedTypeNames[recv]; ok {
+		recv = v
+	}
+	methods := imp.XSyms.Methods[recv]
+	if len(methods) == 0 {
+		return false
+	}
+	for _, mi := range ti.Methods {
+		if mi != nil && methods[mi.XName] {
+			return true
+		}
+	}
+	for _, of := range ti.Fields {
+		if of != nil && !of.Embedded && methods[of.XName] {
+			return true
+		}
+	}
+	return false
+}
+
+// namedEmbeddedExternalSelector resolves a promoted member of an external
+// stdlib embedded field that was emitted as a named field (see
+// embeddedFieldNeedsNamed), returning "Field.member".
+func (e *Emitter) namedEmbeddedExternalSelector(ti *packages.TypeInfo, selName string, scope *Scope, hint string) (string, bool) {
+	if ti == nil {
+		return "", false
+	}
+	for _, fi := range ti.Fields {
+		if !e.embeddedFieldNeedsNamed(ti, fi, scope) {
+			continue
+		}
+		typ := unwrapParen(e.unwrapPtr(fi.TypeNode))
+		if xast.Kind(typ) != "SelectorExpr" {
+			continue
+		}
+		x := typ.Node("x")
+		sel := typ.Node("sel")
+		if xast.Kind(x) != "Ident" || xast.Kind(sel) != "Ident" {
+			continue
+		}
+		imp := e.Fm.ImportByName[x.Str("name")]
+		if imp == nil || imp.XSyms == nil {
+			continue
+		}
+		recv := naming.Pascal(sel.Str("name"))
+		if v, ok := naming.ReservedTypeNames[recv]; ok {
+			recv = v
+		}
+		if hint == "call" {
+			cand := naming.SnakeKind("method", selName)
+			if imp.XSyms.Methods[recv][cand] {
+				return fi.XName + "." + cand, true
+			}
+			continue
+		}
+		for _, f := range imp.XSyms.StructFields[recv] {
+			if f == naming.Snake(selName) || f == naming.Snake(selName)+"_field" {
+				return fi.XName + "." + f, true
+			}
+		}
+	}
+	return "", false
+}
+
+// lookupEmbeddedMemberPath is like lookupEmbeddedMemberInfo but also returns
+// the dotted path of embedded field names leading to the member, so callers
+// can emit an explicit selector such as p.Pattern.affix when promoted-member
+// access would be ambiguous.
+func (e *Emitter) lookupEmbeddedMemberPath(ti *packages.TypeInfo, selName string, scope *Scope, seen map[string]bool) (string, bool, *packages.FieldInfo, *packages.MethodInfo) {
+	key := ti.GoName
+	if key == "" {
+		key = fmt.Sprintf("%p", ti)
+	}
+	if seen[key] {
+		return "", false, nil, nil
+	}
+	seen[key] = true
+	for _, fi := range ti.Fields {
+		if !fi.Embedded {
+			continue
+		}
+		owner := fi.Owner
+		if owner == nil {
+			owner = ti.Owner
+		}
+		e.markTypeNodeOwner(fi.TypeNode, owner)
+		sub := e.resolveTypeInfo(fi.TypeNode, scope)
+		if sub == nil || sub.Kind != "struct" {
+			continue
+		}
+		namedEmbedded := e.embeddedFieldNeedsNamed(ti, fi, scope)
+		seg := fi.XName
+		if seg == "" {
+			seg = naming.Pascal(fi.GoName)
+		}
+		if sf := sub.FieldByGo[selName]; sf != nil {
+			return seg, namedEmbedded, sf, nil
+		}
+		if sm := sub.Methods[selName]; sm != nil {
+			return seg, namedEmbedded, nil, sm
+		}
+		if rest, subExplicit, sf, sm := e.lookupEmbeddedMemberPath(sub, selName, scope, seen); sf != nil || sm != nil {
+			return seg + "." + rest, namedEmbedded || subExplicit, sf, sm
+		}
+	}
+	return "", false, nil, nil
 }
 
 func (e *Emitter) emitUnary(n *xast.Node, scope *Scope, ind int) string {
@@ -234,7 +479,16 @@ func (e *Emitter) emitUnary(n *xast.Node, scope *Scope, ind int) string {
 		return "~" + e.emitExprFull(x, scope, ind, 6, nil, "value")
 	case "&":
 		if xast.Kind(x) == "CompositeLit" {
-			return "&" + e.emitCompositeLit(x, scope, ind, nil)
+			val := e.emitCompositeLit(x, scope, ind, nil)
+			t := x.Node("type")
+			ti := e.resolveTypeInfo(t, scope)
+			if ti == nil || ti.Kind != "struct" {
+				// X cannot take the address of a temporary constructor such
+				// as Polyline::with_length(0); allocate a local instead.
+				tstr := e.emitType(t, scope, false)
+				return "(function() -> &" + tstr + " { let mutable v = " + val + "; return &v })()"
+			}
+			return "&" + val
 		}
 		inner := e.emitExprFull(x, scope, ind, 6, nil, "value")
 		return "&" + inner
@@ -275,7 +529,7 @@ func (e *Emitter) emitBinary(n *xast.Node, scope *Scope, ind int, parentPrec int
 		opx = "or"
 	}
 	left := e.emitExpr(x, scope, ind)
-	if xast.Kind(x) == "BinaryExpr" {
+	if xast.Kind(x) == "BinaryExpr" && xast.TokStr(x, "op") != op {
 		left = "(" + left + ")"
 	}
 	if op == "&^" {
@@ -291,31 +545,18 @@ func (e *Emitter) emitBinary(n *xast.Node, scope *Scope, ind int, parentPrec int
 
 func (e *Emitter) bitclearOperand(y, leftNode *xast.Node, scope *Scope, ind int) string {
 	rv := e.emitExprFull(y, scope, ind, 6, nil, "value")
-	if xast.Kind(y) == "BasicLit" {
+	yk := xast.Kind(y)
+	cast := false
+	switch yk {
+	case "BasicLit":
 		lk := xast.NodeKindOfLit(y)
-		if lk == "INT" || lk == "CHAR" {
-			if lt := e.inferType(leftNode, scope, nil); lt != nil {
-				base := unwrapParen(lt)
-				castable := false
-				if xast.Kind(base) == "Ident" {
-					nm := base.Str("name")
-					_, isBuiltin := naming.BuiltinTypeMap[nm]
-					switch nm {
-					case "bool", "string", "error", "any", "uintptr":
-						isBuiltin = false
-					}
-					if isBuiltin {
-						castable = true
-					}
-					if ti := e.resolveTypeInfo(base, scope); ti != nil && (ti.Kind == "alias" || ti.Kind == "other") {
-						castable = true
-					}
-				}
-				if castable {
-					ts := e.emitType(base, scope, false)
-					return "(" + rv + " as " + ts + ")"
-				}
-			}
+		cast = lk == "INT" || lk == "CHAR"
+	case "Ident", "SelectorExpr", "ParenExpr", "BinaryExpr", "UnaryExpr":
+		cast = true
+	}
+	if cast {
+		if ts, ok := e.bitclearCastType(leftNode, scope); ok {
+			return "(" + rv + " as " + ts + ")"
 		}
 	}
 	if xast.Kind(y) == "BinaryExpr" {
@@ -324,11 +565,49 @@ func (e *Emitter) bitclearOperand(y, leftNode *xast.Node, scope *Scope, ind int)
 	return rv
 }
 
+func (e *Emitter) bitclearCastType(leftNode *xast.Node, scope *Scope) (string, bool) {
+	lt := e.inferType(leftNode, scope, nil)
+	if lt == nil {
+		return "", false
+	}
+	base := unwrapParen(lt)
+	castable := false
+	if xast.Kind(base) == "Ident" {
+		nm := base.Str("name")
+		_, isBuiltin := naming.BuiltinTypeMap[nm]
+		switch nm {
+		case "bool", "string", "error", "any", "uintptr":
+			isBuiltin = false
+		}
+		if isBuiltin {
+			castable = true
+		}
+		if ti := e.resolveTypeInfo(base, scope); ti != nil && (ti.Kind == "alias" || ti.Kind == "other") {
+			castable = true
+		}
+	}
+	if castable {
+		ts := e.emitType(base, scope, false)
+		nm := base.Str("name")
+		_, isBuiltin := naming.BuiltinTypeMap[nm]
+		if owner := e.typeNodePkg(base); owner != nil && owner != e.Pkg && !isBuiltin {
+			for _, imp := range e.Fm.Imports {
+				if imp.Pkg == owner {
+					ts = e.importAlias(imp) + "::" + ts
+					break
+				}
+			}
+		}
+		return ts, true
+	}
+	return "", false
+}
+
 func (e *Emitter) emitIndexExpr(n *xast.Node, scope *Scope, ind int) string {
 	x := n.Node("x")
 	idx := n.Node("index")
 	if e.isGenericIndex(x, idx, scope) {
-		base := e.emitExprFull(x, scope, ind, 0, nil, "type")
+		base := e.emitExprFull(x, scope, ind, 0, nil, "value")
 		return base + "<" + e.emitType(idx, scope, false) + ">"
 	}
 	base := e.emitReceiver(x, scope, ind)
@@ -336,6 +615,15 @@ func (e *Emitter) emitIndexExpr(n *xast.Node, scope *Scope, ind int) string {
 }
 
 func (e *Emitter) isGenericIndex(x, idx *xast.Node, scope *Scope) bool {
+	if e.isTypeExpr(idx, scope) {
+		return true
+	}
+	if xast.Kind(idx) == "Ident" && scope != nil {
+		nm := idx.Str("name")
+		if scope.Lookup(nm) == nil && scope.LookupConstraint(nm) != nil {
+			return true
+		}
+	}
 	if xast.Kind(x) == "Ident" {
 		name := x.Str("name")
 		if scope != nil && scope.Lookup(name) != nil {
@@ -376,6 +664,23 @@ func (e *Emitter) isGenericIndex(x, idx *xast.Node, scope *Scope) bool {
 	return false
 }
 
+func (e *Emitter) sliceResultTypeText(x *xast.Node, scope *Scope) (string, bool) {
+	tx := e.inferType(x, scope, nil)
+	if tx == nil {
+		return "", false
+	}
+	t := unwrapParen(e.unwrapPtr(tx))
+	if u, _ := e.resolveUnderlyingTypeNode(t, scope); u != nil {
+		t = u
+	}
+	if xast.Kind(t) == "ArrayType" {
+		if elt := t.Node("elt"); elt != nil {
+			return "[" + e.emitType(elt, scope, false) + "]", true
+		}
+	}
+	return "", false
+}
+
 func (e *Emitter) emitSliceExpr(n *xast.Node, scope *Scope, ind int) string {
 	x := n.Node("x")
 	low := n.Node("low")
@@ -383,31 +688,31 @@ func (e *Emitter) emitSliceExpr(n *xast.Node, scope *Scope, ind int) string {
 	mx := n.Node("max")
 	base := e.emitReceiver(x, scope, ind)
 	if n.Bool("slice3") && mx != nil {
+		// X expresses Go's full slice a[low:high:max] as a slice expression
+		// followed by with_max_capacity(max); this preserves the backing array
+		// and capacity without allocating a fresh slice.
+		loS := ""
+		if low != nil {
+			loS = e.emitExpr(low, scope, ind)
+		}
+		hiS := ""
+		if high != nil {
+			hiS = e.emitExpr(high, scope, ind)
+		}
 		mxS := e.emitExpr(mx, scope, ind)
 		var part string
 		if low == nil {
-			part = base + "[..<" + mxS + "]"
+			if high != nil {
+				part = base + "[..<" + hiS + "]"
+			} else {
+				part = base + "[..]"
+			}
+		} else if high != nil {
+			part = base + "[" + loS + "..<" + hiS + "]"
 		} else {
-			lo := e.emitExpr(low, scope, ind)
-			part = base + "[" + lo + "..<" + mxS + "]"
+			part = base + "[" + loS + "..]"
 		}
-		if high == nil {
-			return part
-		}
-		hi := e.emitExpr(high, scope, ind)
-		if low == nil {
-			return part + "[..<" + hi + "]"
-		}
-		lo := e.emitExpr(low, scope, ind)
-		var length string
-		hk := xast.Kind(high)
-		lk := xast.Kind(low)
-		if (hk == "BasicLit" || hk == "Ident") && (lk == "BasicLit" || lk == "Ident") {
-			length = hi + " - " + lo
-		} else {
-			length = "(" + hi + " - " + lo + ")"
-		}
-		return part + "[..<" + length + "]"
+		return part + ".with_max_capacity(" + mxS + ")"
 	}
 	if low == nil && high == nil {
 		return base + "[..]"
@@ -417,7 +722,7 @@ func (e *Emitter) emitSliceExpr(n *xast.Node, scope *Scope, ind int) string {
 	}
 	if high == nil {
 		if mx != nil {
-			return base + "[" + e.emitExpr(low, scope, ind) + ".." + e.emitExpr(mx, scope, ind) + "]"
+			return base + "[" + e.emitExpr(low, scope, ind) + "..<" + e.emitExpr(mx, scope, ind) + "]"
 		}
 		return base + "[" + e.emitExpr(low, scope, ind) + "..]"
 	}
@@ -457,7 +762,7 @@ func (e *Emitter) emitCompositeLit(n *xast.Node, scope *Scope, ind int, expected
 			parts := make([]string, 0, len(elts))
 			for _, el := range elts {
 				if xast.Kind(el) == "KeyValueExpr" {
-					parts = append(parts, e.emitExpr(el, scope, ind))
+					parts = append(parts, e.emitKVExpr(el, eltType, nil, scope, ind))
 				} else {
 					parts = append(parts, e.emitExprFull(el, scope, ind, 0, eltType, "value"))
 				}
@@ -466,8 +771,15 @@ func (e *Emitter) emitCompositeLit(n *xast.Node, scope *Scope, ind int, expected
 		}
 		var tstr string
 		if xast.Kind(lenNode) == "Ellipsis" {
-			length := strconv.Itoa(arrayLiteralLen(elts))
-			tstr = "[" + e.emitType(eltType, scope, false) + "; " + length + "]"
+			if arrayLiteralHasNonLiteralKey(elts) {
+				// Constant identifier keys cannot be resolved to an array
+				// length here; use a keyed slice literal, which X lowers with
+				// the same index values.
+				tstr = "[" + e.emitType(eltType, scope, false) + "]"
+			} else {
+				length := strconv.Itoa(arrayLiteralLen(elts))
+				tstr = "[" + e.emitType(eltType, scope, false) + "; " + length + "]"
+			}
 		} else {
 			tstr = e.emitType(t, scope, false)
 		}
@@ -540,7 +852,7 @@ func (e *Emitter) emitCompositeLit(n *xast.Node, scope *Scope, ind int, expected
 				parts := make([]string, 0, len(elts))
 				for _, el := range elts {
 					if xast.Kind(el) == "KeyValueExpr" {
-						parts = append(parts, e.emitExpr(el, scope, ind))
+						parts = append(parts, e.emitKVExpr(el, eltType, nil, scope, ind))
 					} else {
 						parts = append(parts, e.emitExprFull(el, scope, ind, 0, eltType, "value"))
 					}
@@ -592,7 +904,7 @@ func (e *Emitter) emitCompositeLit(n *xast.Node, scope *Scope, ind int, expected
 				}
 				var fname string
 				if goKey != "" {
-					fname = naming.SafeIdent(naming.Snake(goKey))
+					fname = naming.Snake(goKey)
 				} else {
 					fname = e.emitExpr(ke, scope, ind)
 				}
@@ -619,6 +931,34 @@ func allKeyValue(elts []*xast.Node) bool {
 	return true
 }
 
+func arrayLiteralHasNonLiteralKey(elts []*xast.Node) bool {
+	for _, el := range elts {
+		if xast.Kind(el) != "KeyValueExpr" {
+			continue
+		}
+		key := el.Node("key")
+		if xast.Kind(key) != "BasicLit" {
+			return true
+		}
+		if _, err := strconv.ParseInt(key.StrDefault("value", ""), 0, 64); err != nil {
+			return true
+		}
+	}
+	return false
+}
+
+func (e *Emitter) emitKVExpr(el *xast.Node, valType, keyType *xast.Node, scope *Scope, ind int) string {
+	keyNode := el.Node("key")
+	var ks string
+	if keyType != nil {
+		ks = e.emitExprFull(keyNode, scope, ind, 0, keyType, "value")
+	} else {
+		ks = e.emitExpr(keyNode, scope, ind)
+	}
+	vs := e.emitExprFull(el.Node("value"), scope, ind, 0, valType, "value")
+	return ks + ": " + vs
+}
+
 func arrayLiteralLen(elts []*xast.Node) int {
 	maxIdx := -1
 	for i, el := range elts {
@@ -642,6 +982,16 @@ func arrayLiteralLen(elts []*xast.Node) int {
 	return maxIdx + 1
 }
 
+func embeddedLiteralFieldName(base string) string {
+	if _, builtin := naming.BuiltinTypeMap[base]; builtin {
+		if base == "error" {
+			return "Error"
+		}
+		return base
+	}
+	return naming.Pascal(base)
+}
+
 func (e *Emitter) fieldInfoForStruct(ti *packages.TypeInfo, stNode *xast.Node, scope *Scope, goKey string) (string, *xast.Node) {
 	if ti != nil {
 		if fi := ti.FieldByGo[goKey]; fi != nil {
@@ -650,7 +1000,7 @@ func (e *Emitter) fieldInfoForStruct(ti *packages.TypeInfo, stNode *xast.Node, s
 		if _, ok := ti.Methods[goKey]; ok {
 			return "", nil
 		}
-		return naming.SafeIdent(naming.Snake(goKey)), nil
+		return naming.Snake(goKey), nil
 	}
 	if stNode != nil {
 		var fields []*xast.Node
@@ -663,19 +1013,19 @@ func (e *Emitter) fieldInfoForStruct(ti *packages.TypeInfo, stNode *xast.Node, s
 			if len(names) == 0 {
 				base := packages.BaseTypeName(typ)
 				if base == goKey {
-					return naming.Pascal(base), typ
+					return embeddedLiteralFieldName(base), typ
 				}
 			} else {
 				for _, nm := range names {
 					if nm.Str("name") == goKey {
-						return naming.SafeIdent(naming.Snake(goKey)), typ
+						return naming.Snake(goKey), typ
 					}
 				}
 			}
 		}
-		return naming.SafeIdent(naming.Snake(goKey)), nil
+		return naming.Snake(goKey), nil
 	}
-	return naming.SafeIdent(naming.Snake(goKey)), nil
+	return naming.Snake(goKey), nil
 }
 
 type orderedField struct {
@@ -688,11 +1038,11 @@ func (e *Emitter) structFieldsOrdered(ti *packages.TypeInfo, stNode *xast.Node) 
 	if ti != nil {
 		for _, fi := range ti.Fields {
 			if fi.Embedded {
-				name := fi.GoName
+				name := fi.XName
 				if name == "" {
-					name = fi.XName
+					name = naming.Pascal(fi.GoName)
 				}
-				out = append(out, orderedField{naming.Pascal(name), fi.TypeNode})
+				out = append(out, orderedField{name, fi.TypeNode})
 			} else {
 				out = append(out, orderedField{fi.XName, fi.TypeNode})
 			}
@@ -712,10 +1062,10 @@ func (e *Emitter) structFieldsOrdered(ti *packages.TypeInfo, stNode *xast.Node) 
 				if base == "" {
 					base = "Embedded"
 				}
-				out = append(out, orderedField{naming.Pascal(base), typ})
+				out = append(out, orderedField{embeddedLiteralFieldName(base), typ})
 			} else {
 				for _, nm := range names {
-					out = append(out, orderedField{naming.SafeIdent(naming.Snake(nm.Str("name"))), typ})
+					out = append(out, orderedField{naming.Snake(nm.Str("name")), typ})
 				}
 			}
 		}
@@ -733,11 +1083,11 @@ func (e *Emitter) externalStructFields(tnode *xast.Node, scope *Scope) ([]string
 					out := make([]string, 0, len(ti.Fields))
 					for _, fi := range ti.Fields {
 						if fi.Embedded {
-							fname := fi.GoName
+							fname := fi.XName
 							if fname == "" {
-								fname = fi.XName
+								fname = naming.TypeXName(fi.GoName)
 							}
-							out = append(out, naming.TypeXName(fname))
+							out = append(out, fname)
 						} else {
 							out = append(out, fi.XName)
 						}
@@ -779,11 +1129,11 @@ func (e *Emitter) externalStructFields(tnode *xast.Node, scope *Scope) ([]string
 			out := make([]string, 0, len(ti.Fields))
 			for _, fi := range ti.Fields {
 				if fi.Embedded {
-					fname := fi.GoName
+					fname := fi.XName
 					if fname == "" {
-						fname = fi.XName
+						fname = naming.TypeXName(fi.GoName)
 					}
-					out = append(out, naming.TypeXName(fname))
+					out = append(out, fname)
 				} else {
 					out = append(out, fi.XName)
 				}
@@ -816,7 +1166,7 @@ func (e *Emitter) emitStructLiteral(tstr string, stNode *xast.Node, elts []*xast
 			if goKey != "" {
 				xkey, ftype := e.fieldInfoForStruct(typeInfo, stNode, scope, goKey)
 				if xkey == "" {
-					xkey = naming.SafeIdent(naming.Snake(goKey))
+					xkey = naming.Snake(goKey)
 				}
 				ve := e.emitExprFull(val, scope, ind, 0, ftype, "value")
 				parts = append(parts, xkey+": "+ve)
@@ -871,9 +1221,15 @@ func (e *Emitter) emitCall(n *xast.Node, scope *Scope, ind int) string {
 		}
 		if b == nil {
 			if name == "len" && len(args) == 1 {
+				if e.builtinMethodCollides(args[0], scope, "length") {
+					return "len(" + e.emitReceiver(args[0], scope, ind) + ")"
+				}
 				return e.methodOn(args[0], "length", scope, ind)
 			}
 			if name == "cap" && len(args) == 1 {
+				if e.builtinMethodCollides(args[0], scope, "capacity") {
+					return "cap(" + e.emitReceiver(args[0], scope, ind) + ")"
+				}
 				return e.methodOn(args[0], "capacity", scope, ind)
 			}
 			if name == "append" {
@@ -882,16 +1238,23 @@ func (e *Emitter) emitCall(n *xast.Node, scope *Scope, ind int) string {
 				}
 				base := e.emitReceiver(args[0], scope, ind)
 				rest := args[1:]
-				res := base
-				for i, a := range rest {
-					astr := e.emitExpr(a, scope, ind)
-					if i == len(rest)-1 && ellipsis {
-						res = res + ".extend(" + astr + ")"
-					} else {
-						res = res + ".appending(" + astr + ")"
-					}
+				if len(rest) == 0 {
+					return base
 				}
-				return res
+				if ellipsis && len(rest) == 1 {
+					return base + ".extend(" + e.emitExpr(rest[0], scope, ind) + ")"
+				}
+				if len(rest) == 1 {
+					return base + ".appending(" + e.emitExpr(rest[0], scope, ind) + ")"
+				}
+				// Group multiple appended elements into a single append call so
+				// all arguments are evaluated before the backing array is
+				// modified (chained .appending mutations would alias them).
+				parts := make([]string, len(rest))
+				for i, a := range rest {
+					parts[i] = e.emitExpr(a, scope, ind)
+				}
+				return base + ".appending_all([" + strings.Join(parts, ", ") + "])"
 			}
 			if name == "copy" && len(args) == 2 {
 				dst := e.emitReceiver(args[0], scope, ind)
@@ -916,8 +1279,29 @@ func (e *Emitter) emitCall(n *xast.Node, scope *Scope, ind int) string {
 		}
 	}
 	callee := e.emitExprFull(fun, scope, ind, 0, nil, "call")
+	reflectMethodByName := false
+	reflectFieldByName := false
+	if xast.Kind(fun) == "SelectorExpr" {
+		if sel := fun.Node("sel"); sel != nil && xast.Kind(sel) == "Ident" {
+			switch sel.Str("name") {
+			case "MethodByName":
+				reflectMethodByName = true
+			case "FieldByName":
+				reflectFieldByName = true
+			}
+		}
+	}
 	argStrs := make([]string, 0, len(args))
 	for i, a := range args {
+		if (reflectMethodByName || reflectFieldByName) && i == 0 && xast.Kind(a) == "BasicLit" && xast.NodeKindOfLit(a) == "STRING" {
+			raw := a.StrDefault("value", "")
+			if unq, err := strconv.Unquote(raw); err == nil {
+				// Go reflection uses Go method/field names, while translated X
+				// declarations use snake_case names visible to X reflect.
+				argStrs = append(argStrs, strconv.Quote(naming.Snake(unq)))
+				continue
+			}
+		}
 		s := e.emitExpr(a, scope, ind)
 		if ellipsis && i == len(args)-1 {
 			s = s + "..."
@@ -944,6 +1328,28 @@ func (e *Emitter) emitPlainCall(name string, n *xast.Node, scope *Scope, ind int
 func (e *Emitter) methodOn(arg *xast.Node, method string, scope *Scope, ind int) string {
 	s := e.emitReceiver(arg, scope, ind)
 	return s + "." + method + "()"
+}
+
+// builtinMethodCollides reports whether the value's named type defines a
+// method with the same X name as the builtin container method (length or
+// capacity). In X a user method shadows the builtin method, so callers must
+// use the len()/cap() builtins instead.
+func (e *Emitter) builtinMethodCollides(arg *xast.Node, scope *Scope, method string) bool {
+	t := e.inferType(arg, scope, nil)
+	if t == nil {
+		return false
+	}
+	t = e.unwrapPtr(t)
+	ti := e.resolveTypeInfo(t, scope)
+	if ti == nil {
+		return false
+	}
+	for _, m := range ti.Methods {
+		if m != nil && m.XName == method {
+			return true
+		}
+	}
+	return false
 }
 
 func (e *Emitter) emitMake(args []*xast.Node, scope *Scope, ind int) string {
@@ -1042,7 +1448,15 @@ func (e *Emitter) emitNew(typeArg *xast.Node, scope *Scope, ind int) string {
 		}
 		return "&" + tstr + " {}"
 	}
-	return "new(" + e.emitType(t, scope, false) + ")"
+	tstr := e.emitType(t, scope, false)
+	if tk == "ArrayType" && t.Node("len") != nil {
+		return "new(" + tstr + ")"
+	}
+	z := e.zeroValue(t, scope)
+	if z == "nil" {
+		return "(function() -> &" + tstr + " { let mutable v: " + tstr + " = nil; return &v })()"
+	}
+	return "(function() -> &" + tstr + " { let mutable v = " + z + "; return &v })()"
 }
 
 // ----------------------------------------------------------------------
@@ -1073,6 +1487,7 @@ func (e *Emitter) emitFuncLit(n *xast.Node, scope *Scope, ind int) string {
 	e.fc = childFC
 	childScope := NewScope(scope)
 	ft := n.Node("type")
+	childFC.Mutated = e.functionMutatedNames("", ft, n.Node("body"))
 	e.registerTypeParams(ft.Node("type_params"), childScope)
 	paramStrs := e.bindParams(ft.Node("params"), childScope, childFC)
 	childFC.ResultEntries = expandResultEntries(ft.Node("results"))
@@ -1109,6 +1524,9 @@ func (e *Emitter) registerTypeParams(tparamsField *xast.Node, scope *Scope) []Ty
 			goName := nm.Str("name")
 			xn := naming.SafeIdent(naming.Pascal(goName))
 			scope.Types[goName] = xn
+			if typ != nil {
+				scope.Constraints[goName] = typ
+			}
 			tps = append(tps, TypeParam{GoName: goName, Node: typ, XName: xn})
 		}
 	}
@@ -1159,8 +1577,9 @@ func (e *Emitter) bindParams(paramsField *xast.Node, scope *Scope, fc *FuncCtx) 
 				desired := naming.SafeIdent(naming.Snake(goName))
 				xn := fc.Uniq.Fresh(desired)
 				b := newBinding(goName, xn, bindType)
+				b.Mutable = e.isMutated(fc, goName)
 				scope.Define(b)
-				out = append(out, fmt.Sprintf("mutable %s: %s", xn, ts))
+				out = append(out, fmt.Sprintf("%s%s: %s", e.mutablePrefix(fc, goName), xn, ts))
 			}
 		} else {
 			out = append(out, "_: "+ts)
@@ -1177,6 +1596,17 @@ func (e *Emitter) renderFunctionDecl(d *xast.Node, scope *Scope, fc *FuncCtx) st
 	funcScope := NewScope(scope)
 	ft := d.Node("type")
 	recv := d.Node("recv")
+	body := d.Node("body")
+	recvGoName := ""
+	if recv != nil && len(recv.List("list")) > 0 {
+		if names := recv.List("list")[0].List("names"); len(names) > 0 {
+			recvGoName = names[0].Str("name")
+			if recvGoName == "_" {
+				recvGoName = ""
+			}
+		}
+	}
+	fc.Mutated = e.functionMutatedNames(recvGoName, ft, body)
 	recvStr := ""
 	hasRecv := false
 	recvBaseName := ""
@@ -1184,18 +1614,12 @@ func (e *Emitter) renderFunctionDecl(d *xast.Node, scope *Scope, fc *FuncCtx) st
 		rf := recv.List("list")[0]
 		recvBaseName = packages.BaseTypeName(rf.Node("type"))
 		e.registerReceiverTypeParams(rf.Node("type"), funcScope)
-		names := rf.List("names")
-		goName := ""
-		if len(names) > 0 {
-			goName = names[0].Str("name")
-			if goName == "_" {
-				goName = ""
-			}
-		}
+		goName := recvGoName
 		recvName := ""
 		if goName != "" {
 			xn := fc.Uniq.Fresh(naming.SafeIdent(naming.Snake(goName)))
 			b := newBinding(goName, xn, rf.Node("type"))
+			b.Mutable = e.isMutated(fc, goName)
 			funcScope.Define(b)
 			recvName = xn
 		} else {
@@ -1208,7 +1632,7 @@ func (e *Emitter) renderFunctionDecl(d *xast.Node, scope *Scope, fc *FuncCtx) st
 		} else {
 			ts = e.emitType(rtype, funcScope, false)
 		}
-		recvStr = "(mutable " + recvName + ": " + ts + ")"
+		recvStr = "(" + e.mutablePrefix(fc, recvGoName) + recvName + ": " + ts + ")"
 		hasRecv = true
 	}
 	tps := e.registerTypeParams(ft.Node("type_params"), funcScope)
@@ -1262,7 +1686,19 @@ func (e *Emitter) renderFunctionDecl(d *xast.Node, scope *Scope, fc *FuncCtx) st
 			goName = "anonymous"
 		}
 		var xname string
-		if decl := e.Pkg.Decls[goName]; decl != nil {
+		if goName == "_" {
+			suffix := strings.Map(func(r rune) rune {
+				if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') {
+					return r
+				}
+				return '_'
+			}, e.Fm.RelPath)
+			suffix = strings.Trim(suffix, "_")
+			if suffix == "" {
+				suffix = "blank"
+			}
+			xname = "unused_" + suffix
+		} else if decl := e.Pkg.Decls[goName]; decl != nil {
 			xname = decl.XName
 		} else {
 			xname = naming.SafeIdent(naming.Snake(goName))
@@ -1274,7 +1710,6 @@ func (e *Emitter) renderFunctionDecl(d *xast.Node, scope *Scope, fc *FuncCtx) st
 		}
 		header = kw + xname + tpClause + sig
 	}
-	body := d.Node("body")
 	if body == nil {
 		return "extern " + header
 	}
@@ -1307,6 +1742,45 @@ func (e *Emitter) registerReceiverTypeParams(recvType *xast.Node, scope *Scope) 
 	}
 }
 
+func hasDirectDefer(n *xast.Node) bool {
+	if n == nil {
+		return false
+	}
+	k := xast.Kind(n)
+	if k == "FuncLit" {
+		return false
+	}
+	if k == "DeferStmt" {
+		return true
+	}
+	for _, v := range n.M {
+		if anyHasDirectDefer(v) {
+			return true
+		}
+	}
+	return false
+}
+
+func anyHasDirectDefer(v any) bool {
+	switch t := v.(type) {
+	case *xast.Node:
+		return hasDirectDefer(t)
+	case []*xast.Node:
+		for _, x := range t {
+			if hasDirectDefer(x) {
+				return true
+			}
+		}
+	case []any:
+		for _, x := range t {
+			if anyHasDirectDefer(x) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func (e *Emitter) renderFunctionBody(header string, body *xast.Node, fc *FuncCtx, funcScope *Scope, ind int) string {
 	savedOut := e.out
 	e.out = nil
@@ -1318,6 +1792,56 @@ func (e *Emitter) renderFunctionBody(header string, body *xast.Node, fc *FuncCtx
 		}
 	}
 	usedNames := e.scanResultUsage(body, names)
+	// A Go defer runs after explicit return values are assigned to named
+	// result variables, so it can still modify the returned values. X has no
+	// named results and evaluates a return tuple before running defers. Wrap
+	// the body in an inner closure that assigns the outer result variables
+	// and returns void; the defers run inside that closure, and the outer
+	// function then returns the final variable values.
+	wrapNamed := false
+	if body != nil && hasDirectDefer(body) {
+		for _, entry := range fc.ResultEntries {
+			if entry.GoName != "" && entry.GoName != "_" && usedNames[entry.GoName] {
+				wrapNamed = true
+				break
+			}
+		}
+	}
+	if wrapNamed {
+		for i, entry := range fc.ResultEntries {
+			if entry.XName == "" || entry.XName == "_" {
+				entry.XName = fc.Uniq.Fresh(fmt.Sprintf("result_%d", i))
+			}
+			ts := e.emitType(entry.TypeNode, funcScope, false)
+			zv := e.zeroValue(entry.TypeNode, funcScope)
+			e.emitLine(bodyInd, fmt.Sprintf("let mutable %s: %s = %s", entry.XName, ts, zv))
+			entry.Declared = true
+		}
+		oldWrap := fc.WrappedNamedResults
+		fc.WrappedNamedResults = true
+		e.emitLine(bodyInd, "function() {")
+		if body != nil {
+			e.emitStmtList(body.List("list"), funcScope, fc, bodyInd+1)
+		}
+		e.emitLine(bodyInd, "}()")
+		fc.WrappedNamedResults = oldWrap
+		vars := make([]string, len(fc.ResultEntries))
+		for i, entry := range fc.ResultEntries {
+			vars[i] = entry.XName
+		}
+		if len(vars) == 1 {
+			e.emitLine(bodyInd, "return "+vars[0])
+		} else {
+			e.emitLine(bodyInd, "return ("+strings.Join(vars, ", ")+")")
+		}
+		bodyLines := e.out
+		e.out = savedOut
+		parts := make([]string, 0, len(bodyLines)+2)
+		parts = append(parts, header+" {")
+		parts = append(parts, bodyLines...)
+		parts = append(parts, indentS(ind)+"}")
+		return strings.Join(parts, "\n")
+	}
 	for _, entry := range fc.ResultEntries {
 		if entry.GoName == "" {
 			continue
@@ -1326,6 +1850,9 @@ func (e *Emitter) renderFunctionBody(header string, body *xast.Node, fc *FuncCtx
 			ts := e.emitType(entry.TypeNode, funcScope, false)
 			zv := e.zeroValue(entry.TypeNode, funcScope)
 			e.emitLine(bodyInd, fmt.Sprintf("let mutable %s: %s = %s", entry.XName, ts, zv))
+			// Go permits named results that are only assigned, while X
+			// rejects unused locals.
+			e.emitLine(bodyInd, "_ = "+entry.XName)
 			entry.Declared = true
 		}
 	}
@@ -1706,4 +2233,129 @@ func (e *Emitter) nodeUsesIdent(node any, name string) bool {
 	}
 	walk(node)
 	return found
+}
+
+var zipFileHeaderFields = map[string]bool{
+	"Name": true, "Comment": true, "NonUTF8": true, "CreatorVersion": true,
+	"ReaderVersion": true, "Flags": true, "Method": true, "Modified": true,
+	"ModifiedTime": true, "ModifiedDate": true, "CRC32": true,
+	"CompressedSize": true, "UncompressedSize": true,
+	"CompressedSize64": true, "UncompressedSize64": true,
+	"Extra": true, "ExternalAttrs": true,
+}
+
+func zipExternalField(typeName, goField string) (string, bool) {
+	switch typeName {
+	case "File":
+		if goField == "FileHeader" {
+			return "file_header", true
+		}
+		if zipFileHeaderFields[goField] {
+			return "file_header." + naming.Snake(goField), true
+		}
+	case "ReadCloser":
+		switch goField {
+		case "Reader":
+			return "reader", true
+		case "File":
+			return "reader.file", true
+		case "Comment":
+			return "reader.comment", true
+		}
+	case "Reader":
+		switch goField {
+		case "File":
+			return "file", true
+		case "Comment":
+			return "comment", true
+		}
+	}
+	return "", false
+}
+
+func (e *Emitter) stdlibCallResult(imp *packages.ImportSpec, pkgIdent, fn string) *xast.Node {
+	if imp == nil {
+		return nil
+	}
+	switch imp.Path {
+	case "archive/zip":
+		switch fn {
+		case "OpenReader":
+			return mkPtr(mkSelector(pkgIdent, "ReadCloser"))
+		case "NewReader":
+			return mkPtr(mkSelector(pkgIdent, "Reader"))
+		}
+	}
+	return nil
+}
+
+func (e *Emitter) externalStdlibFieldType(recvT *xast.Node, scope *Scope, field string) *xast.Node {
+	if recvT == nil {
+		return nil
+	}
+	t := unwrapParen(e.unwrapPtr(recvT))
+	if xast.Kind(t) != "SelectorExpr" {
+		return nil
+	}
+	x := t.Node("x")
+	sel := t.Node("sel")
+	if xast.Kind(x) != "Ident" || xast.Kind(sel) != "Ident" {
+		return nil
+	}
+	if scope != nil && scope.Lookup(x.Str("name")) != nil {
+		return nil
+	}
+	imp := e.Fm.ImportByName[x.Str("name")]
+	if imp == nil {
+		return nil
+	}
+	if imp.Path == "archive/zip" {
+		pkg := x.Str("name")
+		switch sel.Str("name") {
+		case "ReadCloser", "Reader":
+			switch field {
+			case "File":
+				return mkSlice(mkPtr(mkSelector(pkg, "File")))
+			case "Comment":
+				return mkIdent("string")
+			}
+		case "File":
+			switch field {
+			case "FileHeader":
+				return mkSelector(pkg, "FileHeader")
+			case "Name", "Comment":
+				return mkIdent("string")
+			case "UncompressedSize64", "CompressedSize64":
+				return mkIdent("uint64")
+			case "UncompressedSize", "CompressedSize":
+				return mkIdent("uint32")
+			}
+		}
+	}
+	if imp.XSyms != nil {
+		recvName := naming.Pascal(sel.Str("name"))
+		if v, ok := naming.ReservedTypeNames[recvName]; ok && (imp.XSyms.Structs[v] || imp.XSyms.Types[v]) {
+			recvName = v
+		}
+		fields := imp.XSyms.StructFieldTypes[recvName]
+		if fields == nil {
+			fields = imp.XSyms.StructFieldTypes[sel.Str("name")]
+		}
+		if fields != nil {
+			cand := naming.Snake(field)
+			if raw, ok := fields[cand]; ok {
+				if tn := parseXTypeText(raw); tn != nil {
+					e.markStdTypeNode(tn, imp.XSyms)
+					return tn
+				}
+			}
+			if raw, ok := fields[cand+"_field"]; ok {
+				if tn := parseXTypeText(raw); tn != nil {
+					e.markStdTypeNode(tn, imp.XSyms)
+					return tn
+				}
+			}
+		}
+	}
+	return nil
 }
