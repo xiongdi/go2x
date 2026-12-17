@@ -96,6 +96,12 @@ func kind(v any) string {
 	}
 }
 
+type stringSet map[string]bool
+
+func (s stringSet) remove(k string) {
+	delete(s, k)
+}
+
 type Box[T any] struct {
 	Val T
 }

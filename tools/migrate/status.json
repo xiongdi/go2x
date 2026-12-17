@@ -80,13 +80,25 @@
     "crypto": {
       "category": "go",
       "batch": 3,
-      "module": "",
-      "state": "pending",
+      "module": "golang.org/x/crypto",
+      "state": "test-ok",
       "upstream_master": "",
       "x_branch": "",
-      "vendor": [],
-      "patches": [],
-      "notes": "",
+      "vendor": [
+        "golang.org/x/net",
+        "golang.org/x/sys",
+        "golang.org/x/term",
+        "golang.org/x/text"
+      ],
+      "patches": [
+        "chacha20poly1305/chacha20poly1305_amd64.s",
+        "argon2/blamka_amd64.s",
+        "blake2b/blake2bAVX2_amd64.s",
+        "blake2b/blake2b_amd64.s",
+        "blake2s/blake2s_amd64.s",
+        "salsa20/salsa/salsa20_amd64.s"
+      ],
+      "notes": "root and x509roots/fallback nested module pass build/test; 7 _asm generator-only nested modules (avo) not vendored/built; assembly symbol references translated",
       "blocked_reason": ""
     },
     "debug": {
@@ -230,13 +242,18 @@
     "image": {
       "category": "go",
       "batch": 3,
-      "module": "",
-      "state": "pending",
+      "module": "golang.org/x/image",
+      "state": "test-ok",
       "upstream_master": "",
       "x_branch": "",
-      "vendor": [],
-      "patches": [],
-      "notes": "",
+      "vendor": [
+        "golang.org/x/sys",
+        "golang.org/x/text"
+      ],
+      "patches": [
+        "vector/acc_amd64.s"
+      ],
+      "notes": "root build/test pass; named slice make (color.Palette) and assembly preserved",
       "blocked_reason": ""
     },
     "mobile": {
@@ -270,25 +287,37 @@
     "net": {
       "category": "go",
       "batch": 3,
-      "module": "",
-      "state": "pending",
+      "module": "golang.org/x/net",
+      "state": "test-ok",
       "upstream_master": "",
       "x_branch": "",
-      "vendor": [],
-      "patches": [],
-      "notes": "",
+      "vendor": [
+        "golang.org/x/crypto",
+        "golang.org/x/sys",
+        "golang.org/x/term",
+        "golang.org/x/text"
+      ],
+      "patches": [
+        "vendor/golang.org/x/crypto/chacha20poly1305/chacha20poly1305_amd64.s",
+        "webdav/internal/xml/typeinfo.go",
+        "bpf/instructions_test.go",
+        "bpf/vm_test.go"
+      ],
+      "notes": "root build/test pass; vendored crypto assembly symbol references translated",
       "blocked_reason": ""
     },
     "oauth2": {
       "category": "go",
       "batch": 3,
-      "module": "",
-      "state": "pending",
+      "module": "golang.org/x/oauth2",
+      "state": "test-ok",
       "upstream_master": "",
       "x_branch": "",
-      "vendor": [],
+      "vendor": [
+        "cloud.google.com/go/compute/metadata"
+      ],
       "patches": [],
-      "notes": "",
+      "notes": "root build/test pass; temp result.*.json files created by Windows tests removed before publish",
       "blocked_reason": ""
     },
     "open2opaque": {
@@ -502,13 +531,22 @@
     "telemetry": {
       "category": "go",
       "batch": 3,
-      "module": "",
-      "state": "pending",
+      "module": "golang.org/x/telemetry",
+      "state": "test-ok",
       "upstream_master": "",
       "x_branch": "",
-      "vendor": [],
-      "patches": [],
-      "notes": "",
+      "vendor": [
+        "golang.org/x/mod",
+        "golang.org/x/sync",
+        "golang.org/x/sys"
+      ],
+      "patches": [
+        "cmd/gotelemetry/help_test.go",
+        "internal/counter/counter_test.go",
+        "internal/crashmonitor/monitor_test.go",
+        "godev/cmd/telemetrygodev/main_test.go"
+      ],
+      "notes": "root, config and godev nested modules pass build/test; godev test gate adapted to X x.mod layout; vendored assembly translated",
       "blocked_reason": ""
     },
     "term": {
@@ -565,13 +603,57 @@
     "tools": {
       "category": "go",
       "batch": 3,
-      "module": "",
-      "state": "pending",
+      "module": "golang.org/x/tools",
+      "state": "test-ok",
       "upstream_master": "",
       "x_branch": "",
-      "vendor": [],
-      "patches": [],
-      "notes": "",
+      "vendor": [
+        "github.com/google/go-cmp",
+        "github.com/yuin/goldmark",
+        "golang.org/x/mod",
+        "golang.org/x/net",
+        "golang.org/x/sync",
+        "golang.org/x/sys",
+        "golang.org/x/telemetry"
+      ],
+      "patches": [
+        "go/ast/edge/edge.go",
+        "go/ast/astutil/rewrite.go",
+        "vendor/github.com/google/go-cmp/cmp/cmpopts/struct_filter.go",
+        "internal/testenv/testenv.go",
+        "internal/exportdata/env_test.go",
+        "go/ast/inspector/cursor_test.go",
+        "container/intsets/sparse_test.go",
+        "go/buildutil/util_test.go",
+        "go/buildutil/tags_test.go",
+        "cmd/deadcode/deadcode_test.go",
+        "cmd/signature-fuzzer/fuzz-driver/drv_test.go",
+        "cmd/signature-fuzzer/fuzz-runner/rnr_test.go",
+        "deps_test.go",
+        "refactor/importgraph/graph_test.go",
+        "go/analysis/checker/checker.go",
+        "go/analysis/internal/checker/fact_test.go",
+        "gopls/vendor/github.com/segmentio/encoding/json/json.go",
+        "gopls/vendor/github.com/segmentio/encoding/json/encode.go",
+        "gopls/vendor/honnef.co/go/tools/simple/s1008/s1008.go",
+        "gopls/vendor/github.com/modelcontextprotocol/go-sdk/oauthex/dcr.go",
+        "gopls/internal/cache/session.go",
+        "gopls/vendor/github.com/modelcontextprotocol/go-sdk/mcp/protocol.go",
+        "gopls/vendor/github.com/modelcontextprotocol/go-sdk/mcp/server.go",
+        "gopls/vendor/github.com/modelcontextprotocol/go-sdk/mcp/transport.go",
+        "gopls/internal/template/parse.go",
+        "gopls/internal/template/symbols.go",
+        "gopls/internal/golang/dialog.go",
+        "gopls/internal/golang/dragon_slayer.go",
+        "gopls/internal/server/command.go",
+        "gopls/internal/protocol/form.go",
+        "gopls/vendor/golang.org/x/tools/go/ast/edge/edge.go",
+        "gopls/vendor/golang.org/x/tools/go/ast/astutil/rewrite.go",
+        "gopls/vendor/golang.org/x/tools/internal/testenv/testenv.go",
+        "gopls/vendor/golang.org/x/tools/go/analysis/checker/checker.go"
+      ],
+      "preserve_testdata": true,
+      "notes": "root build/test pass (cgo tests skipped for CGO_ENABLED=0; tool-building tests use x; Go fixtures use Go 1.27.5 GOROOT). Nested gopls and doc/assets modules build; doc/assets test pass. gopls test suite not green (test-only translation gaps: local type decls edge_set/change_map, dot-import shownDocument shadowing, reflect panics in mcp/cmd integration tests)",
       "blocked_reason": ""
     },
     "tour": {

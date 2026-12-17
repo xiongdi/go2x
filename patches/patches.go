@@ -128,9 +128,39 @@ func ApplyForSource(fsys fs.FS, srcRoot, dstRoot string) (int, error) {
 // under srcRoot and whose Module (if set) matches the module path declared in
 // srcRoot/go.mod.
 func (m Manifest) ApplyForSource(fsys fs.FS, srcRoot, dstRoot string) (int, error) {
-	modulePath := ModulePathOf(srcRoot)
+	rootAbs, _ := filepath.Abs(srcRoot)
+	moduleCache := map[string]string{}
+	moduleForSource := func(source string) string {
+		dir, err := filepath.Abs(filepath.Dir(filepath.Join(srcRoot, filepath.FromSlash(source))))
+		if err != nil {
+			return ModulePathOf(srcRoot)
+		}
+		start := dir
+		for {
+			if mp, ok := moduleCache[dir]; ok {
+				moduleCache[start] = mp
+				return mp
+			}
+			if mp := ModulePathOf(dir); mp != "" {
+				moduleCache[dir] = mp
+				moduleCache[start] = mp
+				return mp
+			}
+			if dir == rootAbs {
+				break
+			}
+			parent := filepath.Dir(dir)
+			if parent == dir {
+				break
+			}
+			dir = parent
+		}
+		mp := ModulePathOf(srcRoot)
+		moduleCache[start] = mp
+		return mp
+	}
 	return m.applyWhere(fsys, dstRoot, func(p Patch) bool {
-		if p.Module != "" && p.Module != modulePath {
+		if p.Module != "" && p.Module != moduleForSource(p.Source) {
 			return false
 		}
 		info, err := os.Stat(filepath.Join(srcRoot, filepath.FromSlash(p.Source)))

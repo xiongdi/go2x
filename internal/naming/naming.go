@@ -263,7 +263,9 @@ func TypeXName(goName string) string {
 // ``-> boolean`` resolve the function instead of the builtin type). x-lang's
 // convention for these collisions is a "_val" suffix.
 func SafeDeclIdent(name string) string {
-	if BuiltinTypeNames[name] || name == "Error" || name == "comparable" || name == "unit" {
+	if BuiltinTypeNames[name] || name == "Error" || name == "comparable" || name == "unit" ||
+		name == "boolean" || name == "integer" || name == "character" ||
+		name == "float" || name == "complex32" || name == "complex64" {
 		return name + "_val"
 	}
 	return name

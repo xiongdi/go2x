@@ -2,6 +2,7 @@ package emitter
 
 import (
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -115,7 +116,7 @@ func (e *Emitter) emitIdent(n *xast.Node, scope *Scope, hint string) string {
 		return naming.SafeIdent(naming.Pascal(name))
 	}
 	if name == "iota" {
-		return "iota"
+		return strconv.Itoa(e.iotaValue)
 	}
 	if len(e.Fm.DotImports) > 0 {
 		if sym, ok := e.dotImportSymbol(name, "value"); ok {
@@ -169,15 +170,44 @@ func (e *Emitter) emitSelector(n *xast.Node, scope *Scope, ind int, hint string)
 	xs := e.emitReceiver(x, scope, ind)
 	recvT := e.inferType(x, scope, nil)
 	var ti *packages.TypeInfo
+	if e.isTypeExpr(x, scope) {
+		ti = e.resolveTypeInfo(x, scope)
+		if ti != nil {
+			if mi := e.lookupDirectMethod(ti, selName); mi != nil {
+				return xs + "." + mi.XName
+			}
+			if path, explicit, _, mi := e.lookupEmbeddedMemberPath(ti, selName, scope, map[string]bool{}); mi != nil {
+				if explicit || e.xMemberNameCollides(ti, mi.XName) {
+					return xs + "." + path + "." + mi.XName
+				}
+				return xs + "." + mi.XName
+			}
+		}
+	}
 	if recvT != nil {
 		ti = e.resolveTypeInfo(e.unwrapPtr(recvT), scope)
 	}
 	if ti != nil {
-		if fi := ti.FieldByGo[selName]; fi != nil {
-			return xs + "." + fi.XName
-		}
-		if mi := ti.Methods[selName]; mi != nil {
-			return xs + "." + mi.XName
+		if hint == "call" {
+			if mi := e.lookupDirectMethod(ti, selName); mi != nil {
+				return xs + "." + mi.XName
+			}
+			if mi := e.lookupSyntheticForwardedMethod(ti, selName, scope); mi != nil {
+				return xs + "." + mi.XName
+			}
+			if fi := e.lookupDirectField(ti, selName); fi != nil {
+				return xs + "." + fi.XName
+			}
+		} else {
+			if fi := e.lookupDirectField(ti, selName); fi != nil {
+				return xs + "." + fi.XName
+			}
+			if mi := e.lookupDirectMethod(ti, selName); mi != nil {
+				return xs + "." + mi.XName
+			}
+			if mi := e.lookupSyntheticForwardedMethod(ti, selName, scope); mi != nil {
+				return xs + "." + mi.XName
+			}
 		}
 		if path, explicit, fi, mi := e.lookupEmbeddedMemberPath(ti, selName, scope, map[string]bool{}); fi != nil {
 			if explicit || e.xMemberNameCollides(ti, fi.XName) {
@@ -205,6 +235,50 @@ func (e *Emitter) emitSelector(n *xast.Node, scope *Scope, ind int, hint string)
 		}
 	}
 	return xs + "." + name
+}
+
+func (e *Emitter) lookupDirectField(ti *packages.TypeInfo, selName string) *packages.FieldInfo {
+	if ti == nil {
+		return nil
+	}
+	if fi := ti.FieldByGo[selName]; fi != nil {
+		return fi
+	}
+	// Synthetic stdlib TypeInfo fields are known only by their X names.
+	if ti.Owner != nil || len(ti.Fields) == 0 {
+		return nil
+	}
+	cand := naming.Snake(selName)
+	alt := cand + "_field"
+	for _, fi := range ti.Fields {
+		if fi == nil || !fi.Exported {
+			continue
+		}
+		if fi.XName == cand || fi.XName == alt {
+			return fi
+		}
+	}
+	return nil
+}
+
+func (e *Emitter) lookupDirectMethod(ti *packages.TypeInfo, selName string) *packages.MethodInfo {
+	if ti == nil {
+		return nil
+	}
+	if mi := ti.Methods[selName]; mi != nil {
+		return mi
+	}
+	// Synthetic stdlib TypeInfo methods are keyed by their X snake names.
+	if ti.Owner != nil || len(ti.Methods) == 0 {
+		return nil
+	}
+	cand := naming.Snake(selName)
+	for _, mi := range ti.Methods {
+		if mi != nil && mi.XName == cand {
+			return mi
+		}
+	}
+	return nil
 }
 
 func (e *Emitter) externalFieldXName(recvT *xast.Node, scope *Scope, goField string) (string, bool) {
@@ -265,10 +339,7 @@ func (e *Emitter) externalFieldXName(recvT *xast.Node, scope *Scope, goField str
 }
 
 func (e *Emitter) lookupEmbeddedMemberInfo(ti *packages.TypeInfo, selName string, scope *Scope, seen map[string]bool) (*packages.FieldInfo, *packages.MethodInfo) {
-	key := ti.GoName
-	if key == "" {
-		key = fmt.Sprintf("%p", ti)
-	}
+	key := fmt.Sprintf("%p", ti)
 	if seen[key] {
 		return nil, nil
 	}
@@ -283,13 +354,16 @@ func (e *Emitter) lookupEmbeddedMemberInfo(ti *packages.TypeInfo, selName string
 		}
 		e.markTypeNodeOwner(fi.TypeNode, owner)
 		sub := e.resolveTypeInfo(fi.TypeNode, scope)
-		if sub == nil || sub.Kind != "struct" {
+		if sub == nil || (sub.Kind != "struct" && sub.Kind != "interface") {
 			continue
 		}
-		if sf := sub.FieldByGo[selName]; sf != nil {
+		if sf := e.lookupDirectField(sub, selName); sf != nil {
 			return sf, nil
 		}
-		if sm := sub.Methods[selName]; sm != nil {
+		if sm := e.lookupDirectMethod(sub, selName); sm != nil {
+			return nil, sm
+		}
+		if sm := e.lookupSyntheticForwardedMethod(sub, selName, scope); sm != nil {
 			return nil, sm
 		}
 		if sf, sm := e.lookupEmbeddedMemberInfo(sub, selName, scope, seen); sf != nil || sm != nil {
@@ -297,6 +371,70 @@ func (e *Emitter) lookupEmbeddedMemberInfo(ti *packages.TypeInfo, selName string
 		}
 	}
 	return nil, nil
+}
+
+// lookupSyntheticForwardedMethod reports a method that emitEmbeddedForwarders
+// generates on a struct because an embedded external interface had to be
+// emitted as a named field (see embeddedFieldNeedsNamed). Such methods are
+// real methods of the emitted X type and can be selected or promoted directly.
+func (e *Emitter) lookupSyntheticForwardedMethod(ti *packages.TypeInfo, selName string, scope *Scope) *packages.MethodInfo {
+	if ti == nil || len(ti.TypeParams) > 0 || selName == "" {
+		return nil
+	}
+	cand := naming.SnakeKind("method", selName)
+	compact := strings.ReplaceAll(cand, "_", "")
+	defined := map[string]bool{}
+	for _, mi := range ti.Methods {
+		if mi != nil && mi.XName != "" {
+			defined[mi.XName] = true
+		}
+	}
+	for _, fi := range ti.Fields {
+		if fi == nil || !fi.Embedded || !e.embeddedFieldNeedsNamed(ti, fi, scope) {
+			continue
+		}
+		typ := unwrapParen(e.unwrapPtr(fi.TypeNode))
+		if xast.Kind(typ) != "SelectorExpr" {
+			continue
+		}
+		x := typ.Node("x")
+		sel := typ.Node("sel")
+		if xast.Kind(x) != "Ident" || xast.Kind(sel) != "Ident" {
+			continue
+		}
+		imp := e.Fm.ImportByName[x.Str("name")]
+		if imp == nil || imp.XSyms == nil {
+			continue
+		}
+		recv := naming.Pascal(sel.Str("name"))
+		if v, ok := naming.ReservedTypeNames[recv]; ok {
+			recv = v
+		}
+		if !imp.XSyms.Interfaces[recv] {
+			continue
+		}
+		methods := imp.XSyms.Methods[recv]
+		mname := ""
+		if methods[cand] {
+			mname = cand
+		} else {
+			var names []string
+			for name := range methods {
+				if strings.ReplaceAll(name, "_", "") == compact {
+					names = append(names, name)
+				}
+			}
+			if len(names) > 0 {
+				sort.Strings(names)
+				mname = names[0]
+			}
+		}
+		if mname == "" || defined[mname] {
+			continue
+		}
+		return &packages.MethodInfo{GoName: selName, XName: mname, Exported: true, Owner: ti.Owner}
+	}
+	return nil
 }
 
 func (e *Emitter) lookupEmbeddedMember(ti *packages.TypeInfo, selName string, scope *Scope, seen map[string]bool) string {
@@ -364,6 +502,9 @@ func (e *Emitter) embeddedFieldNeedsNamed(ti *packages.TypeInfo, fi *packages.Fi
 	if len(methods) == 0 {
 		return false
 	}
+	if len(imp.XSyms.PrivateMethods[recv]) > 0 {
+		return false
+	}
 	for _, mi := range ti.Methods {
 		if mi != nil && methods[mi.XName] {
 			return true
@@ -426,10 +567,7 @@ func (e *Emitter) namedEmbeddedExternalSelector(ti *packages.TypeInfo, selName s
 // can emit an explicit selector such as p.Pattern.affix when promoted-member
 // access would be ambiguous.
 func (e *Emitter) lookupEmbeddedMemberPath(ti *packages.TypeInfo, selName string, scope *Scope, seen map[string]bool) (string, bool, *packages.FieldInfo, *packages.MethodInfo) {
-	key := ti.GoName
-	if key == "" {
-		key = fmt.Sprintf("%p", ti)
-	}
+	key := fmt.Sprintf("%p", ti)
 	if seen[key] {
 		return "", false, nil, nil
 	}
@@ -444,18 +582,21 @@ func (e *Emitter) lookupEmbeddedMemberPath(ti *packages.TypeInfo, selName string
 		}
 		e.markTypeNodeOwner(fi.TypeNode, owner)
 		sub := e.resolveTypeInfo(fi.TypeNode, scope)
-		if sub == nil || sub.Kind != "struct" {
+		if sub == nil || (sub.Kind != "struct" && sub.Kind != "interface") {
 			continue
 		}
-		namedEmbedded := e.embeddedFieldNeedsNamed(ti, fi, scope)
+		namedEmbedded := e.embeddedFieldNeedsNamed(ti, fi, scope) || fi.ExplicitPath
 		seg := fi.XName
 		if seg == "" {
 			seg = naming.Pascal(fi.GoName)
 		}
-		if sf := sub.FieldByGo[selName]; sf != nil {
+		if sf := e.lookupDirectField(sub, selName); sf != nil {
 			return seg, namedEmbedded, sf, nil
 		}
-		if sm := sub.Methods[selName]; sm != nil {
+		if sm := e.lookupDirectMethod(sub, selName); sm != nil {
+			return seg, namedEmbedded, nil, sm
+		}
+		if sm := e.lookupSyntheticForwardedMethod(sub, selName, scope); sm != nil {
 			return seg, namedEmbedded, nil, sm
 		}
 		if rest, subExplicit, sf, sm := e.lookupEmbeddedMemberPath(sub, selName, scope, seen); sf != nil || sm != nil {
@@ -639,7 +780,7 @@ func (e *Emitter) isGenericIndex(x, idx *xast.Node, scope *Scope) bool {
 				return true
 			}
 		}
-		if ti := e.Pkg.Types[name]; ti != nil && len(ti.TypeParams) > 0 {
+		if ti := e.lookupPkgType(name); ti != nil && len(ti.TypeParams) > 0 {
 			return true
 		}
 	}
@@ -833,10 +974,19 @@ func (e *Emitter) emitCompositeLit(n *xast.Node, scope *Scope, ind int, expected
 	}
 	if ti != nil && (ti.Kind == "alias" || ti.Kind == "other") {
 		ut := ti.TypeNode
+		if subst := e.genericTypeSubstFromInstantiation(t, ti); len(subst) > 0 {
+			e.markTypeNodeOwner(ti.TypeNode, ti.Owner)
+			ut = e.substTypeNode(ut, subst)
+			e.markTypeNodeOwner(ut, ti.Owner)
+		}
 		seenT := map[*packages.TypeInfo]bool{ti: true}
-		for xast.Kind(ut) != "ArrayType" && xast.Kind(ut) != "MapType" && xast.Kind(ut) != "StructType" && xast.Kind(ut) == "Ident" {
+		for xast.Kind(ut) != "ArrayType" && xast.Kind(ut) != "MapType" && xast.Kind(ut) != "StructType" {
+			k := xast.Kind(ut)
+			if k != "Ident" && k != "SelectorExpr" && k != "StarExpr" {
+				break
+			}
 			sub := e.resolveTypeInfo(ut, scope)
-			if sub == nil || seenT[sub] {
+			if sub == nil || seenT[sub] || sub.TypeNode == nil {
 				break
 			}
 			seenT[sub] = true
@@ -1219,7 +1369,7 @@ func (e *Emitter) emitCall(n *xast.Node, scope *Scope, ind int) string {
 		if scope != nil {
 			b = scope.Lookup(name)
 		}
-		if b == nil {
+		if b == nil && e.Pkg.Decls[name] == nil {
 			if name == "len" && len(args) == 1 {
 				if e.builtinMethodCollides(args[0], scope, "length") {
 					return "len(" + e.emitReceiver(args[0], scope, ind) + ")"
@@ -1265,11 +1415,17 @@ func (e *Emitter) emitCall(n *xast.Node, scope *Scope, ind int) string {
 				return e.emitMake(args, scope, ind)
 			}
 			if name == "new" && len(args) == 1 {
+				if !e.isTypeExpr(args[0], scope) {
+					return e.emitNewExpr(args[0], scope, ind)
+				}
 				return e.emitNew(args[0], scope, ind)
 			}
 			if name == "delete" && len(args) == 2 {
 				m := e.emitReceiver(args[0], scope, ind)
 				k := e.emitExpr(args[1], scope, ind)
+				if rt := e.inferType(args[0], scope, nil); rt != nil && e.typeHasMethodXName(rt, scope, "remove") {
+					return "delete(" + m + ", " + k + ")"
+				}
 				return m + ".remove(" + k + ")"
 			}
 			switch name {
@@ -1357,6 +1513,45 @@ func (e *Emitter) emitMake(args []*xast.Node, scope *Scope, ind int) string {
 		return "nil"
 	}
 	t := e.exprToTypeNode(args[0], scope)
+	if t != nil && (xast.Kind(t) == "Ident" || xast.Kind(t) == "SelectorExpr" || xast.Kind(t) == "IndexExpr" || xast.Kind(t) == "IndexListExpr") {
+		if ti := e.resolveTypeInfo(t, scope); ti != nil && ti.Kind == "alias" {
+			if u, _ := e.resolveUnderlyingTypeNode(t, scope); u != nil && u != t {
+				k := xast.Kind(u)
+				if k == "MapType" {
+					// Preserve the declared alias name so values retain its
+					// method set (for example http::Header is a map alias with
+					// add/set/get methods in X).
+					tstr := e.emitType(t, scope, false)
+					if len(args) >= 2 {
+						return tstr + "::with_capacity(" + e.emitExpr(args[1], scope, ind) + ")"
+					}
+					return tstr + "::new()"
+				}
+				if k == "ArrayType" && u.Node("len") == nil {
+					// Preserve the declared slice type so values retain its
+					// method set (for example image::color::Palette).
+					tstr := e.emitType(t, scope, false)
+					rest := make([]string, 0, len(args)-1)
+					for _, a := range args[1:] {
+						rest = append(rest, e.emitExpr(a, scope, ind))
+					}
+					if len(rest) == 0 {
+						return tstr + "::with_length(0)"
+					}
+					if len(rest) == 1 {
+						return tstr + "::with_length(" + rest[0] + ")"
+					}
+					if strings.TrimSpace(rest[0]) == "0" {
+						return tstr + "::with_capacity(" + rest[1] + ")"
+					}
+					return tstr + "::with_length_and_capacity(" + rest[0] + ", " + rest[1] + ")"
+				}
+				if k == "ChanType" {
+					t = u
+				}
+			}
+		}
+	}
 	tk := xast.Kind(t)
 	if tk == "ArrayType" && t.Node("len") == nil {
 		elt := e.emitType(t.Node("elt"), scope, false)
@@ -1378,6 +1573,9 @@ func (e *Emitter) emitMake(args []*xast.Node, scope *Scope, ind int) string {
 	}
 	if tk == "MapType" {
 		tstr := e.emitType(t, scope, false)
+		if len(args) >= 2 {
+			return "(" + tstr + ")::with_capacity(" + e.emitExpr(args[1], scope, ind) + ")"
+		}
 		return "(" + tstr + ")::new()"
 	}
 	if tk == "ChanType" {
@@ -1395,11 +1593,38 @@ func (e *Emitter) emitMake(args []*xast.Node, scope *Scope, ind int) string {
 	return "make(" + strings.Join(parts, ", ") + ")"
 }
 
+func (e *Emitter) pkgHasXDecl(xname string) bool {
+	if e.Pkg == nil {
+		return false
+	}
+	for _, d := range e.Pkg.Decls {
+		if d != nil && d.XName == xname {
+			return true
+		}
+	}
+	return false
+}
+
+// emitNewValue returns a pointer-to-zero expression for T. If the package
+// declares an X function named "new" (for example Go's exported func New),
+// the four-argument builtin call would resolve to that local function in X, so
+// fall back to an immediately invoked closure using zeroValue.
+func (e *Emitter) emitNewValue(tstr string, typeArg, t *xast.Node, scope *Scope) string {
+	if !e.pkgHasXDecl("new") {
+		return "new(" + tstr + ")"
+	}
+	z := e.zeroValue(typeArg, scope)
+	if z == "nil" {
+		return "(function() -> &" + tstr + " { let mutable v: " + tstr + " = nil; return &v })()"
+	}
+	return "(function() -> &" + tstr + " { let mutable v: " + tstr + " = " + z + "; return &v })()"
+}
+
 func (e *Emitter) emitNew(typeArg *xast.Node, scope *Scope, ind int) string {
 	t := e.exprToTypeNode(typeArg, scope)
 	tk := xast.Kind(t)
 	if tk == "StructType" {
-		return e.emitInlineStructType(t, scope) + " {}"
+		return "&" + e.emitInlineStructType(t, scope) + " {}"
 	}
 	switch tk {
 	case "Ident", "SelectorExpr", "IndexExpr", "IndexListExpr":
@@ -1414,16 +1639,21 @@ func (e *Emitter) emitNew(typeArg *xast.Node, scope *Scope, ind int) string {
 					return "&" + tstr + " {}"
 				}
 			}
-			return "new(" + tstr + ")"
+			return e.emitNewValue(tstr, typeArg, t, scope)
 		}
 		if tk == "Ident" {
 			name := t.Str("name")
+			if scope != nil {
+				if _, ok := scope.LookupType(name).(string); ok {
+					return e.emitNewValue(tstr, typeArg, t, scope)
+				}
+			}
 			switch name {
 			case "string", "bool", "byte", "rune", "uintptr", "any", "error":
-				return "new(" + tstr + ")"
+				return e.emitNewValue(tstr, typeArg, t, scope)
 			}
 			if _, ok := naming.BuiltinTypeMap[name]; ok {
-				return "new(" + tstr + ")"
+				return e.emitNewValue(tstr, typeArg, t, scope)
 			}
 			return "&" + tstr + " {}"
 		}
@@ -1441,7 +1671,7 @@ func (e *Emitter) emitNew(typeArg *xast.Node, scope *Scope, ind int) string {
 						return "&" + tstr + " {}"
 					}
 					if imp.XSyms.Types[pa] {
-						return "new(" + tstr + ")"
+						return e.emitNewValue(tstr, typeArg, t, scope)
 					}
 				}
 			}
@@ -1450,13 +1680,27 @@ func (e *Emitter) emitNew(typeArg *xast.Node, scope *Scope, ind int) string {
 	}
 	tstr := e.emitType(t, scope, false)
 	if tk == "ArrayType" && t.Node("len") != nil {
-		return "new(" + tstr + ")"
+		if e.pkgHasXDecl("new") {
+			return "(function() -> &" + tstr + " { let mutable v: " + tstr + " = (" + tstr + ")::zero(); return &v })()"
+		}
+		return "new((" + tstr + ")::zero())"
 	}
 	z := e.zeroValue(t, scope)
 	if z == "nil" {
 		return "(function() -> &" + tstr + " { let mutable v: " + tstr + " = nil; return &v })()"
 	}
 	return "(function() -> &" + tstr + " { let mutable v = " + z + "; return &v })()"
+}
+
+// emitNewExpr translates Go's new(expr) form (allocating a pointer to a copy
+// initialized with expr) into an immediately invoked closure.
+func (e *Emitter) emitNewExpr(arg *xast.Node, scope *Scope, ind int) string {
+	val := e.emitExpr(arg, scope, ind)
+	if typ := e.inferType(arg, scope, nil); typ != nil {
+		tstr := e.emitType(typ, scope, false)
+		return "(function() -> &" + tstr + " { let mutable v: " + tstr + " = " + val + "; return &v })()"
+	}
+	return "(function() -> &any { let mutable v = " + val + "; return &v })()"
 }
 
 // ----------------------------------------------------------------------
@@ -1662,7 +1906,7 @@ func (e *Emitter) renderFunctionDecl(d *xast.Node, scope *Scope, fc *FuncCtx) st
 		base := recvBaseName
 		var ti *packages.TypeInfo
 		if base != "" {
-			ti = e.Pkg.Types[base]
+			ti = e.lookupPkgType(base)
 		}
 		goMethod := d.Node("name").Str("name")
 		var mname string
@@ -1697,7 +1941,11 @@ func (e *Emitter) renderFunctionDecl(d *xast.Node, scope *Scope, fc *FuncCtx) st
 			if suffix == "" {
 				suffix = "blank"
 			}
+			e.blankFuncSeq++
 			xname = "unused_" + suffix
+			if e.blankFuncSeq > 1 {
+				xname += "_" + fmt.Sprint(e.blankFuncSeq)
+			}
 		} else if decl := e.Pkg.Decls[goName]; decl != nil {
 			xname = decl.XName
 		} else {
@@ -1711,6 +1959,9 @@ func (e *Emitter) renderFunctionDecl(d *xast.Node, scope *Scope, fc *FuncCtx) st
 		header = kw + xname + tpClause + sig
 	}
 	if body == nil {
+		if strings.HasPrefix(header, "export ") {
+			return "export extern " + strings.TrimPrefix(header, "export ")
+		}
 		return "extern " + header
 	}
 	return e.renderFunctionBody(header, body, fc, funcScope, 0)
@@ -1843,7 +2094,7 @@ func (e *Emitter) renderFunctionBody(header string, body *xast.Node, fc *FuncCtx
 		return strings.Join(parts, "\n")
 	}
 	for _, entry := range fc.ResultEntries {
-		if entry.GoName == "" {
+		if entry.GoName == "" || entry.GoName == "_" {
 			continue
 		}
 		if usedNames[entry.GoName] {
@@ -2193,45 +2444,242 @@ func (e *Emitter) scanResultUsage(body *xast.Node, names []string) map[string]bo
 
 func (e *Emitter) nodeUsesIdent(node any, name string) bool {
 	found := false
-	var walk func(any)
-	walk = func(v any) {
+	cloneShadow := func(m map[string]bool) map[string]bool {
+		n := make(map[string]bool, len(m)+2)
+		for k, v := range m {
+			n[k] = v
+		}
+		return n
+	}
+	addIdentNames := func(nodes []*xast.Node, shadow map[string]bool) {
+		for _, n := range nodes {
+			if xast.Kind(n) == "Ident" {
+				if nm := n.Str("name"); nm != "" && nm != "_" {
+					shadow[nm] = true
+				}
+			}
+		}
+	}
+	var walk func(any, map[string]bool)
+	var walkStmt func(*xast.Node, map[string]bool)
+	var walkNode func(*xast.Node, map[string]bool)
+
+	walkStmt = func(n *xast.Node, shadow map[string]bool) {
+		if n == nil || found {
+			return
+		}
+		switch xast.Kind(n) {
+		case "AssignStmt":
+			tok := xast.TokStr(n, "tok")
+			if tok == ":=" {
+				// RHS is evaluated before newly declared names enter scope.
+				for _, r := range n.List("rhs") {
+					walkNode(r, shadow)
+				}
+				addIdentNames(n.List("lhs"), shadow)
+			} else {
+				for _, l := range n.List("lhs") {
+					walkNode(l, shadow)
+				}
+				for _, r := range n.List("rhs") {
+					walkNode(r, shadow)
+				}
+			}
+		case "DeclStmt":
+			walkStmt(n.Node("decl"), shadow)
+		case "GenDecl":
+			for _, sp := range n.List("specs") {
+				switch xast.Kind(sp) {
+				case "ValueSpec":
+					walkNode(sp.Node("type"), shadow)
+					for _, v := range sp.List("values") {
+						walkNode(v, shadow)
+					}
+					addIdentNames(sp.List("names"), shadow)
+				case "TypeSpec":
+					// The declared type name shadows outer names only after
+					// its definition expression.
+					walkNode(sp.Node("type"), shadow)
+					if nm := sp.Node("name"); xast.Kind(nm) == "Ident" {
+						if s := nm.Str("name"); s != "" && s != "_" {
+							shadow[s] = true
+						}
+					}
+				default:
+					walkNode(sp, shadow)
+				}
+			}
+		case "BlockStmt":
+			ns := cloneShadow(shadow)
+			for _, st := range n.List("list") {
+				walkStmt(st, ns)
+				if found {
+					return
+				}
+			}
+		case "IfStmt":
+			ns := cloneShadow(shadow)
+			if init := n.Node("init"); init != nil {
+				walkStmt(init, ns)
+			}
+			walkNode(n.Node("cond"), ns)
+			if b := n.Node("body"); b != nil {
+				walkStmt(b, cloneShadow(ns))
+			}
+			if el := n.Node("else"); el != nil {
+				walkStmt(el, cloneShadow(ns))
+			}
+		case "ForStmt":
+			ns := cloneShadow(shadow)
+			if init := n.Node("init"); init != nil {
+				walkStmt(init, ns)
+			}
+			walkNode(n.Node("cond"), ns)
+			if post := n.Node("post"); post != nil {
+				walkStmt(post, ns)
+			}
+			if b := n.Node("body"); b != nil {
+				walkStmt(b, cloneShadow(ns))
+			}
+		case "RangeStmt":
+			walkNode(n.Node("x"), shadow)
+			ns := cloneShadow(shadow)
+			if xast.TokStr(n, "tok") == ":=" {
+				for _, f := range []string{"key", "value"} {
+					nd := n.Node(f)
+					if xast.Kind(nd) == "Ident" {
+						if nm := nd.Str("name"); nm != "" && nm != "_" {
+							ns[nm] = true
+						}
+					}
+				}
+			} else {
+				walkNode(n.Node("key"), ns)
+				walkNode(n.Node("value"), ns)
+			}
+			if b := n.Node("body"); b != nil {
+				walkStmt(b, cloneShadow(ns))
+			}
+		case "SwitchStmt":
+			ns := cloneShadow(shadow)
+			if init := n.Node("init"); init != nil {
+				walkStmt(init, ns)
+			}
+			walkNode(n.Node("tag"), ns)
+			if b := n.Node("body"); b != nil {
+				walkStmt(b, cloneShadow(ns))
+			}
+		case "TypeSwitchStmt":
+			ns := cloneShadow(shadow)
+			if init := n.Node("init"); init != nil {
+				walkStmt(init, ns)
+			}
+			if as := n.Node("assign"); as != nil {
+				if xast.Kind(as) == "AssignStmt" && xast.TokStr(as, "tok") == ":=" {
+					addIdentNames(as.List("lhs"), ns)
+					walkStmt(as, cloneShadow(shadow))
+				} else {
+					walkStmt(as, ns)
+				}
+			}
+			if b := n.Node("body"); b != nil {
+				walkStmt(b, cloneShadow(ns))
+			}
+		case "CaseClause", "CommClause":
+			ns := cloneShadow(shadow)
+			if comm := n.Node("comm"); comm != nil {
+				walkStmt(comm, ns)
+			}
+			if xast.Kind(n) == "CommClause" && n.Node("comm") == nil {
+				// no comm
+			}
+			for _, ex := range n.List("list") {
+				walkNode(ex, cloneShadow(shadow))
+			}
+			for _, st := range n.List("body") {
+				walkStmt(st, ns)
+			}
+		case "SelectStmt":
+			if b := n.Node("body"); b != nil {
+				walkStmt(b, shadow)
+			}
+		case "LabeledStmt":
+			walkStmt(n.Node("stmt"), shadow)
+		case "BranchStmt", "EmptyStmt":
+			return
+		case "FuncLit":
+			ns := cloneShadow(shadow)
+			if ft := n.Node("type"); ft != nil {
+				for _, fl := range []string{"params", "results"} {
+					if flds := ft.Node(fl); flds != nil {
+						for _, f := range flds.List("list") {
+							addIdentNames(f.List("names"), ns)
+						}
+					}
+				}
+			}
+			if b := n.Node("body"); b != nil {
+				walkStmt(b, ns)
+			}
+		default:
+			walkNode(n, shadow)
+		}
+	}
+
+	walkNode = func(n *xast.Node, shadow map[string]bool) {
+		if n == nil || found {
+			return
+		}
+		switch xast.Kind(n) {
+		case "Ident":
+			if n.Str("name") == name && !shadow[name] {
+				found = true
+			}
+		case "SelectorExpr":
+			walkNode(n.Node("x"), shadow)
+		case "KeyValueExpr":
+			if xast.Kind(n.Node("key")) != "Ident" {
+				walkNode(n.Node("key"), shadow)
+			}
+			walkNode(n.Node("value"), shadow)
+		case "BlockStmt", "AssignStmt", "DeclStmt", "GenDecl", "IfStmt", "ForStmt",
+			"RangeStmt", "SwitchStmt", "TypeSwitchStmt", "CaseClause", "CommClause",
+			"SelectStmt", "LabeledStmt", "BranchStmt", "EmptyStmt", "FuncLit":
+			walkStmt(n, shadow)
+		default:
+			for _, val := range n.M {
+				walk(val, shadow)
+				if found {
+					return
+				}
+			}
+		}
+	}
+
+	walk = func(v any, shadow map[string]bool) {
 		if found {
 			return
 		}
 		switch t := v.(type) {
 		case []*xast.Node:
 			for _, it := range t {
-				walk(it)
+				walkNode(it, shadow)
+				if found {
+					return
+				}
 			}
-			return
 		case *xast.Node:
-			if t == nil {
-				return
-			}
-			k := xast.Kind(t)
-			if k == "Ident" {
-				if t.Str("name") == name {
-					found = true
+			walkNode(t, shadow)
+		case []any:
+			for _, it := range t {
+				walk(it, shadow)
+				if found {
+					return
 				}
-				return
-			}
-			if k == "SelectorExpr" {
-				walk(t.Get("x"))
-				return
-			}
-			if k == "KeyValueExpr" {
-				if xast.Kind(t.Node("key")) != "Ident" {
-					walk(t.Get("key"))
-				}
-				walk(t.Get("value"))
-				return
-			}
-			for _, val := range t.M {
-				walk(val)
 			}
 		}
 	}
-	walk(node)
+	walk(node, map[string]bool{})
 	return found
 }
 

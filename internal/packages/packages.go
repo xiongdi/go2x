@@ -208,10 +208,15 @@ func GoUnquote(s string) string {
 }
 
 type FieldInfo struct {
-	GoName       string
-	XName        string
-	TypeNode     *xast.Node
-	Embedded     bool
+	GoName   string
+	XName    string
+	TypeNode *xast.Node
+	Embedded bool
+	// ExplicitPath marks an embedded field that is represented in X as a
+	// named snake_case field rather than anonymous embedding (as in the
+	// translated standard library). Promoted member access through it must
+	// spell out the field path.
+	ExplicitPath bool
 	Tag          string
 	Exported     bool
 	GoFieldNames []string
@@ -225,6 +230,7 @@ type MethodInfo struct {
 	FuncDecl       *xast.Node
 	RecvPtr        bool
 	ReceiverGoType string
+	Exported       bool
 	Owner          *PackageModel
 }
 
@@ -238,9 +244,13 @@ type TypeInfo struct {
 	TypeParams []TypeParam
 	Fields     []*FieldInfo
 	FieldByGo  map[string]*FieldInfo
-	Methods    map[string]*MethodInfo
-	MethodList []*MethodInfo
-	Owner      *PackageModel
+	// ReservedFieldMethods lists method X names declared on defined types
+	// whose underlying type is this struct; matching fields are renamed with
+	// a "_field" suffix to avoid method/field collisions.
+	ReservedFieldMethods map[string]bool
+	Methods              map[string]*MethodInfo
+	MethodList           []*MethodInfo
+	Owner                *PackageModel
 }
 
 type DeclInfo struct {
@@ -265,6 +275,7 @@ type PackageModel struct {
 	ReservedNames   map[string]bool
 	CollisionFields map[string]bool
 	ImportsUsed     map[string]*ImportSpec
+	ConstInts       map[string]int64
 }
 
 func NewPackageModel(name, dir, modulePath string) *PackageModel {
@@ -278,6 +289,7 @@ func NewPackageModel(name, dir, modulePath string) *PackageModel {
 		ReservedNames:   make(map[string]bool),
 		CollisionFields: make(map[string]bool),
 		ImportsUsed:     make(map[string]*ImportSpec),
+		ConstInts:       make(map[string]int64),
 	}
 }
 
@@ -308,41 +320,53 @@ type FileModel struct {
 }
 
 type XPackageSymbols struct {
-	XPath         string
-	ModuleName    string
-	ModuleCounts  map[string]int
-	Types         map[string]bool
-	Structs       map[string]bool
-	StructFields     map[string][]string
-	StructFieldTypes map[string]map[string]string
-	ScalarTypes      map[string]string
-	Funcs            map[string]bool
-	FuncResults      map[string]string
-	Vars             map[string]bool
-	VarTypes         map[string]string
-	MethodResults    map[string]map[string]string
-	Methods          map[string]map[string]bool
-	Linknames        map[string]string
-	Consts           map[string]bool
+	XPath               string
+	ModuleName          string
+	ModuleCounts        map[string]int
+	Types               map[string]bool
+	Interfaces          map[string]bool
+	Structs             map[string]bool
+	StructFields        map[string][]string
+	StructFieldTypes    map[string]map[string]string
+	StructFieldExported map[string]map[string]bool
+	StructEmbedded      map[string]map[string]bool
+	ScalarTypes         map[string]string
+	TypeBases           map[string]string
+	Funcs               map[string]bool
+	FuncResults         map[string]string
+	Vars                map[string]bool
+	VarTypes            map[string]string
+	MethodResults       map[string]map[string]string
+	MethodSigs          map[string]map[string]string
+	Methods             map[string]map[string]bool
+	PrivateMethods      map[string]map[string]bool
+	Linknames           map[string]string
+	Consts              map[string]bool
 }
 
 func NewXPackageSymbols(xpath string) *XPackageSymbols {
 	return &XPackageSymbols{
-		XPath:            xpath,
-		ModuleCounts:     make(map[string]int),
-		Types:            make(map[string]bool),
-		Structs:          make(map[string]bool),
-		StructFields:     make(map[string][]string),
-		StructFieldTypes: make(map[string]map[string]string),
-		ScalarTypes:      make(map[string]string),
-		Funcs:            make(map[string]bool),
-		FuncResults:      make(map[string]string),
-		Vars:             make(map[string]bool),
-		VarTypes:         make(map[string]string),
-		MethodResults:    make(map[string]map[string]string),
-		Methods:          make(map[string]map[string]bool),
-		Linknames:        make(map[string]string),
-		Consts:           make(map[string]bool),
+		XPath:               xpath,
+		ModuleCounts:        make(map[string]int),
+		Types:               make(map[string]bool),
+		Interfaces:          make(map[string]bool),
+		Structs:             make(map[string]bool),
+		StructFields:        make(map[string][]string),
+		StructFieldTypes:    make(map[string]map[string]string),
+		StructFieldExported: make(map[string]map[string]bool),
+		StructEmbedded:      make(map[string]map[string]bool),
+		ScalarTypes:         make(map[string]string),
+		TypeBases:           make(map[string]string),
+		Funcs:               make(map[string]bool),
+		FuncResults:         make(map[string]string),
+		Vars:                make(map[string]bool),
+		VarTypes:            make(map[string]string),
+		MethodResults:       make(map[string]map[string]string),
+		MethodSigs:          make(map[string]map[string]string),
+		Methods:             make(map[string]map[string]bool),
+		PrivateMethods:      make(map[string]map[string]bool),
+		Linknames:           make(map[string]string),
+		Consts:              make(map[string]bool),
 	}
 }
 
@@ -367,17 +391,19 @@ func (s *XPackageSymbols) ScalarZero(name string) (string, bool) {
 }
 
 var (
-	reModuleLine     = regexp.MustCompile(`^module\s+([A-Za-z_]\w*)`)
-	reExportConst    = regexp.MustCompile(`^export\s+const\s+([A-Za-z_]\w*)`)
-	reExportLet      = regexp.MustCompile(`^export\s+let\s+(?:mutable\s+)?([A-Za-z_]\w*)`)
-	reExportLetType  = regexp.MustCompile(`^export\s+let\s+(?:mutable\s+)?([A-Za-z_]\w*)\s*:\s*(.+)$`)
-	reExportFunc     = regexp.MustCompile(`^export\s+function\s+([A-Za-z_]\w*)`)
-	reExportMethod   = regexp.MustCompile(`^export\s+function\s+\(([^)]*)\)\.([A-Za-z_]\w*)`)
-	reExportStruct   = regexp.MustCompile(`^export\s+struct\s+([A-Za-z_]\w*)`)
-	reExportType     = regexp.MustCompile(`^export\s+(?:type|newtype|alias|interface)\s+([A-Za-z_]\w*)`)
-	reExportTypeBase = regexp.MustCompile(`^export\s+(?:type|newtype|alias)\s+([A-Za-z_]\w*)\s*=\s*([A-Za-z_]\w*)`)
-	reXLinkname      = regexp.MustCompile(`^//x:linkname\s+(\S+)\s+(\S+)\s*$`)
-	reInterfaceStart = regexp.MustCompile(`^\s*(?:export\s+)?interface\s+([A-Za-z_]\w*)`)
+	reModuleLine      = regexp.MustCompile(`^module\s+([A-Za-z_]\w*)`)
+	reExportConst     = regexp.MustCompile(`^export\s+const\s+([A-Za-z_]\w*)`)
+	reExportConstType = regexp.MustCompile(`^export\s+const\s+([A-Za-z_]\w*)\s*:\s*([^=]+?)\s*=`)
+	reExportLet       = regexp.MustCompile(`^export\s+let\s+(?:mutable\s+)?([A-Za-z_]\w*)`)
+	reExportLetType   = regexp.MustCompile(`^export\s+let\s+(?:mutable\s+)?([A-Za-z_]\w*)\s*:\s*(.+)$`)
+	reExportFunc      = regexp.MustCompile(`^export\s+function\s+([A-Za-z_]\w*)`)
+	reExportMethod    = regexp.MustCompile(`^export\s+function\s+\(([^)]*)\)\.([A-Za-z_]\w*)`)
+	reExportStruct    = regexp.MustCompile(`^export\s+struct\s+([A-Za-z_]\w*)`)
+	reExportType      = regexp.MustCompile(`^export\s+(?:type|newtype|alias|interface)\s+([A-Za-z_]\w*)`)
+	reExportTypeBase  = regexp.MustCompile(`^export\s+(?:type|newtype|alias)\s+([A-Za-z_]\w*)\s*=\s*([A-Za-z_]\w*)`)
+	reExportTypeFull  = regexp.MustCompile(`^export\s+(?:type|newtype|alias)\s+([A-Za-z_]\w*)\s*=\s*(.+)$`)
+	reXLinkname       = regexp.MustCompile(`^//x:linkname\s+(\S+)\s+(\S+)\s*$`)
+	reInterfaceStart  = regexp.MustCompile(`^\s*(?:export\s+)?interface\s+([A-Za-z_]\w*)`)
 	reInterfaceMethod = regexp.MustCompile(`^\s*(?:export\s+|private\s+)?function\s+([A-Za-z_]\w*)`)
 )
 
@@ -439,6 +465,37 @@ after:
 	return rest
 }
 
+// scanMethodRawSig returns the X parameter/result text of a method
+// declaration line (for example "(b: [byte]) -> (integer, Error)").
+func scanMethodRawSig(line string, matchEnd int) string {
+	rest := strings.TrimSpace(line[matchEnd:])
+	if rest == "" {
+		return ""
+	}
+	if strings.HasPrefix(rest, "<") {
+		depth := 0
+		for i := 0; i < len(rest); i++ {
+			if rest[i] == '<' {
+				depth++
+			} else if rest[i] == '>' {
+				depth--
+				if depth == 0 {
+					rest = strings.TrimSpace(rest[i+1:])
+					break
+				}
+			}
+		}
+	}
+	if !strings.HasPrefix(rest, "(") {
+		return ""
+	}
+	rest = strings.TrimSpace(rest)
+	if strings.HasSuffix(rest, "{") {
+		rest = strings.TrimSpace(rest[:len(rest)-1])
+	}
+	return rest
+}
+
 func scalarKindOf(underlying string) string {
 	switch underlying {
 	case "integer", "int", "int8", "int16", "int32", "int64",
@@ -471,11 +528,23 @@ func (s *XPackageSymbols) ScanText(text string) {
 					s.Methods[curInterface] = make(map[string]bool)
 				}
 				s.Methods[curInterface][name] = true
+				if strings.HasPrefix(strings.TrimSpace(line), "private function ") {
+					if s.PrivateMethods[curInterface] == nil {
+						s.PrivateMethods[curInterface] = make(map[string]bool)
+					}
+					s.PrivateMethods[curInterface][name] = true
+				}
 				if res := scanMethodSignature(line, len(m[0])); res != "" {
 					if s.MethodResults[curInterface] == nil {
 						s.MethodResults[curInterface] = make(map[string]string)
 					}
 					s.MethodResults[curInterface][name] = res
+				}
+				if sig := scanMethodRawSig(line, len(m[0])); sig != "" {
+					if s.MethodSigs[curInterface] == nil {
+						s.MethodSigs[curInterface] = make(map[string]string)
+					}
+					s.MethodSigs[curInterface][name] = sig
 				}
 			}
 			continue
@@ -490,10 +559,12 @@ func (s *XPackageSymbols) ScanText(text string) {
 				continue
 			}
 			body := strings.TrimRight(st, ",")
+			fieldExported := strings.HasPrefix(st, "export ")
 			if idx := strings.Index(body, "`"); idx >= 0 {
 				body = strings.TrimSpace(body[:idx])
 			}
 			var fname, ftype string
+			embedded := false
 			if idx := strings.Index(body, ":"); idx >= 0 {
 				left := strings.TrimSpace(body[:idx])
 				for _, kw := range []string{"export ", "private "} {
@@ -507,13 +578,16 @@ func (s *XPackageSymbols) ScanText(text string) {
 				}
 				ftype = strings.TrimSpace(body[idx+1:])
 			} else {
-				left := body
+				left := strings.TrimSpace(body)
 				for _, kw := range []string{"export ", "private "} {
 					if strings.HasPrefix(left, kw) {
 						left = left[len(kw):]
 					}
 				}
-				left = strings.TrimSpace(strings.TrimLeft(left, "&"))
+				left = strings.TrimSpace(left)
+				embedded = true
+				ftype = left
+				left = strings.TrimLeft(left, "&")
 				if idx := strings.LastIndex(left, "::"); idx >= 0 {
 					left = left[idx+2:]
 				}
@@ -524,12 +598,22 @@ func (s *XPackageSymbols) ScanText(text string) {
 			}
 			if fname != "" {
 				s.StructFields[curStruct] = append(s.StructFields[curStruct], fname)
+				if embedded {
+					if s.StructEmbedded[curStruct] == nil {
+						s.StructEmbedded[curStruct] = make(map[string]bool)
+					}
+					s.StructEmbedded[curStruct][fname] = true
+				}
 				if ftype != "" {
 					if s.StructFieldTypes[curStruct] == nil {
 						s.StructFieldTypes[curStruct] = make(map[string]string)
 					}
 					s.StructFieldTypes[curStruct][fname] = ftype
 				}
+				if s.StructFieldExported[curStruct] == nil {
+					s.StructFieldExported[curStruct] = make(map[string]bool)
+				}
+				s.StructFieldExported[curStruct][fname] = fieldExported
 			}
 			continue
 		}
@@ -549,6 +633,7 @@ func (s *XPackageSymbols) ScanText(text string) {
 		}
 		if m := reInterfaceStart.FindStringSubmatch(line); m != nil && strings.Contains(line, "{") {
 			s.Types[m[1]] = true
+			s.Interfaces[m[1]] = true
 			if !strings.Contains(line, "}") {
 				curInterface = m[1]
 			}
@@ -556,6 +641,12 @@ func (s *XPackageSymbols) ScanText(text string) {
 		}
 		if m := reExportConst.FindStringSubmatch(line); m != nil {
 			s.Consts[m[1]] = true
+			if cm := reExportConstType.FindStringSubmatch(line); cm != nil {
+				t := strings.TrimSpace(cm[2])
+				if t != "" {
+					s.VarTypes[cm[1]] = t
+				}
+			}
 			continue
 		}
 		if m := reExportLetType.FindStringSubmatch(line); m != nil {
@@ -586,6 +677,14 @@ func (s *XPackageSymbols) ScanText(text string) {
 				}
 				s.MethodResults[recv][m[2]] = res
 			}
+			if recv != "" {
+				if sig := scanMethodRawSig(line, len(m[0])); sig != "" {
+					if s.MethodSigs[recv] == nil {
+						s.MethodSigs[recv] = make(map[string]string)
+					}
+					s.MethodSigs[recv][m[2]] = sig
+				}
+			}
 			continue
 		}
 		if m := reExportFunc.FindStringSubmatch(line); m != nil {
@@ -608,6 +707,15 @@ func (s *XPackageSymbols) ScanText(text string) {
 		if m := reExportTypeBase.FindStringSubmatch(line); m != nil {
 			if kind := scalarKindOf(m[2]); kind != "" {
 				s.ScalarTypes[m[1]] = kind
+			}
+		}
+		if m := reExportTypeFull.FindStringSubmatch(line); m != nil {
+			base := strings.TrimSpace(m[2])
+			if idx := strings.Index(base, "//"); idx >= 0 {
+				base = strings.TrimSpace(base[:idx])
+			}
+			if base != "" {
+				s.TypeBases[m[1]] = base
 			}
 		}
 		if m := reExportType.FindStringSubmatch(line); m != nil {
@@ -843,6 +951,10 @@ type walkFile struct {
 }
 
 func walkSourceFiles(root string) []walkFile {
+	return walkSourceFilesSkip(root, nil)
+}
+
+func walkSourceFilesSkip(root string, skipAbsDirs map[string]bool) []walkFile {
 	var files []walkFile
 	var rec func(dir string, parts []string)
 	rec = func(dir string, parts []string) {
@@ -855,6 +967,9 @@ func walkSourceFiles(root string) []walkFile {
 			name := ent.Name()
 			if ent.IsDir() {
 				if name == ".git" || name == ".hg" || name == ".svn" || name == "node_modules" {
+					continue
+				}
+				if skipAbsDirs != nil && skipAbsDirs[filepath.Clean(filepath.Join(dir, name))] {
 					continue
 				}
 				dirs = append(dirs, name)
@@ -906,6 +1021,12 @@ var reGoModModule = regexp.MustCompile(`^\s*module\s+(\S+)`)
 // CollectPackageModels parses all non-testdata .go files under srcRoot and
 // returns the package models in insertion order.
 func CollectPackageModels(srcRoot string, env *Environment) []*PackageModel {
+	return CollectPackageModelsSkip(srcRoot, env, nil)
+}
+
+// CollectPackageModelsSkip is like CollectPackageModels but does not descend
+// into directories listed in skipAbsDirs (used to isolate nested modules).
+func CollectPackageModelsSkip(srcRoot string, env *Environment, skipAbsDirs map[string]bool) []*PackageModel {
 	modPath := env.ModulePath
 	if modPath == "" {
 		gm := filepath.Join(srcRoot, "go.mod")
@@ -919,7 +1040,7 @@ func CollectPackageModels(srcRoot string, env *Environment) []*PackageModel {
 			env.ModulePath = modPath
 		}
 	}
-	files := walkSourceFiles(srcRoot)
+	files := walkSourceFilesSkip(srcRoot, skipAbsDirs)
 
 	models := map[string]*PackageModel{}
 	var keyOrder []string
@@ -1200,6 +1321,63 @@ func AnalyzePackage(pm *PackageModel) {
 		methodXNames[gn] = gmuniq.Fresh(naming.SnakeKind("method", gn))
 	}
 
+	// A defined type whose underlying type is a local struct shares that
+	// struct's field layout but has its own method set. If it declares a
+	// method whose X name equals one of the underlying struct's field names
+	// (for example testEndpointUDPConn.LocalAddr vs testEndpoint.localAddr),
+	// the field must be renamed on the underlying struct to avoid the method
+	// shadowing field accesses in X.
+	derivedFieldCollisions := map[*TypeInfo]map[string]bool{}
+	underlyingLocalStruct := func(tn *TypeInfo) *TypeInfo {
+		if tn == nil {
+			return nil
+		}
+		node := tn.TypeNode
+		seen := map[*TypeInfo]bool{tn: true}
+		for node != nil && xast.Kind(node) == "Ident" {
+			cur := pm.Types[node.Str("name")]
+			if cur == nil || seen[cur] {
+				return nil
+			}
+			if cur.Kind == "struct" {
+				return cur
+			}
+			if cur.Kind != "other" && cur.Kind != "alias" {
+				return nil
+			}
+			seen[cur] = true
+			node = cur.TypeNode
+		}
+		return nil
+	}
+	for _, tn := range typeOrder {
+		dti := pm.Types[tn]
+		if dti == nil || dti.Kind == "struct" || dti.Kind == "interface" {
+			continue
+		}
+		base := underlyingLocalStruct(dti)
+		if base == nil {
+			continue
+		}
+		for _, m := range dti.MethodList {
+			if m == nil {
+				continue
+			}
+			xn := methodXNames[m.GoName]
+			if xn == "" {
+				xn = naming.SnakeKind("method", m.GoName)
+			}
+			if derivedFieldCollisions[base] == nil {
+				derivedFieldCollisions[base] = map[string]bool{}
+			}
+			derivedFieldCollisions[base][xn] = true
+			if base.ReservedFieldMethods == nil {
+				base.ReservedFieldMethods = map[string]bool{}
+			}
+			base.ReservedFieldMethods[xn] = true
+		}
+	}
+
 	for _, tn := range typeOrder {
 		ti := pm.Types[tn]
 		sortedMethods := append([]*MethodInfo{}, ti.MethodList...)
@@ -1268,8 +1446,24 @@ func AnalyzePackage(pm *PackageModel) {
 				}
 			}
 			methodNames := map[string]bool{}
+			fieldGoNames := map[string]bool{}
+			for _, e := range expand {
+				if !e.embedded {
+					fieldGoNames[e.goName] = true
+				}
+			}
 			for _, m := range ti.MethodList {
+				// A Go struct cannot declare a field and a method with the same
+				// Go name in one build configuration. Such a pair can only come
+				// from files with disjoint build constraints; keep the shared
+				// name so each platform sees the same spelling as the source.
+				if m != nil && fieldGoNames[m.GoName] {
+					continue
+				}
 				methodNames[m.XName] = true
+			}
+			for name := range derivedFieldCollisions[ti] {
+				methodNames[name] = true
 			}
 			funiq := naming.NewUniqueNames(methodNames)
 			for _, e := range expand {

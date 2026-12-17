@@ -39,6 +39,11 @@ type Options struct {
 	Verbose bool
 	// NoPatches disables the embedded hand-fixed overlay archive.
 	NoPatches bool
+	// PreserveTestdata copies testdata subtrees verbatim (keeping original
+	// .go filenames and Go source text) instead of translating them. This is
+	// needed by Go-tooling repositories whose tests load Go fixtures with the
+	// Go toolchain and go/parser.
+	PreserveTestdata bool
 	// PatchFS overrides the embedded overlay archive (tests). When nil, the
 	// archive compiled into the patches package is used.
 	PatchFS fs.FS
@@ -288,6 +293,350 @@ func hasNestedGoMod(root string) bool {
 	return found
 }
 
+func hasTestdataSegment(rel string) bool {
+	for _, seg := range strings.Split(strings.ReplaceAll(rel, "\\", "/"), "/") {
+		if seg == "testdata" {
+			return true
+		}
+	}
+	return false
+}
+
+func filterRawModels(models []*packages.PackageModel, preserveTestdata bool, rawEmbedded map[string]bool, relPrefix string) []*packages.PackageModel {
+	out := make([]*packages.PackageModel, 0, len(models))
+	for _, pm := range models {
+		files := pm.Files[:0:0]
+		for _, fm := range pm.Files {
+			rel := strings.ReplaceAll(fm.RelPath, "\\", "/")
+			globalRel := rel
+			if relPrefix != "" {
+				globalRel = relPrefix + "/" + rel
+			}
+			if (preserveTestdata && hasTestdataSegment(globalRel)) || rawEmbedded[globalRel] {
+				continue
+			}
+			files = append(files, fm)
+		}
+		if len(files) == 0 {
+			continue
+		}
+		pm.Files = files
+		out = append(out, pm)
+	}
+	return out
+}
+
+type moduleInfo struct {
+	relDir     string // slash path relative to source root ("" for root)
+	absDir     string
+	modulePath string
+}
+
+func findModulePath(dir string) string {
+	data, err := os.ReadFile(filepath.Join(dir, "go.mod"))
+	if err != nil {
+		return ""
+	}
+	for _, line := range splitLines(string(data)) {
+		if m := reModuleSearch.FindStringSubmatch(line); m != nil {
+			return m[1]
+		}
+	}
+	return ""
+}
+
+// discoverModules returns the root module followed by real nested modules
+// (excluding go.mod fixtures under testdata/vendor), sorted shallow-first.
+func discoverModules(srcRoot, rootModulePath string) []moduleInfo {
+	rootAbs, _ := filepath.Abs(srcRoot)
+	rootAbs = filepath.Clean(rootAbs)
+	mods := []moduleInfo{{relDir: "", absDir: rootAbs, modulePath: rootModulePath}}
+	_ = filepath.WalkDir(rootAbs, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if d.IsDir() {
+			name := d.Name()
+			if p != rootAbs && (name == ".git" || name == ".hg" || name == ".svn" || name == "node_modules" || name == "testdata" || name == "vendor") {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if d.Name() != "go.mod" {
+			return nil
+		}
+		dir := filepath.Clean(filepath.Dir(p))
+		if dir == rootAbs {
+			return nil
+		}
+		rel, rerr := filepath.Rel(rootAbs, dir)
+		if rerr != nil || rel == "." {
+			return nil
+		}
+		relSlash := filepath.ToSlash(rel)
+		mp := findModulePath(dir)
+		if mp == "" {
+			mp = SanitizeModuleName(filepath.Base(dir))
+		}
+		mods = append(mods, moduleInfo{relDir: relSlash, absDir: dir, modulePath: mp})
+		return nil
+	})
+	sort.SliceStable(mods[1:], func(i, j int) bool {
+		a, b := mods[1+i], mods[1+j]
+		da := strings.Count(a.relDir, "/")
+		db := strings.Count(b.relDir, "/")
+		if da != db {
+			return da < db
+		}
+		return a.relDir < b.relDir
+	})
+	return mods
+}
+
+// splitEmbedArgs tokenizes //go:embed pattern arguments, unquoting Go
+// string literals so quoted patterns match actual filenames.
+func splitEmbedArgs(s string) []string {
+	var out []string
+	for i := 0; i < len(s); {
+		for i < len(s) && (s[i] == ' ' || s[i] == '\t' || s[i] == '\r' || s[i] == '\n') {
+			i++
+		}
+		if i >= len(s) {
+			break
+		}
+		if s[i] == '"' || s[i] == '`' {
+			q := s[i]
+			start := i
+			i++
+			for i < len(s) {
+				if q == '"' && s[i] == '\\' && i+1 < len(s) {
+					i += 2
+					continue
+				}
+				if s[i] == q {
+					i++
+					break
+				}
+				i++
+			}
+			raw := s[start:i]
+			if q == '"' {
+				if unq, err := strconv.Unquote(raw); err == nil {
+					out = append(out, unq)
+					continue
+				}
+			} else if len(raw) >= 2 {
+				out = append(out, raw[1:len(raw)-1])
+				continue
+			}
+			out = append(out, raw)
+			continue
+		}
+		start := i
+		for i < len(s) && s[i] != ' ' && s[i] != '\t' && s[i] != '\r' && s[i] != '\n' {
+			i++
+		}
+		out = append(out, s[start:i])
+	}
+	return out
+}
+
+// embeddedGoFiles returns source-relative slash paths of .go files referenced
+// by //go:embed directives. Such files are data fixtures (typically doc.go);
+// they must keep their Go text and .go filename so Go parsers used by the
+// translated code can read them.
+func embeddedGoFiles(srcRoot string) map[string]bool {
+	out := map[string]bool{}
+	_ = filepath.WalkDir(srcRoot, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if d.IsDir() {
+			if d.Name() == ".git" || d.Name() == "node_modules" || d.Name() == ".hg" || d.Name() == ".svn" {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(d.Name(), ".go") {
+			return nil
+		}
+		data, rerr := os.ReadFile(p)
+		if rerr != nil {
+			return nil
+		}
+		dir := filepath.Dir(p)
+		for _, line := range strings.Split(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n") {
+			t := strings.TrimSpace(line)
+			if !strings.HasPrefix(t, "//go:embed") {
+				continue
+			}
+			rest := t[len("//go:embed"):]
+			for _, pat := range splitEmbedArgs(rest) {
+				if !strings.HasSuffix(pat, ".go") || strings.HasPrefix(pat, "/") || strings.Contains(pat, "..") {
+					continue
+				}
+				if strings.ContainsAny(pat, "*?[\\") {
+					matches, _ := filepath.Glob(filepath.Join(dir, filepath.FromSlash(pat)))
+					for _, m := range matches {
+						if st, serr := os.Stat(m); serr == nil && !st.IsDir() {
+							if rel, rerr := filepath.Rel(srcRoot, m); rerr == nil {
+								out[filepath.ToSlash(rel)] = true
+							}
+						}
+					}
+					continue
+				}
+				full := filepath.Join(dir, filepath.FromSlash(pat))
+				if st, serr := os.Stat(full); serr == nil && !st.IsDir() {
+					if rel, rerr := filepath.Rel(srcRoot, full); rerr == nil {
+						out[filepath.ToSlash(rel)] = true
+					}
+				}
+			}
+		}
+		return nil
+	})
+	return out
+}
+
+func copyDirVerbatim(srcDir, dstRoot string, parts []string) (int, error) {
+	count := 0
+	prefix := ""
+	if len(parts) > 0 {
+		prefix = packages.RenameRelPath(strings.Join(parts, "/"))
+	}
+	err := filepath.WalkDir(srcDir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, rerr := filepath.Rel(srcDir, p)
+		if rerr != nil {
+			return rerr
+		}
+		if rel == "." {
+			return nil
+		}
+		relSlash := filepath.ToSlash(rel)
+		relFull := relSlash
+		if prefix != "" {
+			relFull = prefix + "/" + relSlash
+		}
+		target := filepath.Join(dstRoot, filepath.FromSlash(relFull))
+		if d.IsDir() {
+			return os.MkdirAll(target, 0777)
+		}
+		if err := os.MkdirAll(filepath.Dir(target), 0777); err != nil {
+			return err
+		}
+		if err := copy2(p, target); err != nil {
+			return err
+		}
+		count++
+		return nil
+	})
+	return count, err
+}
+
+// collectAsmRenames records Go -> X declaration renames by absolute package
+// directory (for package-local symbols) and by import path (for qualified
+// references to symbols in another package) so assembly files keep their
+// symbols in sync.
+func collectAsmRenames(models []*packages.PackageModel, dst, pkgDst map[string]map[string]string) {
+	for _, pm := range models {
+		if pm == nil || len(pm.Decls) == 0 {
+			continue
+		}
+		abs, err := filepath.Abs(pm.Dir)
+		if err != nil {
+			continue
+		}
+		dir := filepath.Clean(abs)
+		m := dst[dir]
+		if m == nil {
+			m = map[string]string{}
+			dst[dir] = m
+		}
+		for goName, d := range pm.Decls {
+			if d == nil || d.XName == "" || d.XName == goName {
+				continue
+			}
+			m[goName] = d.XName
+		}
+		if len(m) > 0 && pm.ImportPath != "" && pkgDst != nil {
+			pkgDst[pm.ImportPath] = m
+		}
+	}
+}
+
+func isAsmIdentByte(c byte) bool {
+	return c == '_' || c >= '0' && c <= '9' || c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z'
+}
+
+func isAsmPathRune(r rune) bool {
+	if r >= '0' && r <= '9' || r >= 'A' && r <= 'Z' || r >= 'a' && r <= 'z' {
+		return true
+	}
+	switch r {
+	case '_', '.', '/', '-', '·', '∕':
+		return true
+	}
+	return false
+}
+
+// translateAsmSymbols renames package-local assembly symbol references (·Name)
+// and package-qualified references (path·Name) to the X declaration spelling.
+// A package-qualified reference is only rewritten when its decoded import path
+// is present in pkgRenames; other qualified symbols (for example runtime·foo)
+// are left untouched.
+func translateAsmSymbols(text string, renames map[string]string, pkgRenames map[string]map[string]string) string {
+	const dot = "·"
+	rs := []rune(text)
+	var b strings.Builder
+	changed := false
+	for i := 0; i < len(rs); {
+		if !isAsmPathRune(rs[i]) {
+			b.WriteRune(rs[i])
+			i++
+			continue
+		}
+		start := i
+		for i < len(rs) && isAsmPathRune(rs[i]) {
+			i++
+		}
+		tok := string(rs[start:i])
+		li := strings.LastIndex(tok, dot)
+		if li >= 0 {
+			before := tok[:li]
+			name := tok[li+len(dot):]
+			valid := name != ""
+			for k := 0; k < len(name); k++ {
+				if !isAsmIdentByte(name[k]) {
+					valid = false
+					break
+				}
+			}
+			if valid {
+				var m map[string]string
+				if before == "" {
+					m = renames
+				} else {
+					path := strings.ReplaceAll(strings.ReplaceAll(before, "·", "."), "∕", "/")
+					m = pkgRenames[path]
+				}
+				if xn, ok := m[name]; ok && xn != "" && xn != name {
+					tok = before + dot + xn
+					changed = true
+				}
+			}
+		}
+		b.WriteString(tok)
+	}
+	if !changed {
+		return text
+	}
+	return b.String()
+}
+
 func translateProject(srcRoot, dstRoot string, opts Options) (Stats, error) {
 	stats := Stats{}
 	if st, err := os.Stat(srcRoot); err != nil || !st.IsDir() {
@@ -313,8 +662,18 @@ func translateProject(srcRoot, dstRoot string, opts Options) (Stats, error) {
 			detected = SanitizeModuleName(filepath.Base(filepath.Clean(srcRoot)))
 		}
 	}
-	env := packages.NewEnvironment(opts.XRoot, detected)
-	models := packages.CollectPackageModels(srcRoot, env)
+	rawEmbedded := embeddedGoFiles(srcRoot)
+	modules := discoverModules(srcRoot, detected)
+	skipAbsByModule := map[string]map[string]bool{}
+	for _, m := range modules {
+		skips := map[string]bool{}
+		for _, other := range modules {
+			if other.absDir != m.absDir {
+				skips[other.absDir] = true
+			}
+		}
+		skipAbsByModule[m.absDir] = skips
+	}
 	if err := os.MkdirAll(dstRoot, 0777); err != nil {
 		return stats, err
 	}
@@ -333,43 +692,64 @@ func translateProject(srcRoot, dstRoot string, opts Options) (Stats, error) {
 	}
 
 	emittedPaths := map[string]bool{}
-	for _, pm := range models {
-		stats.Packages++
-		for _, fm := range pm.Files {
-			origRel, rerr := filepath.Rel(srcRoot, fm.SrcPath)
-			if rerr != nil {
-				origRel = fm.RelPath
-			}
-			origRel = strings.ReplaceAll(origRel, "\\", "/")
-			em := emitter.New(env, pm, fm)
-			text, err := em.EmitFile()
-			if err != nil {
-				fmt.Printf("warning: cannot translate %s: %v\n", origRel, err)
-				stats.Skipped++
-				continue
-			}
-			newRel := packages.RenameRelPath(fm.RelPath)
-			if emittedPaths[newRel] {
-				base, ext := splitExt(newRel)
-				newRel = base + "_" + pm.XName + ext
-			}
-			emittedPaths[newRel] = true
-			newRel = packages.RenameRelPath(origRel)
-			if emittedPaths[newRel] && newRel != packages.RenameRelPath(fm.RelPath) {
-				base, ext := splitExt(newRel)
-				newRel = base + "_" + pm.XName + ext
-			}
-			emittedPaths[newRel] = true
-			outPath := filepath.Join(dstRoot, filepath.FromSlash(newRel))
-			if err := os.MkdirAll(filepath.Dir(outPath), 0777); err != nil {
-				return stats, err
-			}
-			if err := writeTextFile(outPath, text); err != nil {
-				return stats, err
-			}
-			stats.Files++
-			if opts.Verbose {
-				fmt.Printf("translated %s -> %s\n", origRel, newRel)
+	asmRenames := map[string]map[string]string{}
+	asmPkgRenames := map[string]map[string]string{}
+	joinRel := func(prefix, rel string) string {
+		rel = strings.ReplaceAll(rel, "\\", "/")
+		if prefix == "" {
+			return rel
+		}
+		if rel == "" {
+			return prefix
+		}
+		return prefix + "/" + rel
+	}
+	for _, m := range modules {
+		env := packages.NewEnvironment(opts.XRoot, m.modulePath)
+		models := packages.CollectPackageModelsSkip(m.absDir, env, skipAbsByModule[m.absDir])
+		if opts.PreserveTestdata || len(rawEmbedded) > 0 {
+			models = filterRawModels(models, opts.PreserveTestdata, rawEmbedded, m.relDir)
+		}
+		collectAsmRenames(models, asmRenames, asmPkgRenames)
+		renamedModuleRel := packages.RenameRelPath(m.relDir)
+		for _, pm := range models {
+			stats.Packages++
+			for _, fm := range pm.Files {
+				origRel, rerr := filepath.Rel(m.absDir, fm.SrcPath)
+				if rerr != nil {
+					origRel = fm.RelPath
+				}
+				origRel = strings.ReplaceAll(origRel, "\\", "/")
+				em := emitter.New(env, pm, fm)
+				text, err := em.EmitFile()
+				if err != nil {
+					fmt.Printf("warning: cannot translate %s: %v\n", joinRel(m.relDir, origRel), err)
+					stats.Skipped++
+					continue
+				}
+				newRel := joinRel(renamedModuleRel, packages.RenameRelPath(fm.RelPath))
+				if emittedPaths[newRel] {
+					base, ext := splitExt(newRel)
+					newRel = base + "_" + pm.XName + ext
+				}
+				emittedPaths[newRel] = true
+				newRel = joinRel(renamedModuleRel, packages.RenameRelPath(origRel))
+				if emittedPaths[newRel] && newRel != joinRel(renamedModuleRel, packages.RenameRelPath(fm.RelPath)) {
+					base, ext := splitExt(newRel)
+					newRel = base + "_" + pm.XName + ext
+				}
+				emittedPaths[newRel] = true
+				outPath := filepath.Join(dstRoot, filepath.FromSlash(newRel))
+				if err := os.MkdirAll(filepath.Dir(outPath), 0777); err != nil {
+					return stats, err
+				}
+				if err := writeTextFile(outPath, text); err != nil {
+					return stats, err
+				}
+				stats.Files++
+				if opts.Verbose {
+					fmt.Printf("translated %s -> %s\n", joinRel(m.relDir, origRel), newRel)
+				}
 			}
 		}
 	}
@@ -381,6 +761,8 @@ func translateProject(srcRoot, dstRoot string, opts Options) (Stats, error) {
 	// upstream Go tree.
 	var rec func(dir string, parts []string)
 	rec = func(dir string, parts []string) {
+		absDir, _ := filepath.Abs(dir)
+		absDir = filepath.Clean(absDir)
 		entries, err := os.ReadDir(dir)
 		if err != nil {
 			return
@@ -445,11 +827,47 @@ func translateProject(srcRoot, dstRoot string, opts Options) (Stats, error) {
 				stats.Files++
 				continue
 			}
+			if rawEmbedded[rel] {
+				// Keep the .go filename and raw Go text, but still apply
+				// directory-segment rename (go -> x) to the parent dirs.
+				targetRel := fn
+				if ix := strings.LastIndex(rel, "/"); ix >= 0 {
+					targetRel = packages.RenameRelPath(rel[:ix]) + "/" + fn
+				}
+				target := filepath.Join(dstRoot, filepath.FromSlash(targetRel))
+				if err := os.MkdirAll(filepath.Dir(target), 0777); err != nil {
+					fmt.Printf("warning: mkdir for %s: %v\n", rel, err)
+					stats.Skipped++
+					continue
+				}
+				if err := copy2(filepath.Join(dir, fn), target); err != nil {
+					fmt.Printf("warning: copy %s: %v\n", rel, err)
+					stats.Skipped++
+				} else {
+					stats.Files++
+				}
+				continue
+			}
 			newRel := packages.RenameRelPath(rel)
 			target := filepath.Join(dstRoot, filepath.FromSlash(newRel))
 			if strings.HasSuffix(rel, ".go") {
 				if _, err := os.Stat(target); err == nil {
 					continue
+				}
+			}
+			if strings.HasSuffix(fn, ".s") && !hasTestdataPart(parts) {
+				renames := asmRenames[absDir]
+				if len(renames) > 0 || len(asmPkgRenames) > 0 {
+					if data, err := os.ReadFile(filepath.Join(dir, fn)); err == nil {
+						if out := translateAsmSymbols(string(data), renames, asmPkgRenames); out != string(data) {
+							if err := os.MkdirAll(filepath.Dir(target), 0777); err == nil {
+								if err := writeTextFile(target, out); err == nil {
+									stats.Files++
+									continue
+								}
+							}
+						}
+					}
 				}
 			}
 			_ = os.MkdirAll(filepath.Dir(target), 0777)
@@ -461,6 +879,15 @@ func translateProject(srcRoot, dstRoot string, opts Options) (Stats, error) {
 			}
 		}
 		for _, d := range dirs {
+			if opts.PreserveTestdata && d == "testdata" {
+				n, err := copyDirVerbatim(filepath.Join(dir, d), dstRoot, append(append([]string{}, parts...), d))
+				stats.Files += n
+				if err != nil {
+					fmt.Printf("warning: copy testdata: %v\n", err)
+					stats.Skipped++
+				}
+				continue
+			}
 			rec(filepath.Join(dir, d), append(append([]string{}, parts...), d))
 		}
 	}

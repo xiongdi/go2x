@@ -2,6 +2,7 @@ package emitter
 
 import (
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -565,14 +566,14 @@ func (e *Emitter) emitRange(st *xast.Node, scope *Scope, fc *FuncCtx, ind int, l
 				header = fmt.Sprintf("for (%s, %s) in %s", kname, vname, mapS)
 			} else {
 				vname = bindRangeVar(val, elemType)
-				header = "for " + vname + " in " + mapS + ".values()"
+				header = fmt.Sprintf("for (_, %s) in %s", vname, mapS)
 			}
 		} else {
 			if key != nil {
 				kname = bindRangeVar(key, keyType)
-				header = "for " + kname + " in " + mapS + ".keys()"
+				header = fmt.Sprintf("for (%s, _) in %s", kname, mapS)
 			} else {
-				header = "for _ in " + mapS + ".keys()"
+				header = "for (_, _) in " + mapS
 			}
 		}
 	} else {
@@ -881,6 +882,11 @@ func (e *Emitter) classifyRangeType(x, tx *xast.Node, scope *Scope) (string, *xa
 		}
 		n := unwrapParen(tx)
 		k := xast.Kind(n)
+		if k == "IndexExpr" || k == "IndexListExpr" {
+			if under, _ := e.resolveUnderlyingTypeNode(n, scope); under != nil && under != n {
+				return e.classifyRangeType(x, under, scope)
+			}
+		}
 		if k == "MapType" {
 			return "map", n.Node("value"), n.Node("key")
 		}
@@ -944,6 +950,31 @@ func (e *Emitter) classifyRangeType(x, tx *xast.Node, scope *Scope) (string, *xa
 			return "string", RUNE_TYPE, INT_TYPE
 		}
 		return "integer", nil, INT_TYPE
+	}
+	if _, ok := packages.ComputePackageConstInts(e.Pkg)[x.Str("name")]; ok && xast.Kind(x) == "Ident" {
+		if scope == nil || scope.Lookup(x.Str("name")) == nil {
+			return "integer", nil, INT_TYPE
+		}
+	}
+	if xast.Kind(x) == "Ident" {
+		// Range over a const that EvalIntConstExpr could not fold (for example
+		// a constant initialized from an imported constant such as
+		// math/bits.UintSize) or over an integer constant already handled
+		// above is still an integer range.
+		name := x.Str("name")
+		isConst := false
+		if scope != nil {
+			if b := scope.Lookup(name); b != nil {
+				isConst = b.Kind == "const"
+			} else if d := e.Pkg.Decls[name]; d != nil {
+				isConst = d.Kind == "const"
+			}
+		} else if d := e.Pkg.Decls[name]; d != nil {
+			isConst = d.Kind == "const"
+		}
+		if isConst {
+			return "integer", nil, INT_TYPE
+		}
 	}
 	if xast.Kind(x) == "SelectorExpr" {
 		xid := x.Node("x")
@@ -1223,8 +1254,15 @@ func (e *Emitter) selectCommHead(comm *xast.Node, scope *Scope, fc *FuncCtx, ind
 		}
 		if recvChan != "" {
 			tok := xast.TokStr(comm, "tok")
+			var elemType *xast.Node
+			if ct := e.inferType(rhs[0].Node("x"), scope, nil); ct != nil {
+				ct = unwrapParen(e.unwrapPtr(ct))
+				if xast.Kind(ct) == "ChanType" {
+					elemType = ct.Node("value")
+				}
+			}
 			parts := make([]string, 0, len(lhs))
-			for _, el := range lhs {
+			for li, el := range lhs {
 				if xast.Kind(el) != "Ident" {
 					parts = append(parts, e.emitExpr(el, scope, ind))
 					continue
@@ -1234,7 +1272,11 @@ func (e *Emitter) selectCommHead(comm *xast.Node, scope *Scope, fc *FuncCtx, ind
 					parts = append(parts, "_")
 				} else if tok == ":=" {
 					xn := fc.Uniq.Fresh(naming.SafeIdent(naming.Snake(goName)))
-					b := newBinding(goName, xn, nil)
+					bt := elemType
+					if len(lhs) > 1 && li > 0 {
+						bt = BOOL_TYPE
+					}
+					b := newBinding(goName, xn, bt)
 					b.Mutable = e.isMutated(fc, goName)
 					scope.Define(b)
 					parts = append(parts, e.mutablePrefix(fc, goName)+xn)
@@ -1405,7 +1447,7 @@ func (e *Emitter) emitTypeSpec(sp *xast.Node, scope *Scope, ind int, local bool,
 	if local {
 		ti = e.emitLocalTypeInfo(sp, scope, fc)
 	} else {
-		ti = e.Pkg.Types[goName]
+		ti = e.lookupPkgType(goName)
 	}
 	if ti == nil {
 		unsupported("unknown type spec %s", goName)
@@ -1465,13 +1507,23 @@ func (e *Emitter) emitTypeSpec(sp *xast.Node, scope *Scope, ind int, local bool,
 					exp = "export "
 				}
 				tag := ""
-				if t := translateJSONTagField(fi.Tag, fi.GoName); t != "" {
-					tag = " " + t
+				tagVal := translateJSONTagField(fi.Tag, fi.GoName)
+				if !e.fieldTypeHasXMLName(fi.TypeNode, tpScope) {
+					tagVal = translateXMLTagField(tagVal, fi.GoName)
+				}
+				if tagVal != "" {
+					tag = " " + tagVal
+					if typeNeedsParenBeforeTag(fi.TypeNode) {
+						ts = "(" + ts + ")"
+					}
 				}
 				e.emitLine(ind+1, exp+fi.XName+": "+ts+tag+",")
 			}
 		}
 		e.emitLine(ind, "}")
+		if !local {
+			e.emitEmbeddedForwarders(ti, tpScope, ind)
+		}
 		return
 	}
 	if tk == "InterfaceType" && ti.Kind != "alias" {
@@ -1516,6 +1568,272 @@ func (e *Emitter) emitTypeSpec(sp *xast.Node, scope *Scope, ind int, local bool,
 		typeKw = "alias "
 	}
 	e.emitLine(ind, prefix+typeKw+ti.XName+tpClause+" = "+rhs)
+}
+
+// emitEmbeddedForwarders emits forwarding methods for external interface
+// fields that had to be emitted as named fields (see embeddedFieldNeedsNamed).
+// Without them the outer struct loses the promoted method set and no longer
+// implements the interface.
+func (e *Emitter) emitEmbeddedForwarders(ti *packages.TypeInfo, scope *Scope, ind int) {
+	if ti == nil || len(ti.TypeParams) > 0 {
+		return
+	}
+	defined := map[string]bool{}
+	for _, mi := range ti.Methods {
+		if mi != nil && mi.XName != "" {
+			defined[mi.XName] = true
+		}
+	}
+	for _, fi := range ti.Fields {
+		if fi == nil || !fi.Embedded {
+			continue
+		}
+		if !e.embeddedFieldNeedsNamed(ti, fi, scope) {
+			continue
+		}
+		typ := unwrapParen(e.unwrapPtr(fi.TypeNode))
+		if xast.Kind(typ) != "SelectorExpr" {
+			continue
+		}
+		x := typ.Node("x")
+		sel := typ.Node("sel")
+		if xast.Kind(x) != "Ident" || xast.Kind(sel) != "Ident" {
+			continue
+		}
+		imp := e.Fm.ImportByName[x.Str("name")]
+		if imp == nil || imp.XSyms == nil {
+			continue
+		}
+		recv := naming.Pascal(sel.Str("name"))
+		if v, ok := naming.ReservedTypeNames[recv]; ok {
+			recv = v
+		}
+		if !imp.XSyms.Interfaces[recv] {
+			continue
+		}
+		methods := imp.XSyms.Methods[recv]
+		names := make([]string, 0, len(methods))
+		for name := range methods {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		for _, mname := range names {
+			if defined[mname] {
+				continue
+			}
+			sig := imp.XSyms.MethodSigs[recv][mname]
+			if sig == "" {
+				continue
+			}
+			paramText, resultText, ok := splitForwardSig(sig)
+			if !ok {
+				continue
+			}
+			decls, args, ok := e.formatForwardParams(paramText, imp.XSyms, imp)
+			if !ok {
+				continue
+			}
+			qualifiedResult := ""
+			if resultText != "" {
+				qualifiedResult = e.qualifyForwardType(resultText, imp.XSyms, imp)
+			}
+			defined[mname] = true
+			e.emitBlank()
+			header := "export function (recv_target: " + ti.XName + ")." + mname + "(" + strings.Join(decls, ", ") + ")"
+			if qualifiedResult != "" {
+				header += " -> " + qualifiedResult
+			}
+			header += " {"
+			e.emitLine(ind, header)
+			call := "recv_target." + fi.XName + "." + mname + "(" + strings.Join(args, ", ") + ")"
+			if qualifiedResult != "" {
+				e.emitLine(ind+1, "return "+call)
+			} else {
+				e.emitLine(ind+1, call)
+			}
+			e.emitLine(ind, "}")
+		}
+	}
+}
+
+func splitForwardSig(sig string) (string, string, bool) {
+	s := strings.TrimSpace(sig)
+	if !strings.HasPrefix(s, "(") {
+		return "", "", false
+	}
+	depth := 0
+	end := -1
+	for i := 0; i < len(s); i++ {
+		switch s[i] {
+		case '(':
+			depth++
+		case ')':
+			depth--
+			if depth == 0 {
+				end = i
+				i = len(s)
+			}
+		}
+	}
+	if end < 0 {
+		return "", "", false
+	}
+	params := strings.TrimSpace(s[1:end])
+	rest := strings.TrimSpace(s[end+1:])
+	result := ""
+	if strings.HasPrefix(rest, "->") {
+		result = strings.TrimSpace(rest[2:])
+	} else if rest != "" {
+		return "", "", false
+	}
+	return params, result, true
+}
+
+func (e *Emitter) formatForwardParams(paramText string, xs *packages.XPackageSymbols, imp *packages.ImportSpec) ([]string, []string, bool) {
+	var decls, args []string
+	if strings.TrimSpace(paramText) == "" {
+		return decls, args, true
+	}
+	for _, raw := range splitXTypeTopLevel(paramText, ',') {
+		p := strings.TrimSpace(raw)
+		if p == "" {
+			continue
+		}
+		if strings.Contains(p, "...") {
+			return nil, nil, false
+		}
+		name, typ, ok := splitForwardParamNameType(p)
+		if ok {
+			mutable := false
+			left := name
+			for _, kw := range []string{"mutable ", "export ", "private "} {
+				if strings.HasPrefix(left, kw) {
+					if kw == "mutable " {
+						mutable = true
+					}
+					left = strings.TrimSpace(left[len(kw):])
+				}
+			}
+			name := left
+			if name == "" || name == "_" || strings.ContainsAny(name, " []{}&.*()<>,:") {
+				name = fmt.Sprintf("arg_%d", len(args))
+			}
+			qtype := e.qualifyForwardType(typ, xs, imp)
+			pre := ""
+			if mutable {
+				pre = "mutable "
+			}
+			decls = append(decls, pre+name+": "+qtype)
+			args = append(args, name)
+		} else {
+			name := fmt.Sprintf("arg_%d", len(args))
+			qtype := e.qualifyForwardType(strings.TrimSpace(p), xs, imp)
+			decls = append(decls, name+": "+qtype)
+			args = append(args, name)
+		}
+	}
+	return decls, args, true
+}
+
+// splitForwardParamNameType splits an X parameter declaration "name: Type"
+// without treating the "::" of a package qualifier as the separator.
+func splitForwardParamNameType(p string) (string, string, bool) {
+	depth := 0
+	for i := 0; i < len(p); i++ {
+		switch p[i] {
+		case '(', '[', '{', '<':
+			depth++
+		case ')', ']', '}', '>':
+			if depth > 0 {
+				depth--
+			}
+		case ':':
+			if depth != 0 {
+				continue
+			}
+			if (i+1 < len(p) && p[i+1] == ':') || (i > 0 && p[i-1] == ':') {
+				continue
+			}
+			return strings.TrimSpace(p[:i]), strings.TrimSpace(p[i+1:]), true
+		}
+	}
+	return strings.TrimSpace(p), "", false
+}
+
+func isXIdentRune(r byte, first bool) bool {
+	if r == '_' || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') {
+		return true
+	}
+	return !first && r >= '0' && r <= '9'
+}
+
+var xQualifierPaths = map[string]string{
+	"big":      "math.big",
+	"bits":     "math.bits",
+	"utf8":     "unicode.utf8",
+	"filepath": "path.filepath",
+	"atomic":   "sync.atomic",
+}
+
+func (e *Emitter) ensureImportForQualifier(qual string) {
+	if qual == "" {
+		return
+	}
+	for _, imp := range e.Fm.Imports {
+		if imp.Binding == qual || e.importAlias(imp) == qual {
+			return
+		}
+	}
+	path := xQualifierPaths[qual]
+	if path == "" {
+		path = qual
+	}
+	if e.extraImportSet == nil {
+		e.extraImportSet = map[string]bool{}
+	}
+	if e.extraImportSet[path] {
+		return
+	}
+	e.extraImportSet[path] = true
+	e.extraImports = append(e.extraImports, path)
+	sort.Strings(e.extraImports)
+}
+
+// qualifyForwardType qualifies types local to the external X package in a
+// forwarded signature and registers imports required by other package
+// qualifiers used by the signature.
+func (e *Emitter) qualifyForwardType(text string, xs *packages.XPackageSymbols, imp *packages.ImportSpec) string {
+	if text == "" || xs == nil {
+		return text
+	}
+	alias := e.importAlias(imp)
+	var b strings.Builder
+	i := 0
+	for i < len(text) {
+		c := text[i]
+		if isXIdentRune(c, true) {
+			j := i + 1
+			for j < len(text) && isXIdentRune(text[j], false) {
+				j++
+			}
+			id := text[i:j]
+			prevQual := i >= 2 && text[i-1] == ':' && text[i-2] == ':'
+			prevDot := i >= 1 && text[i-1] == '.'
+			if !prevQual && !prevDot && (xs.Types[id] || xs.Structs[id]) {
+				b.WriteString(alias + "::" + id)
+			} else {
+				b.WriteString(id)
+				if j+2 <= len(text) && strings.HasPrefix(text[j:], "::") && id != alias {
+					e.ensureImportForQualifier(id)
+				}
+			}
+			i = j
+			continue
+		}
+		b.WriteByte(c)
+		i++
+	}
+	return b.String()
 }
 
 func convertTypeParams(tparams []packages.TypeParam) []TypeParam {
@@ -2276,7 +2594,10 @@ func (e *Emitter) emitFile() string {
 			}
 			e.emitLine(0, line)
 		}
+		e.extraImportPos = len(e.out)
 		e.out = append(e.out, "")
+	} else {
+		e.extraImportPos = len(e.out)
 	}
 	pkgScope := NewScope(nil)
 	for _, d := range e.Fm.Ast.List("decls") {
@@ -2298,6 +2619,21 @@ func (e *Emitter) emitFile() string {
 		} else {
 			unsupported("file decl %s", dk)
 		}
+	}
+	if len(e.extraImports) > 0 {
+		pos := e.extraImportPos
+		if pos < 0 || pos > len(e.out) {
+			pos = len(e.out)
+		}
+		lines := make([]string, 0, len(e.extraImports)+1)
+		for _, imp := range e.extraImports {
+			lines = append(lines, "import "+imp)
+		}
+		if pos >= len(e.out) || e.out[pos] != "" {
+			lines = append(lines, "")
+		}
+		tail := append([]string{}, e.out[pos:]...)
+		e.out = append(append(e.out[:pos], lines...), tail...)
 	}
 	for len(e.out) > 0 && e.out[len(e.out)-1] == "" {
 		e.out = e.out[:len(e.out)-1]

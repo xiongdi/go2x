@@ -2,7 +2,7 @@
 //
 // Usage:
 //
-//	go2x translate <src-dir> <dst-dir> [--xroot PATH] [--module PATH] [--no-patches] [-v]
+//	go2x translate <src-dir> <dst-dir> [--xroot PATH] [--module PATH] [--no-patches] [--preserve-testdata] [-v]
 //	go2x ast <file.go>
 package main
 
@@ -17,7 +17,7 @@ import (
 )
 
 func usage() {
-	fmt.Println("usage: go2x translate <src-dir> <dst-dir> [--xroot PATH] [--module PATH] [--no-patches] [-v]")
+	fmt.Println("usage: go2x translate <src-dir> <dst-dir> [--xroot PATH] [--module PATH] [--no-patches] [--preserve-testdata] [-v]")
 	fmt.Println("       go2x ast <file.go>")
 	fmt.Println()
 	fmt.Println("By default, hand-fixed overlay files embedded in the binary are applied")
@@ -68,6 +68,7 @@ func runTranslate(args []string) int {
 	xroot := ""
 	verbose := false
 	noPatches := false
+	preserveTestdata := false
 	var moduleSet bool
 	var moduleVal string
 	for i := 0; i < len(args); i++ {
@@ -77,6 +78,8 @@ func runTranslate(args []string) int {
 			verbose = true
 		case a == "--no-patches":
 			noPatches = true
+		case a == "--preserve-testdata":
+			preserveTestdata = true
 		case a == "--xroot":
 			if i+1 >= len(args) {
 				fmt.Fprintln(os.Stderr, "go2x translate: --xroot requires a value")
@@ -116,10 +119,11 @@ func runTranslate(args []string) int {
 		modulePtr = &moduleVal
 	}
 	stats, err := project.TranslateWithOptions(positional[0], positional[1], project.Options{
-		XRoot:      xroot,
-		ModulePath: modulePtr,
-		Verbose:    verbose,
-		NoPatches:  noPatches,
+		XRoot:            xroot,
+		ModulePath:       modulePtr,
+		Verbose:          verbose,
+		NoPatches:        noPatches,
+		PreserveTestdata: preserveTestdata,
 	})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)

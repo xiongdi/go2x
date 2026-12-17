@@ -24,16 +24,17 @@ import (
 const commitTrailer = "\n\nCo-Authored-By: Claude Code <noreply@anthropic.com>"
 
 type RepoStatus struct {
-	Category       string   `json:"category"`
-	Batch          int      `json:"batch"`
-	Module         string   `json:"module"`
-	State          string   `json:"state"`
-	UpstreamMaster string   `json:"upstream_master"`
-	XBranch        string   `json:"x_branch"`
-	Vendor         []string `json:"vendor"`
-	Patches        []string `json:"patches"`
-	Notes          string   `json:"notes"`
-	BlockedReason  string   `json:"blocked_reason"`
+	Category         string   `json:"category"`
+	Batch            int      `json:"batch"`
+	Module           string   `json:"module"`
+	State            string   `json:"state"`
+	UpstreamMaster   string   `json:"upstream_master"`
+	XBranch          string   `json:"x_branch"`
+	Vendor           []string `json:"vendor"`
+	Patches          []string `json:"patches"`
+	PreserveTestdata bool     `json:"preserve_testdata,omitempty"`
+	Notes            string   `json:"notes"`
+	BlockedReason    string   `json:"blocked_reason"`
 }
 
 type Status struct {
@@ -143,6 +144,16 @@ func (c *Config) loadStatus() (*Status, error) {
 		st.Repos = map[string]*RepoStatus{}
 	}
 	return st, nil
+}
+
+func (c *Config) translateArgs(repo string) []string {
+	args := []string{}
+	if st, err := c.loadStatus(); err == nil {
+		if rs := st.Repos[repo]; rs != nil && rs.PreserveTestdata {
+			args = append(args, "--preserve-testdata")
+		}
+	}
+	return args
 }
 
 func (c *Config) updateStatus(repo string, fn func(*RepoStatus)) error {
@@ -382,7 +393,8 @@ func (c *Config) translate(args []string, resetOut bool) error {
 	if err := os.MkdirAll(filepath.Dir(out), 0777); err != nil {
 		return err
 	}
-	trOut, err := runCmd("", nil, c.Go2xBin, "translate", src, out, "--xroot", c.XRoot)
+	trArgs := append([]string{"translate", src, out, "--xroot", c.XRoot}, c.translateArgs(repo)...)
+	trOut, err := runCmd("", nil, c.Go2xBin, trArgs...)
 	if err != nil {
 		return fmt.Errorf("go2x translate: %v: %s", err, trOut)
 	}
@@ -418,6 +430,9 @@ func (c *Config) xEnv(repo string) []string {
 		"XROOT=" + filepath.ToSlash(c.XRoot),
 		"XTOOLCHAIN=local",
 		"CGO_ENABLED=0",
+		// The translated tests spawn the Go toolchain on Go fixtures; make
+		// runtime.GOROOT() agree with `go env GOROOT`.
+		"GOROOT=" + filepath.ToSlash(filepath.Dir(filepath.Dir(c.GoBin))),
 		"XCACHE=" + filepath.ToSlash(filepath.Join(c.MigrateDir, "cache", repo)),
 		"PATH=" + pathVal,
 	}
@@ -566,7 +581,8 @@ func (c *Config) reproduce(args []string) error {
 	if err := os.RemoveAll(repro); err != nil {
 		return err
 	}
-	if out, err := runCmd("", nil, c.Go2xBin, "translate", c.srcDir(repo), repro, "--xroot", c.XRoot); err != nil {
+	trArgs := append([]string{"translate", c.srcDir(repo), repro, "--xroot", c.XRoot}, c.translateArgs(repo)...)
+	if out, err := runCmd("", nil, c.Go2xBin, trArgs...); err != nil {
 		return fmt.Errorf("go2x translate: %v: %s", err, out)
 	}
 	if err := normalizeLF(repro); err != nil {
@@ -607,9 +623,31 @@ func (c *Config) archive(args []string) error {
 	if err != nil {
 		return fmt.Errorf("read fixed file: %v", err)
 	}
+	if strings.HasSuffix(targetRel, ".x") {
+		data = bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n"))
+	}
 	module := ""
-	if d, err := os.ReadFile(filepath.Join(c.srcDir(repo), "go.mod")); err == nil {
-		module = parseModule(string(d))
+	moduleDir := path.Dir(sourceRel)
+	for {
+		if d, err := os.ReadFile(filepath.Join(c.srcDir(repo), filepath.FromSlash(moduleDir), "go.mod")); err == nil {
+			module = parseModule(string(d))
+			if module != "" {
+				break
+			}
+		}
+		if moduleDir == "." || moduleDir == "" || moduleDir == "/" {
+			break
+		}
+		parent := path.Dir(moduleDir)
+		if parent == moduleDir {
+			break
+		}
+		moduleDir = parent
+	}
+	if module == "" {
+		if d, err := os.ReadFile(filepath.Join(c.srcDir(repo), "go.mod")); err == nil {
+			module = parseModule(string(d))
+		}
 	}
 	if module == "" {
 		return fmt.Errorf("cannot determine module path for %s", repo)

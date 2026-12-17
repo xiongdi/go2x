@@ -62,6 +62,7 @@ func TestTranslateFeatures(t *testing.T) {
 		"export struct Node {",
 		"export function (mutable n: &Node).next() -> &Node {",
 		"function max_val<T: integer | string>",
+		"delete(s, k)",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("features.x missing %q", want)
@@ -79,6 +80,96 @@ func writeTestFile(t *testing.T, path, content string) {
 	}
 	if err := os.WriteFile(path, []byte(content), 0666); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestTranslateStructFieldMethodAcrossBuildTags(t *testing.T) {
+	src := t.TempDir()
+	writeTestFile(t, filepath.Join(src, "go.mod"), "module example.com/tags\n\ngo 1.24\n")
+	writeTestFile(t, filepath.Join(src, "a_other.go"), "//go:build !wasm\n\npackage tags\n\ntype Handler struct {\n\tstop func()\n}\n\nfunc (h *Handler) Dispose() {\n\th.stop()\n}\n")
+	writeTestFile(t, filepath.Join(src, "b_wasm.go"), "//go:build wasm\n\npackage tags\n\ntype Handler struct{}\n\nfunc (*Handler) stop() {}\n")
+	dst := t.TempDir()
+	if _, err := Translate(src, dst, "", nil, false); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(dst, "a_other.x"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	if strings.Contains(text, "stop_field") || !strings.Contains(text, "stop: () -> unit") {
+		t.Errorf("field stop should keep its name across disjoint build tags:\n%s", text)
+	}
+}
+
+func TestTranslateAsmSymbols(t *testing.T) {
+	renames := map[string]string{
+		"writeBlocks": "write_blocks",
+		"Sum64":       "sum64",
+	}
+	pkgRenames := map[string]map[string]string{
+		"github.com/segmentio/asm/cpu": {"X86": "x86"},
+	}
+	src := "TEXT ·Sum64(SB), NOSPLIT|NOFRAME, $0-32\n" +
+		"\tCALL ·writeBlocks(SB)\n" +
+		"\tMOVQ ·primes+0(SB), AX\n" +
+		"\tCALL runtime·Sum64(SB)\n" +
+		"\tBTL $0x08, github·com∕segmentio∕asm∕cpu·X86+0(SB)\n" +
+		"TEXT ·localOnly(SB), $0\n" +
+		"\tRET\n"
+	want := "TEXT ·sum64(SB), NOSPLIT|NOFRAME, $0-32\n" +
+		"\tCALL ·write_blocks(SB)\n" +
+		"\tMOVQ ·primes+0(SB), AX\n" +
+		"\tCALL runtime·Sum64(SB)\n" +
+		"\tBTL $0x08, github·com∕segmentio∕asm∕cpu·x86+0(SB)\n" +
+		"TEXT ·localOnly(SB), $0\n" +
+		"\tRET\n"
+	if got := translateAsmSymbols(src, renames, pkgRenames); got != want {
+		t.Errorf("translateAsmSymbols() =\n%s\nwant:\n%s", got, want)
+	}
+}
+
+func TestTranslateRangeConstAndNamedSliceMake(t *testing.T) {
+	src := t.TempDir()
+	writeTestFile(t, filepath.Join(src, "go.mod"), "module example.com/rng\n\ngo 1.24\n")
+	writeTestFile(t, filepath.Join(src, "p.go"), `package rng
+
+type BlockMap[T any] []T
+
+type domFrontier BlockMap[[]int]
+
+type Palette []int
+
+func f() int {
+	const n = 64
+	var df domFrontier
+	_ = df
+	p := make(Palette, 3)
+	_ = p
+	s := 0
+	for i := range n {
+		s += i
+	}
+	return s
+}
+`)
+	dst := t.TempDir()
+	if _, err := Translate(src, dst, "", nil, false); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(dst, "p.x"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := strings.ReplaceAll(string(data), "\r\n", "\n")
+	for _, want := range []string{
+		"let df: DomFrontier = nil",
+		"let p = make(Palette, 3)",
+		"for i in 0..<N {",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("p.x missing %q:\n%s", want, text)
+		}
 	}
 }
 

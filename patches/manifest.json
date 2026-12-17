@@ -4131,6 +4131,300 @@
       "source": "windows/svc/svc_test.go",
       "target": "windows/svc/svc_test.x",
       "file": "golang.org/x/sys/windows/svc/svc_test.x"
+    },
+    {
+      "module": "golang.org/x/image",
+      "source": "vector/acc_amd64.s",
+      "target": "vector/acc_amd64.s",
+      "file": "golang.org/x/image/vector/acc_amd64.s"
+    },
+    {
+      "module": "golang.org/x/crypto",
+      "source": "chacha20poly1305/chacha20poly1305_amd64.s",
+      "target": "chacha20poly1305/chacha20poly1305_amd64.s",
+      "file": "golang.org/x/crypto/chacha20poly1305/chacha20poly1305_amd64.s"
+    },
+    {
+      "module": "golang.org/x/net",
+      "source": "vendor/golang.org/x/crypto/chacha20poly1305/chacha20poly1305_amd64.s",
+      "target": "vendor/golang.org/x/crypto/chacha20poly1305/chacha20poly1305_amd64.s",
+      "file": "golang.org/x/net/vendor/golang.org/x/crypto/chacha20poly1305/chacha20poly1305_amd64.s"
+    },
+    {
+      "module": "golang.org/x/crypto",
+      "source": "argon2/blamka_amd64.s",
+      "target": "argon2/blamka_amd64.s",
+      "file": "golang.org/x/crypto/argon2/blamka_amd64.s"
+    },
+    {
+      "module": "golang.org/x/crypto",
+      "source": "blake2b/blake2bAVX2_amd64.s",
+      "target": "blake2b/blake2bAVX2_amd64.s",
+      "file": "golang.org/x/crypto/blake2b/blake2bAVX2_amd64.s"
+    },
+    {
+      "module": "golang.org/x/crypto",
+      "source": "blake2b/blake2b_amd64.s",
+      "target": "blake2b/blake2b_amd64.s",
+      "file": "golang.org/x/crypto/blake2b/blake2b_amd64.s"
+    },
+    {
+      "module": "golang.org/x/crypto",
+      "source": "blake2s/blake2s_amd64.s",
+      "target": "blake2s/blake2s_amd64.s",
+      "file": "golang.org/x/crypto/blake2s/blake2s_amd64.s"
+    },
+    {
+      "module": "golang.org/x/crypto",
+      "source": "salsa20/salsa/salsa20_amd64.s",
+      "target": "salsa20/salsa/salsa20_amd64.s",
+      "file": "golang.org/x/crypto/salsa20/salsa/salsa20_amd64.s"
+    },
+    {
+      "module": "golang.org/x/net",
+      "source": "webdav/internal/xml/typeinfo.go",
+      "target": "webdav/internal/xml/typeinfo.x",
+      "file": "golang.org/x/net/webdav/internal/xml/typeinfo.x"
+    },
+    {
+      "module": "golang.org/x/net",
+      "source": "bpf/instructions_test.go",
+      "target": "bpf/instructions_test.x",
+      "file": "golang.org/x/net/bpf/instructions_test.x"
+    },
+    {
+      "module": "golang.org/x/net",
+      "source": "bpf/vm_test.go",
+      "target": "bpf/vm_test.x",
+      "file": "golang.org/x/net/bpf/vm_test.x"
+    },
+    {
+      "module": "golang.org/x/telemetry",
+      "source": "cmd/gotelemetry/help_test.go",
+      "target": "cmd/gotelemetry/help_test.x",
+      "file": "golang.org/x/telemetry/cmd/gotelemetry/help_test.x"
+    },
+    {
+      "module": "golang.org/x/telemetry",
+      "source": "internal/counter/counter_test.go",
+      "target": "internal/counter/counter_test.x",
+      "file": "golang.org/x/telemetry/internal/counter/counter_test.x"
+    },
+    {
+      "module": "golang.org/x/telemetry",
+      "source": "internal/crashmonitor/monitor_test.go",
+      "target": "internal/crashmonitor/monitor_test.x",
+      "file": "golang.org/x/telemetry/internal/crashmonitor/monitor_test.x"
+    },
+    {
+      "module": "golang.org/x/tools",
+      "source": "go/ast/edge/edge.go",
+      "target": "x/ast/edge/edge.x",
+      "file": "golang.org/x/tools/x/ast/edge/edge.x"
+    },
+    {
+      "module": "golang.org/x/tools",
+      "source": "go/ast/astutil/rewrite.go",
+      "target": "x/ast/astutil/rewrite.x",
+      "file": "golang.org/x/tools/x/ast/astutil/rewrite.x"
+    },
+    {
+      "module": "golang.org/x/tools",
+      "source": "vendor/github.com/google/go-cmp/cmp/cmpopts/struct_filter.go",
+      "target": "vendor/github.com/google/go-cmp/cmp/cmpopts/struct_filter.x",
+      "file": "golang.org/x/tools/vendor/github.com/google/go-cmp/cmp/cmpopts/struct_filter.x"
+    },
+    {
+      "module": "golang.org/x/tools",
+      "source": "internal/testenv/testenv.go",
+      "target": "internal/testenv/testenv.x",
+      "file": "golang.org/x/tools/internal/testenv/testenv.x"
+    },
+    {
+      "module": "golang.org/x/tools",
+      "source": "internal/exportdata/env_test.go",
+      "target": "internal/exportdata/env_test.x",
+      "file": "golang.org/x/tools/internal/exportdata/env_test.x"
+    },
+    {
+      "module": "golang.org/x/tools",
+      "source": "go/ast/inspector/cursor_test.go",
+      "target": "x/ast/inspector/cursor_test.x",
+      "file": "golang.org/x/tools/x/ast/inspector/cursor_test.x"
+    },
+    {
+      "module": "golang.org/x/tools",
+      "source": "container/intsets/sparse_test.go",
+      "target": "container/intsets/sparse_test.x",
+      "file": "golang.org/x/tools/container/intsets/sparse_test.x"
+    },
+    {
+      "module": "golang.org/x/tools",
+      "source": "go/buildutil/util_test.go",
+      "target": "x/buildutil/util_test.x",
+      "file": "golang.org/x/tools/x/buildutil/util_test.x"
+    },
+    {
+      "module": "golang.org/x/tools",
+      "source": "go/buildutil/tags_test.go",
+      "target": "x/buildutil/tags_test.x",
+      "file": "golang.org/x/tools/x/buildutil/tags_test.x"
+    },
+    {
+      "module": "golang.org/x/tools",
+      "source": "cmd/deadcode/deadcode_test.go",
+      "target": "cmd/deadcode/deadcode_test.x",
+      "file": "golang.org/x/tools/cmd/deadcode/deadcode_test.x"
+    },
+    {
+      "module": "golang.org/x/tools",
+      "source": "cmd/signature-fuzzer/fuzz-driver/drv_test.go",
+      "target": "cmd/signature-fuzzer/fuzz-driver/drv_test.x",
+      "file": "golang.org/x/tools/cmd/signature-fuzzer/fuzz-driver/drv_test.x"
+    },
+    {
+      "module": "golang.org/x/tools",
+      "source": "cmd/signature-fuzzer/fuzz-runner/rnr_test.go",
+      "target": "cmd/signature-fuzzer/fuzz-runner/rnr_test.x",
+      "file": "golang.org/x/tools/cmd/signature-fuzzer/fuzz-runner/rnr_test.x"
+    },
+    {
+      "module": "golang.org/x/tools",
+      "source": "deps_test.go",
+      "target": "deps_test.x",
+      "file": "golang.org/x/tools/deps_test.x"
+    },
+    {
+      "module": "golang.org/x/tools",
+      "source": "refactor/importgraph/graph_test.go",
+      "target": "refactor/importgraph/graph_test.x",
+      "file": "golang.org/x/tools/refactor/importgraph/graph_test.x"
+    },
+    {
+      "module": "golang.org/x/tools",
+      "source": "go/analysis/checker/checker.go",
+      "target": "x/analysis/checker/checker.x",
+      "file": "golang.org/x/tools/x/analysis/checker/checker.x"
+    },
+    {
+      "module": "golang.org/x/tools",
+      "source": "go/analysis/internal/checker/fact_test.go",
+      "target": "x/analysis/internal/checker/fact_test.x",
+      "file": "golang.org/x/tools/x/analysis/internal/checker/fact_test.x"
+    },
+    {
+      "module": "golang.org/x/telemetry/godev",
+      "source": "godev/cmd/telemetrygodev/main_test.go",
+      "target": "godev/cmd/telemetrygodev/main_test.x",
+      "file": "golang.org/x/telemetry/godev/godev/cmd/telemetrygodev/main_test.x"
+    },
+    {
+      "module": "golang.org/x/tools/gopls",
+      "source": "gopls/vendor/github.com/segmentio/encoding/json/json.go",
+      "target": "gopls/vendor/github.com/segmentio/encoding/json/json.x",
+      "file": "golang.org/x/tools/gopls/gopls/vendor/github.com/segmentio/encoding/json/json.x"
+    },
+    {
+      "module": "golang.org/x/tools/gopls",
+      "source": "gopls/vendor/github.com/segmentio/encoding/json/encode.go",
+      "target": "gopls/vendor/github.com/segmentio/encoding/json/encode.x",
+      "file": "golang.org/x/tools/gopls/gopls/vendor/github.com/segmentio/encoding/json/encode.x"
+    },
+    {
+      "module": "golang.org/x/tools/gopls",
+      "source": "gopls/vendor/honnef.co/go/tools/simple/s1008/s1008.go",
+      "target": "gopls/vendor/honnef.co/go/tools/simple/s1008/s1008.x",
+      "file": "golang.org/x/tools/gopls/gopls/vendor/honnef.co/go/tools/simple/s1008/s1008.x"
+    },
+    {
+      "module": "golang.org/x/tools/gopls",
+      "source": "gopls/vendor/github.com/modelcontextprotocol/go-sdk/oauthex/dcr.go",
+      "target": "gopls/vendor/github.com/modelcontextprotocol/go-sdk/oauthex/dcr.x",
+      "file": "golang.org/x/tools/gopls/gopls/vendor/github.com/modelcontextprotocol/go-sdk/oauthex/dcr.x"
+    },
+    {
+      "module": "golang.org/x/tools/gopls",
+      "source": "gopls/internal/cache/session.go",
+      "target": "gopls/internal/cache/session.x",
+      "file": "golang.org/x/tools/gopls/gopls/internal/cache/session.x"
+    },
+    {
+      "module": "golang.org/x/tools/gopls",
+      "source": "gopls/vendor/github.com/modelcontextprotocol/go-sdk/mcp/protocol.go",
+      "target": "gopls/vendor/github.com/modelcontextprotocol/go-sdk/mcp/protocol.x",
+      "file": "golang.org/x/tools/gopls/gopls/vendor/github.com/modelcontextprotocol/go-sdk/mcp/protocol.x"
+    },
+    {
+      "module": "golang.org/x/tools/gopls",
+      "source": "gopls/vendor/github.com/modelcontextprotocol/go-sdk/mcp/server.go",
+      "target": "gopls/vendor/github.com/modelcontextprotocol/go-sdk/mcp/server.x",
+      "file": "golang.org/x/tools/gopls/gopls/vendor/github.com/modelcontextprotocol/go-sdk/mcp/server.x"
+    },
+    {
+      "module": "golang.org/x/tools/gopls",
+      "source": "gopls/vendor/github.com/modelcontextprotocol/go-sdk/mcp/transport.go",
+      "target": "gopls/vendor/github.com/modelcontextprotocol/go-sdk/mcp/transport.x",
+      "file": "golang.org/x/tools/gopls/gopls/vendor/github.com/modelcontextprotocol/go-sdk/mcp/transport.x"
+    },
+    {
+      "module": "golang.org/x/tools/gopls",
+      "source": "gopls/internal/template/parse.go",
+      "target": "gopls/internal/template/parse.x",
+      "file": "golang.org/x/tools/gopls/gopls/internal/template/parse.x"
+    },
+    {
+      "module": "golang.org/x/tools/gopls",
+      "source": "gopls/internal/template/symbols.go",
+      "target": "gopls/internal/template/symbols.x",
+      "file": "golang.org/x/tools/gopls/gopls/internal/template/symbols.x"
+    },
+    {
+      "module": "golang.org/x/tools/gopls",
+      "source": "gopls/internal/golang/dialog.go",
+      "target": "gopls/internal/golang/dialog.x",
+      "file": "golang.org/x/tools/gopls/gopls/internal/golang/dialog.x"
+    },
+    {
+      "module": "golang.org/x/tools/gopls",
+      "source": "gopls/internal/golang/dragon_slayer.go",
+      "target": "gopls/internal/golang/dragon_slayer.x",
+      "file": "golang.org/x/tools/gopls/gopls/internal/golang/dragon_slayer.x"
+    },
+    {
+      "module": "golang.org/x/tools/gopls",
+      "source": "gopls/internal/server/command.go",
+      "target": "gopls/internal/server/command.x",
+      "file": "golang.org/x/tools/gopls/gopls/internal/server/command.x"
+    },
+    {
+      "module": "golang.org/x/tools/gopls",
+      "source": "gopls/internal/protocol/form.go",
+      "target": "gopls/internal/protocol/form.x",
+      "file": "golang.org/x/tools/gopls/gopls/internal/protocol/form.x"
+    },
+    {
+      "module": "golang.org/x/tools/gopls",
+      "source": "gopls/vendor/golang.org/x/tools/go/ast/edge/edge.go",
+      "target": "gopls/vendor/golang.org/x/tools/go/ast/edge/edge.x",
+      "file": "golang.org/x/tools/gopls/gopls/vendor/golang.org/x/tools/go/ast/edge/edge.x"
+    },
+    {
+      "module": "golang.org/x/tools/gopls",
+      "source": "gopls/vendor/golang.org/x/tools/go/ast/astutil/rewrite.go",
+      "target": "gopls/vendor/golang.org/x/tools/go/ast/astutil/rewrite.x",
+      "file": "golang.org/x/tools/gopls/gopls/vendor/golang.org/x/tools/go/ast/astutil/rewrite.x"
+    },
+    {
+      "module": "golang.org/x/tools/gopls",
+      "source": "gopls/vendor/golang.org/x/tools/internal/testenv/testenv.go",
+      "target": "gopls/vendor/golang.org/x/tools/internal/testenv/testenv.x",
+      "file": "golang.org/x/tools/gopls/gopls/vendor/golang.org/x/tools/internal/testenv/testenv.x"
+    },
+    {
+      "module": "golang.org/x/tools/gopls",
+      "source": "gopls/vendor/golang.org/x/tools/go/analysis/checker/checker.go",
+      "target": "gopls/vendor/golang.org/x/tools/go/analysis/checker/checker.x",
+      "file": "golang.org/x/tools/gopls/gopls/vendor/golang.org/x/tools/go/analysis/checker/checker.x"
     }
   ]
 }
