@@ -412,11 +412,14 @@ func (c *Config) translate(args []string, resetOut bool) error {
 }
 
 func (c *Config) xEnv(repo string) []string {
+	pathVal := filepath.Dir(c.GoBin) + string(os.PathListSeparator) +
+		filepath.Join(c.XRoot, "bin") + string(os.PathListSeparator) + os.Getenv("PATH")
 	return []string{
 		"XROOT=" + filepath.ToSlash(c.XRoot),
 		"XTOOLCHAIN=local",
 		"CGO_ENABLED=0",
 		"XCACHE=" + filepath.ToSlash(filepath.Join(c.MigrateDir, "cache", repo)),
+		"PATH=" + pathVal,
 	}
 }
 

@@ -3981,6 +3981,24 @@
       "source": "fmt_test.go",
       "target": "fmt_test.x",
       "file": "golang.org/x/xerrors/fmt_test.x"
+    },
+    {
+      "module": "golang.org/dl",
+      "source": "internal/version/version.go",
+      "target": "internal/version/version.x",
+      "file": "golang.org/dl/internal/version/version.x"
+    },
+    {
+      "module": "golang.org/x/review",
+      "source": "git-codereview/hook_test.go",
+      "target": "git-codereview/hook_test.x",
+      "file": "golang.org/x/review/git-codereview/hook_test.x"
+    },
+    {
+      "module": "golang.org/x/sync",
+      "source": "syncmap/map.go",
+      "target": "syncmap/map.x",
+      "file": "golang.org/x/sync/syncmap/map.x"
     }
   ]
 }

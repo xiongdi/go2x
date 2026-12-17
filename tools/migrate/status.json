@@ -99,12 +99,14 @@
     "dl": {
       "category": "go",
       "batch": 1,
-      "module": "",
-      "state": "pending",
-      "upstream_master": "",
-      "x_branch": "",
-      "vendor": [],
-      "patches": [],
+      "module": "golang.org/dl",
+      "state": "published",
+      "upstream_master": "d0deb1c5383f29087308c82338b3b6be8a820318",
+      "x_branch": "5f86b1019f42ea30e5b7f1bdd8f18a81a2c81286",
+      "vendor": null,
+      "patches": [
+        "internal/version/version.go"
+      ],
       "notes": "",
       "blocked_reason": ""
     },
@@ -363,12 +365,14 @@
     "review": {
       "category": "go",
       "batch": 1,
-      "module": "",
-      "state": "pending",
-      "upstream_master": "",
-      "x_branch": "",
-      "vendor": [],
-      "patches": [],
+      "module": "golang.org/x/review",
+      "state": "published",
+      "upstream_master": "6c2c97b0f412fc91be975ada5e0628294794e570",
+      "x_branch": "eddde0155426fe98c1c688404af64597e787ef4a",
+      "vendor": null,
+      "patches": [
+        "git-codereview/hook_test.go"
+      ],
       "notes": "",
       "blocked_reason": ""
     },
@@ -423,12 +427,14 @@
     "sync": {
       "category": "go",
       "batch": 1,
-      "module": "",
-      "state": "pending",
-      "upstream_master": "",
-      "x_branch": "",
-      "vendor": [],
-      "patches": [],
+      "module": "golang.org/x/sync",
+      "state": "published",
+      "upstream_master": "1f920df1e8fcf601d1aaf0f2ea500e1d2ccce105",
+      "x_branch": "f7261f64acc23e9a3e8f4df3b962311fec6c853f",
+      "vendor": null,
+      "patches": [
+        "syncmap/map.go"
+      ],
       "notes": "",
       "blocked_reason": ""
     },
@@ -495,11 +501,11 @@
     "time": {
       "category": "go",
       "batch": 1,
-      "module": "",
-      "state": "pending",
-      "upstream_master": "",
-      "x_branch": "",
-      "vendor": [],
+      "module": "golang.org/x/time",
+      "state": "published",
+      "upstream_master": "fb013b3d305a26f5ef5350a6eaffc7c87a200383",
+      "x_branch": "47ae153da72012728c63a38b79f4cba39f19bc86",
+      "vendor": null,
       "patches": [],
       "notes": "",
       "blocked_reason": ""
@@ -519,11 +525,11 @@
     "tour": {
       "category": "go",
       "batch": 1,
-      "module": "",
-      "state": "pending",
-      "upstream_master": "",
-      "x_branch": "",
-      "vendor": [],
+      "module": "golang.org/x/tour",
+      "state": "published",
+      "upstream_master": "11c9ad7eadf5e916a1137ad4dcc113f307f27874",
+      "x_branch": "7f8eed8693f9a5d6f00744e6bc78dd49468d03a2",
+      "vendor": null,
       "patches": [],
       "notes": "",
       "blocked_reason": ""

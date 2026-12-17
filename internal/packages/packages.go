@@ -311,6 +311,7 @@ type XPackageSymbols struct {
 	Types        map[string]bool
 	Structs      map[string]bool
 	StructFields map[string][]string
+	ScalarTypes  map[string]string
 	Funcs        map[string]bool
 	Vars         map[string]bool
 	Consts       map[string]bool
@@ -323,20 +324,58 @@ func NewXPackageSymbols(xpath string) *XPackageSymbols {
 		Types:        make(map[string]bool),
 		Structs:      make(map[string]bool),
 		StructFields: make(map[string][]string),
+		ScalarTypes:  make(map[string]string),
 		Funcs:        make(map[string]bool),
 		Vars:         make(map[string]bool),
 		Consts:       make(map[string]bool),
 	}
 }
 
+// ScalarZero reports the zero literal for a named scalar type exported by the
+// package (for example time.Duration -> "0").
+func (s *XPackageSymbols) ScalarZero(name string) (string, bool) {
+	kind, ok := s.ScalarTypes[name]
+	if !ok {
+		return "", false
+	}
+	switch kind {
+	case "int":
+		return "0", true
+	case "float":
+		return "0.0", true
+	case "bool":
+		return "false", true
+	case "string":
+		return `""`, true
+	}
+	return "", false
+}
+
 var (
-	reModuleLine   = regexp.MustCompile(`^module\s+([A-Za-z_]\w*)`)
-	reExportConst  = regexp.MustCompile(`^export\s+const\s+([A-Za-z_]\w*)`)
-	reExportLet    = regexp.MustCompile(`^export\s+let\s+(?:mutable\s+)?([A-Za-z_]\w*)`)
-	reExportFunc   = regexp.MustCompile(`^export\s+function\s+([A-Za-z_]\w*)`)
-	reExportStruct = regexp.MustCompile(`^export\s+struct\s+([A-Za-z_]\w*)`)
-	reExportType   = regexp.MustCompile(`^export\s+(?:type|interface)\s+([A-Za-z_]\w*)`)
+	reModuleLine     = regexp.MustCompile(`^module\s+([A-Za-z_]\w*)`)
+	reExportConst    = regexp.MustCompile(`^export\s+const\s+([A-Za-z_]\w*)`)
+	reExportLet      = regexp.MustCompile(`^export\s+let\s+(?:mutable\s+)?([A-Za-z_]\w*)`)
+	reExportFunc     = regexp.MustCompile(`^export\s+function\s+([A-Za-z_]\w*)`)
+	reExportStruct   = regexp.MustCompile(`^export\s+struct\s+([A-Za-z_]\w*)`)
+	reExportType     = regexp.MustCompile(`^export\s+(?:type|interface)\s+([A-Za-z_]\w*)`)
+	reExportTypeBase = regexp.MustCompile(`^export\s+type\s+([A-Za-z_]\w*)\s*=\s*([A-Za-z_]\w*)`)
 )
+
+func scalarKindOf(underlying string) string {
+	switch underlying {
+	case "integer", "int", "int8", "int16", "int32", "int64",
+		"uint", "uint8", "uint16", "uint32", "uint64", "uintptr",
+		"byte", "character", "rune":
+		return "int"
+	case "float", "float32", "float64", "complex32", "complex64", "complex128":
+		return "float"
+	case "boolean", "bool":
+		return "bool"
+	case "string", "String":
+		return "string"
+	}
+	return ""
+}
 
 func (s *XPackageSymbols) ScanText(text string) {
 	seenModule := false
@@ -417,6 +456,11 @@ func (s *XPackageSymbols) ScanText(text string) {
 			}
 			curStruct = name
 			continue
+		}
+		if m := reExportTypeBase.FindStringSubmatch(line); m != nil {
+			if kind := scalarKindOf(m[2]); kind != "" {
+				s.ScalarTypes[m[1]] = kind
+			}
 		}
 		if m := reExportType.FindStringSubmatch(line); m != nil {
 			s.Types[m[1]] = true

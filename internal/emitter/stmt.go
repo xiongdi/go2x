@@ -195,6 +195,56 @@ func (e *Emitter) emitReturn(st *xast.Node, scope *Scope, fc *FuncCtx, ind int) 
 		}
 		return
 	}
+	// Named results that are referenced in the body (for example by a defer)
+	// are emitted as local variables. Go assigns explicit return values to
+	// those result variables before deferred calls run, so mirror that here.
+	declaredNamed := 0
+	allDeclaredNamed := len(entries) > 0
+	for _, entry := range entries {
+		if entry.GoName != "" && entry.Declared {
+			declaredNamed++
+		} else {
+			allDeclaredNamed = false
+		}
+	}
+	if declaredNamed > 0 {
+		if allDeclaredNamed {
+			lhs := make([]string, len(entries))
+			for i, entry := range entries {
+				lhs[i] = entry.XName
+			}
+			if len(res) == 1 {
+				exprS := e.emitExpr(res[0], scope, ind)
+				if len(lhs) == 1 {
+					e.emitLine(ind, lhs[0]+" = "+exprS)
+				} else {
+					e.emitLine(ind, "("+strings.Join(lhs, ", ")+") = "+exprS)
+				}
+			} else if len(res) == len(entries) {
+				parts := make([]string, len(res))
+				for i, r := range res {
+					parts[i] = e.emitExpr(r, scope, ind)
+				}
+				e.emitLine(ind, "("+strings.Join(lhs, ", ")+") = ("+strings.Join(parts, ", ")+")")
+			} else {
+				allDeclaredNamed = false
+			}
+			if allDeclaredNamed {
+				if len(lhs) == 1 {
+					e.emitLine(ind, "return "+lhs[0])
+				} else {
+					e.emitLine(ind, "return ("+strings.Join(lhs, ", ")+")")
+				}
+				return
+			}
+		}
+		if len(res) == 1 && len(entries) == 1 && entries[0].Declared {
+			exprS := e.emitExpr(res[0], scope, ind)
+			e.emitLine(ind, entries[0].XName+" = "+exprS)
+			e.emitLine(ind, "return "+entries[0].XName)
+			return
+		}
+	}
 	if len(res) == 1 {
 		exprS := e.emitExpr(res[0], scope, ind)
 		e.emitLine(ind, "return "+exprS)

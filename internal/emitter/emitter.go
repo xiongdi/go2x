@@ -4,6 +4,7 @@ package emitter
 import (
 	"fmt"
 	"regexp"
+	"sort"
 	"strings"
 
 	"go2x/internal/naming"
@@ -473,6 +474,27 @@ func (e *Emitter) pkgSymbolIsType(imp *packages.ImportSpec, goName string) bool 
 	return false
 }
 
+// matchXSym looks up a symbol name in an X stdlib symbol set, falling back to
+// ignoring underscore placement differences (for example go2x's snake name
+// "splitn" vs the X stdlib name "split_n").
+func matchXSym(set map[string]bool, want string) (string, bool) {
+	if set[want] {
+		return want, true
+	}
+	compact := strings.ReplaceAll(want, "_", "")
+	var matches []string
+	for name := range set {
+		if strings.ReplaceAll(name, "_", "") == compact {
+			matches = append(matches, name)
+		}
+	}
+	if len(matches) == 0 {
+		return "", false
+	}
+	sort.Strings(matches)
+	return matches[0], true
+}
+
 func (e *Emitter) mapPkgSymbol(imp *packages.ImportSpec, goName, ctx string) string {
 	if imp.Pkg != nil {
 		if d := imp.Pkg.Decls[goName]; d != nil {
@@ -502,37 +524,37 @@ func (e *Emitter) mapPkgSymbol(imp *packages.ImportSpec, goName, ctx string) str
 			return naming.SafeIdent(paRes)
 		}
 		if ctx == "call" {
-			if imp.XSyms.Funcs[sn] {
-				return sn
+			if f, ok := matchXSym(imp.XSyms.Funcs, sn); ok {
+				return f
 			}
-			if imp.XSyms.Funcs[sn+"_val"] {
-				return sn + "_val"
+			if f, ok := matchXSym(imp.XSyms.Funcs, sn+"_val"); ok {
+				return f
 			}
-			if imp.XSyms.Vars[sn] {
-				return sn
+			if v, ok := matchXSym(imp.XSyms.Vars, sn); ok {
+				return v
 			}
 			if imp.XSyms.Types[pa] {
 				return pa
 			}
-			if imp.XSyms.Consts[sn] {
-				return sn
+			if c, ok := matchXSym(imp.XSyms.Consts, sn); ok {
+				return c
 			}
 			return naming.SafeIdent(sn)
 		}
-		if imp.XSyms.Vars[sn] {
-			return sn
+		if v, ok := matchXSym(imp.XSyms.Vars, sn); ok {
+			return v
 		}
-		if imp.XSyms.Consts[sh] {
-			return sh
+		if c, ok := matchXSym(imp.XSyms.Consts, sh); ok {
+			return c
 		}
-		if imp.XSyms.Consts[sn] {
-			return sn
+		if c, ok := matchXSym(imp.XSyms.Consts, sn); ok {
+			return c
 		}
-		if imp.XSyms.Funcs[sn] {
-			return sn
+		if f, ok := matchXSym(imp.XSyms.Funcs, sn); ok {
+			return f
 		}
-		if imp.XSyms.Funcs[sn+"_val"] {
-			return sn + "_val"
+		if f, ok := matchXSym(imp.XSyms.Funcs, sn+"_val"); ok {
+			return f
 		}
 		if imp.XSyms.Types[pa] {
 			return pa
@@ -1680,6 +1702,11 @@ func (e *Emitter) zeroValue(tnode *xast.Node, scope *Scope) string {
 		return "nil"
 	case "SelectorExpr":
 		if ti := e.resolveTypeInfo(n, scope); ti != nil && ti.Kind == "struct" {
+			if x := n.Node("x"); xast.Kind(x) == "Ident" {
+				if imp := e.Fm.ImportByName[x.Str("name")]; imp != nil {
+					return e.importAlias(imp) + "::" + ti.XName + " {}"
+				}
+			}
 			return ti.XName + " {}"
 		}
 		x := n.Node("x")
@@ -1695,6 +1722,14 @@ func (e *Emitter) zeroValue(tnode *xast.Node, scope *Scope) string {
 				}
 				if imp.XSyms != nil && imp.XSyms.Structs[sname] {
 					return e.importAlias(imp) + "::" + sname + " {}"
+				}
+				if imp.XSyms != nil {
+					if v, ok := naming.ReservedTypeNames[sname]; ok {
+						sname = v
+					}
+					if z, ok := imp.XSyms.ScalarZero(sname); ok {
+						return z
+					}
 				}
 			}
 		}

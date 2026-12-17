@@ -436,6 +436,16 @@ func (e *Emitter) emitCompositeLit(n *xast.Node, scope *Scope, ind int, expected
 	}
 	elts := n.List("elts")
 	tk := xast.Kind(t)
+	if tk == "StarExpr" {
+		// Elided pointer element literal, e.g. []*T{{...}}: the element is
+		// implicitly a pointer, so emit &T{...} around the inner literal.
+		clone := xast.New(map[string]any{})
+		for key, val := range n.M {
+			clone.M[key] = val
+		}
+		clone.M["type"] = t.Node("x")
+		return "&" + e.emitCompositeLit(clone, scope, ind, nil)
+	}
 	if tk == "ArrayType" {
 		eltType := t.Node("elt")
 		lenNode := t.Node("len")

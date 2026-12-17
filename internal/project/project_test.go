@@ -225,6 +225,68 @@ func TestTranslateNestedGoMod(t *testing.T) {
 	}
 }
 
+func TestTranslateImportedScalarZeroAndAltStdlibName(t *testing.T) {
+	src := t.TempDir()
+	writeTestFile(t, filepath.Join(src, "go.mod"), "module example.com/app\n\ngo 1.24\n")
+	writeTestFile(t, filepath.Join(src, "app.go"), "package app\n\nimport (\n\t\"strings\"\n\t\"time\"\n)\n\nfunc F() time.Duration {\n\tvar d time.Duration\n\t_ = strings.SplitN(\"a:b\", \":\", 2)\n\treturn d\n}\n")
+	xroot := t.TempDir()
+	writeTestFile(t, filepath.Join(xroot, "src", "time", "time.x"), "module time\n\nexport type Duration = int64\n")
+	writeTestFile(t, filepath.Join(xroot, "src", "strings", "strings.x"), "module strings\n\nexport function split_n(s: string, sep: string, n: integer) -> [string] {\n\treturn nil\n}\n")
+	dst := t.TempDir()
+	if _, err := TranslateWithOptions(src, dst, Options{XRoot: xroot}); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(dst, "app.x"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	for _, want := range []string{"let mutable d: time::Duration = 0", "strings::split_n("} {
+		if !strings.Contains(text, want) {
+			t.Errorf("app.x missing %q:\n%s", want, text)
+		}
+	}
+}
+
+func TestTranslateElidedPointerLiteral(t *testing.T) {
+	src := t.TempDir()
+	writeTestFile(t, filepath.Join(src, "go.mod"), "module example.com/app\n\ngo 1.24\n")
+	writeTestFile(t, filepath.Join(src, "app.go"), "package app\n\ntype T struct {\n\tName string\n}\n\nfunc F() []*T {\n\treturn []*T{{Name: \"x\"}}\n}\n")
+	dst := t.TempDir()
+	if _, err := Translate(src, dst, "", nil, false); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(dst, "app.x"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	if !strings.Contains(text, "&T {") {
+		t.Errorf("elided pointer literal not emitted as &T{...}:\n%s", text)
+	}
+	if strings.Contains(text, "*T {") {
+		t.Errorf("elided pointer literal emitted as *T{...}:\n%s", text)
+	}
+}
+
+func TestTranslateNamedResultExplicitReturn(t *testing.T) {
+	src := t.TempDir()
+	writeTestFile(t, filepath.Join(src, "go.mod"), "module example.com/app\n\ngo 1.24\n")
+	writeTestFile(t, filepath.Join(src, "p.go"), "package p\n\ntype T struct{}\n\nfunc New() (t *T) {\n\tdefer func() {\n\t\tif t == nil {\n\t\t\tt = nil\n\t\t}\n\t}()\n\treturn &T{}\n}\n")
+	dst := t.TempDir()
+	if _, err := Translate(src, dst, "", nil, false); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(dst, "p.x"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	if !strings.Contains(text, "t = &T {}") || !strings.Contains(text, "return t") {
+		t.Errorf("explicit return did not assign named result before defers:\n%s", text)
+	}
+}
+
 func TestTranslateAnonymousStructFieldNoCollision(t *testing.T) {
 	src := t.TempDir()
 	writeTestFile(t, filepath.Join(src, "go.mod"), "module example.com/anon\n\ngo 1.24\n")
