@@ -24,13 +24,14 @@
 }
 ```
 
+- `module`（可选）：模块路径（源树 `go.mod` 的 `module` 行，如 `golang.org/x/sync`）。设置后仅当输入源树声明的模块路径与之一致时才应用；省略表示不按模块限定（现有 golang/go 标准库归档都是省略形式）。用于把同一份归档安全地复用到多个 Go 仓库。
 - `target` 可以为空；此时由 `packages.RenameRelPath(source)` 推导（例如 `src/go/build/read.go` → `src/x/build/read.x`）。
-- `file` 是归档内容相对 `patches/files/` 的路径。归档命名方案是镜像 `target`：把 `target` 的斜杠直接作为子目录，例如 `target` 为 `src/x/build/read.x` 时，归档文件为 `patches/files/src/x/build/read.x`。
-- 加载时会校验每个条目：`source`/`file` 不能为空；`target`（含推导结果）必须是干净的相对路径，拒绝绝对路径、Windows 盘符路径、反斜杠、`.`、空路径段和任何 `..`；`file` 指向的嵌入文件必须存在且不是目录。JSON 损坏或文件缺失都会返回明确错误。
+- `file` 是归档内容相对 `patches/files/` 的路径。golang/go 归档的命名方案是镜像 `target`：`patches/files/src/x/build/read.x`；其他仓库（带 `module` 的条目）放在模块目录下，如 `patches/files/golang.org/x/sync/errgroup/errgroup.x`，避免不同仓库同名 `target` 冲突。`file` 必须是唯一的。
+- 加载时会校验每个条目：`source`/`file` 不能为空；`module`（若非空）与 `source`/`target`（含推导结果）必须是干净的相对路径，拒绝绝对路径、Windows 盘符路径、反斜杠、`.`、空路径段和任何 `..`；`file` 指向的嵌入文件必须存在且不是目录。JSON 损坏或文件缺失都会返回明确错误。
 
 ## 现有条目
 
-`manifest.json` 共 781 条，按来源可分为：
+`manifest.json` 共 794 条，按来源可分为：
 
 - `src/go/{build,doc,format,parser,printer,types}/**` 与对应 `testdata/**`：`go/*` 包测试与夹具的手工修正输出（Go 语法夹具保留在 `.x` 路径中供 Go parser 测试使用）。
 - `src/go/internal/{gcimporter,gccgoimporter,srcimporter}/testdata/**`、`src/internal/types/testdata/**`、`src/cmd/compile/internal/{syntax,types2}/testdata/**`：编译器前端与类型检查器测试夹具（含 47 个手工翻译的故意错误夹具）。
@@ -45,11 +46,11 @@
 
 ## 如何新增或更新条目
 
-1. 在 x-lang 中完成手工修正并验证通过，确认文件达到最终状态。
-2. 将对应 `target` 文件原样复制到 `patches/files/<target>`（目录不存在则创建）。不要用会转换换行的编辑器或脚本处理归档。
-3. 在 `manifest.json` 的 `patches` 中追加 `source`/`target`/`file`；`target` 可省略以使用推导值，`file` 建议与 `target` 相同。
-4. 运行 `go test ./...` 和 `go vet ./...`。测试会校验内嵌归档的完整性、路径安全和覆盖行为。
-5. 提交时保持 `manifest.json` 与代码为 LF；`patches/files/` 保持与 x-lang 源文件逐字节一致。
+1. 在目标仓库的 X 产物中完成手工修正并验证通过，确认文件达到最终状态。
+2. 将对应 `target` 文件原样复制到归档路径（目录不存在则创建）：golang/go 条目放 `patches/files/<target>`；其他仓库条目放 `patches/files/<module>/<target>`。不要用会转换换行的编辑器或脚本处理归档。
+3. 在 `manifest.json` 的 `patches` 中追加 `source`/`target`/`file`；其他仓库条目还必须写明 `"module": "<模块路径>"`；`target` 可省略以使用推导值。
+4. 运行 `go test ./...` 和 `go vet ./...`。测试会校验内嵌归档的完整性、路径安全、模块作用域和覆盖行为。
+5. 提交时保持 `manifest.json` 与代码为 LF；`patches/files/` 保持与对应 X 源文件逐字节一致。
 
 ## 禁用叠加层
 

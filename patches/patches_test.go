@@ -193,6 +193,102 @@ func TestManifestApplyRevalidatesTargets(t *testing.T) {
 	}
 }
 
+func TestLoadModuleValidation(t *testing.T) {
+	existing := map[string][]byte{"files/a.x": []byte("a")}
+	for _, mod := range []string{"../x", "/abs/x", `a\b`, "a//b"} {
+		manifest := `{"patches":[{"module":"` + strings.ReplaceAll(mod, `\`, `\\`) + `","source":"a.go","target":"a.x","file":"a.x"}]}`
+		if _, err := Load(mapFS(manifest, existing)); err == nil {
+			t.Errorf("Load accepted invalid module %q", mod)
+		}
+	}
+	valid := `{"patches":[{"module":"golang.org/x/sync","source":"a.go","target":"a.x","file":"a.x"}]}`
+	if _, err := Load(mapFS(valid, existing)); err != nil {
+		t.Errorf("Load rejected valid module: %v", err)
+	}
+}
+
+func TestModulePathOf(t *testing.T) {
+	cases := map[string]string{
+		"module example.com/a\n\ngo 1.24\n":            "example.com/a",
+		"// comment\nmodule\tgolang.org/x/sync // c\n": "golang.org/x/sync",
+		"module \"example.com/quoted\"\n":              "example.com/quoted",
+		"go 1.24\n":                                    "",
+		"":                                             "",
+	}
+	for content, want := range cases {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(content), 0666); err != nil {
+			t.Fatal(err)
+		}
+		if got := ModulePathOf(dir); got != want {
+			t.Errorf("ModulePathOf(%q) = %q, want %q", content, got, want)
+		}
+	}
+	if got := ModulePathOf(t.TempDir()); got != "" {
+		t.Errorf("ModulePathOf(empty dir) = %q, want empty", got)
+	}
+}
+
+func TestApplyForSourceScopesByModule(t *testing.T) {
+	fsys := mapFS(`{
+		"patches": [
+			{"source": "shared.go", "target": "shared.x", "file": "a.x"},
+			{"module": "example.com/a", "source": "shared.go", "target": "a.x", "file": "a.x"},
+			{"module": "example.com/b", "source": "shared.go", "target": "b.x", "file": "b.x"}
+		]
+	}`, map[string][]byte{
+		"files/a.x": []byte("A"),
+		"files/b.x": []byte("B"),
+	})
+
+	srcA := t.TempDir()
+	if err := os.WriteFile(filepath.Join(srcA, "go.mod"), []byte("module example.com/a\n\ngo 1.24\n"), 0666); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(srcA, "shared.go"), []byte("package a\n"), 0666); err != nil {
+		t.Fatal(err)
+	}
+	dstA := t.TempDir()
+	n, err := ApplyForSource(fsys, srcA, dstA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 2 {
+		t.Fatalf("module a applied %d patches, want 2", n)
+	}
+	for rel, want := range map[string]string{"shared.x": "A", "a.x": "A"} {
+		got, err := os.ReadFile(filepath.Join(dstA, rel))
+		if err != nil {
+			t.Fatalf("read %s: %v", rel, err)
+		}
+		if string(got) != want {
+			t.Errorf("%s = %q, want %q", rel, got, want)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dstA, "b.x")); !os.IsNotExist(err) {
+		t.Errorf("module b patch applied to module a (stat err = %v)", err)
+	}
+
+	srcNoMod := t.TempDir()
+	if err := os.WriteFile(filepath.Join(srcNoMod, "shared.go"), []byte("package a\n"), 0666); err != nil {
+		t.Fatal(err)
+	}
+	dstNoMod := t.TempDir()
+	n, err = ApplyForSource(fsys, srcNoMod, dstNoMod)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 {
+		t.Fatalf("module-less tree applied %d patches, want 1 (only unscoped)", n)
+	}
+	if _, err := os.Stat(filepath.Join(dstNoMod, "shared.x")); err != nil {
+		t.Errorf("unscoped patch not applied: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dstNoMod, "a.x")); !os.IsNotExist(err) {
+		t.Errorf("module-scoped patch applied to module-less tree (stat err = %v)", err)
+	}
+}
+
 func TestEmbeddedArchive(t *testing.T) {
 	m, err := Load(FS())
 	if err != nil {

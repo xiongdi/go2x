@@ -191,6 +191,18 @@ func splitExt(p string) (string, string) {
 	return p, ""
 }
 
+// inProtectedSubtree reports whether any directory segment is testdata or
+// vendor, whose go.mod files are fixtures/vendored metadata rather than
+// buildable module manifests and keep their literal content.
+func inProtectedSubtree(parts []string) bool {
+	for _, p := range parts {
+		if p == "testdata" || p == "vendor" {
+			return true
+		}
+	}
+	return false
+}
+
 func hasNestedGoMod(root string) bool {
 	found := false
 	_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
@@ -329,6 +341,27 @@ func translateProject(srcRoot, dstRoot string, opts Options) (Stats, error) {
 				rel = strings.Join(parts, "/") + "/" + fn
 			}
 			if rel == "go.mod" {
+				continue
+			}
+			if fn == "go.mod" && !inProtectedSubtree(parts) {
+				text := packages.ReadTextReplace(filepath.Join(dir, fn))
+				newRel := packages.RenameRelPath(rel)
+				target := filepath.Join(dstRoot, filepath.FromSlash(newRel))
+				if err := os.MkdirAll(filepath.Dir(target), 0777); err != nil {
+					fmt.Printf("warning: mkdir for %s: %v\n", rel, err)
+					stats.Skipped++
+					continue
+				}
+				if err := writeTextFile(target, TranslateGoMod(text, "")); err != nil {
+					fmt.Printf("warning: translate %s: %v\n", rel, err)
+					stats.Skipped++
+					continue
+				}
+				stats.Files++
+				stats.Modules++
+				if opts.Verbose {
+					fmt.Printf("translated %s -> %s\n", rel, newRel)
+				}
 				continue
 			}
 			newRel := packages.RenameRelPath(rel)

@@ -67,6 +67,26 @@ func TestRenameRelPath(t *testing.T) {
 	}
 }
 
+func TestCanonicalImportPath(t *testing.T) {
+	cases := []struct {
+		mod, relDir, pkg, want string
+	}{
+		{"example.com/app", "", "app", "example.com/app"},
+		{"example.com/app", "sub", "sub", "example.com/app/sub"},
+		{"example.com/app", "vendor/golang.org/x/sys/unix", "unix", "golang.org/x/sys/unix"},
+		{"example.com/app", "a/vendor/example.com/dep", "dep", "example.com/dep"},
+		{"example.com/app", "testdata/vendor/example.com/fix", "fix", "example.com/fix"},
+		{"", "vendor/example.com/dep", "dep", "example.com/dep"},
+		{"", "sub/dir", "dir", "dir"},
+		{"", "", "main", "main"},
+	}
+	for _, tc := range cases {
+		if got := canonicalImportPath(tc.mod, tc.relDir, tc.pkg); got != tc.want {
+			t.Errorf("canonicalImportPath(%q, %q, %q) = %q, want %q", tc.mod, tc.relDir, tc.pkg, got, tc.want)
+		}
+	}
+}
+
 func TestRewriteImportPath(t *testing.T) {
 	cases := []struct {
 		path, module, want string

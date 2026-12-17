@@ -31,6 +31,10 @@ var embedded embed.FS
 
 // Patch is one manifest entry: a hand-fixed X file archived under files/.
 type Patch struct {
+	// Module restricts the patch to a Go module path (the "module" line of
+	// the source tree's go.mod), e.g. "golang.org/x/sync". Empty means the
+	// entry is not module-scoped (the golang/go stdlib archive).
+	Module string `json:"module,omitempty"`
 	// Source is the original path relative to the Go source root, e.g.
 	// "src/go/build/read.go". It identifies the upstream file the patch is
 	// for and is used to derive Target when Target is empty.
@@ -121,12 +125,45 @@ func ApplyForSource(fsys fs.FS, srcRoot, dstRoot string) (int, error) {
 }
 
 // ApplyForSource writes only those entries of m whose Source is a regular file
-// under srcRoot.
+// under srcRoot and whose Module (if set) matches the module path declared in
+// srcRoot/go.mod.
 func (m Manifest) ApplyForSource(fsys fs.FS, srcRoot, dstRoot string) (int, error) {
+	modulePath := ModulePathOf(srcRoot)
 	return m.applyWhere(fsys, dstRoot, func(p Patch) bool {
+		if p.Module != "" && p.Module != modulePath {
+			return false
+		}
 		info, err := os.Stat(filepath.Join(srcRoot, filepath.FromSlash(p.Source)))
 		return err == nil && !info.IsDir()
 	})
+}
+
+// ModulePathOf returns the module path declared by srcRoot/go.mod, or "" when
+// the file is missing or has no module directive.
+func ModulePathOf(srcRoot string) string {
+	data, err := os.ReadFile(filepath.Join(srcRoot, "go.mod"))
+	if err != nil {
+		return ""
+	}
+	for _, line := range strings.Split(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n") {
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(line, "module") {
+			continue
+		}
+		rest := line[len("module"):]
+		if rest == "" || (rest[0] != ' ' && rest[0] != '\t' && rest[0] != '"') {
+			continue
+		}
+		rest = strings.TrimSpace(rest)
+		if i := strings.Index(rest, "//"); i >= 0 {
+			rest = strings.TrimSpace(rest[:i])
+		}
+		if len(rest) >= 2 && rest[0] == '"' && rest[len(rest)-1] == '"' {
+			rest = rest[1 : len(rest)-1]
+		}
+		return rest
+	}
+	return ""
 }
 
 func (m Manifest) applyWhere(fsys fs.FS, dstRoot string, include func(Patch) bool) (int, error) {
@@ -165,6 +202,11 @@ func validatePatch(fsys fs.FS, p Patch) error {
 	}
 	if err := checkRelPath("source", p.Source); err != nil {
 		return err
+	}
+	if p.Module != "" {
+		if err := checkRelPath("module", p.Module); err != nil {
+			return err
+		}
 	}
 	if strings.TrimSpace(p.File) == "" {
 		return errors.New("file is empty")

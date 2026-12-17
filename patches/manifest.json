@@ -3969,6 +3969,18 @@
       "source": "src/os/os_windows_test.go",
       "target": "src/os/os_windows_test.x",
       "file": "src/os/os_windows_test.x"
+    },
+    {
+      "module": "golang.org/x/xerrors",
+      "source": "errors_test.go",
+      "target": "errors_test.x",
+      "file": "golang.org/x/xerrors/errors_test.x"
+    },
+    {
+      "module": "golang.org/x/xerrors",
+      "source": "fmt_test.go",
+      "target": "fmt_test.x",
+      "file": "golang.org/x/xerrors/fmt_test.x"
     }
   ]
 }

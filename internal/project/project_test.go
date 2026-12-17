@@ -143,6 +143,109 @@ func TestTranslateNoPatches(t *testing.T) {
 	}
 }
 
+func TestTranslateVendorPackages(t *testing.T) {
+	src := t.TempDir()
+	writeTestFile(t, filepath.Join(src, "go.mod"), "module example.com/app\n\ngo 1.24\n\nrequire example.com/dep v0.0.0\n")
+	writeTestFile(t, filepath.Join(src, "app.go"), "package app\n\nimport \"example.com/dep\"\n\nfunc Total() int {\n\treturn dep.AddOne(2)\n}\n")
+	writeTestFile(t, filepath.Join(src, "vendor", "modules.txt"), "# example.com/dep v0.0.0\n## explicit\nexample.com/dep\n")
+	writeTestFile(t, filepath.Join(src, "vendor", "example.com", "dep", "dep.go"), "package dep\n\nfunc AddOne(v int) int {\n\treturn v + 1\n}\n")
+
+	dst := t.TempDir()
+	stats, err := Translate(src, dst, "", nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stats.Skipped != 0 {
+		t.Fatalf("unexpected skipped files: %+v", stats)
+	}
+	appData, err := os.ReadFile(filepath.Join(dst, "app.x"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	appText := string(appData)
+	for _, want := range []string{`import "example.com/dep"`, "dep::add_one(2)"} {
+		if !strings.Contains(appText, want) {
+			t.Errorf("app.x missing %q:\n%s", want, appText)
+		}
+	}
+	depData, err := os.ReadFile(filepath.Join(dst, "vendor", "example.com", "dep", "dep.x"))
+	if err != nil {
+		t.Fatalf("vendored dep.x missing: %v", err)
+	}
+	if !strings.Contains(string(depData), "export function add_one(") {
+		t.Errorf("vendored dep.x not translated with X naming:\n%s", depData)
+	}
+	modData, err := os.ReadFile(filepath.Join(dst, "vendor", "modules.txt"))
+	if err != nil {
+		t.Fatalf("vendor/modules.txt missing: %v", err)
+	}
+	if !strings.Contains(string(modData), "example.com/dep") {
+		t.Errorf("vendor/modules.txt changed: %q", modData)
+	}
+}
+
+func TestTranslateNestedGoMod(t *testing.T) {
+	src := t.TempDir()
+	writeTestFile(t, filepath.Join(src, "go.mod"), "module example.com/root\n\ngo 1.24\n")
+	writeTestFile(t, filepath.Join(src, "root.go"), "package root\n")
+	writeTestFile(t, filepath.Join(src, "sub", "go.mod"), "module example.com/sub\n\ngo 1.24\n")
+	writeTestFile(t, filepath.Join(src, "sub", "sub.go"), "package sub\n")
+	writeTestFile(t, filepath.Join(src, "testdata", "fix", "go.mod"), "module example.com/fix\n\ngo 1.17\n")
+	writeTestFile(t, filepath.Join(src, "testdata", "fix", "fix.go"), "package fix\n")
+
+	dst := t.TempDir()
+	stats, err := Translate(src, dst, "", nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stats.Modules != 2 {
+		t.Errorf("stats.Modules = %d, want 2", stats.Modules)
+	}
+	rootMod, err := os.ReadFile(filepath.Join(dst, "x.mod"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(rootMod), "x 0.0.3") {
+		t.Errorf("root x.mod not converted: %q", rootMod)
+	}
+	subMod, err := os.ReadFile(filepath.Join(dst, "sub", "x.mod"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	subText := strings.ReplaceAll(string(subMod), "\r\n", "\n")
+	if !strings.Contains(subText, "module example.com/sub") || !strings.Contains(subText, "x 0.0.3") || strings.Contains(subText, "go 1.24") {
+		t.Errorf("nested sub/x.mod not converted: %q", subText)
+	}
+	fixMod, err := os.ReadFile(filepath.Join(dst, "testdata", "fix", "x.mod"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(fixMod), "go 1.17") {
+		t.Errorf("testdata fixture go.mod should stay verbatim: %q", fixMod)
+	}
+}
+
+func TestTranslateAnonymousStructFieldNoCollision(t *testing.T) {
+	src := t.TempDir()
+	writeTestFile(t, filepath.Join(src, "go.mod"), "module example.com/anon\n\ngo 1.24\n")
+	writeTestFile(t, filepath.Join(src, "p.go"), "package p\n\ntype T struct{}\n\nfunc (T) Format() {}\n\nfunc Use() string {\n\titems := []struct {\n\t\tname   string\n\t\tformat string\n\t}{{\"a\", \"b\"}}\n\treturn items[0].format\n}\n")
+	dst := t.TempDir()
+	if _, err := Translate(src, dst, "", nil, false); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(dst, "p.x"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	if !strings.Contains(text, "items[0].format") {
+		t.Errorf("anonymous struct field selector renamed incorrectly:\n%s", text)
+	}
+	if strings.Contains(text, "format_field") {
+		t.Errorf("unexpected format_field collision suffix:\n%s", text)
+	}
+}
+
 func TestTranslateTreePaths(t *testing.T) {
 	src := filepath.Join("..", "..", "fixtures", "tree")
 	dst := t.TempDir()

@@ -504,6 +504,28 @@ func NewEnvironment(xroot, modulePath string) *Environment {
 	}
 }
 
+// canonicalImportPath derives the import path a package is referenced by.
+// A package under a vendor/ subtree uses its canonical path after the last
+// "vendor/" segment, matching Go's vendor resolution.
+func canonicalImportPath(modPath, relDir, pkgName string) string {
+	if relDir == "" {
+		if modPath != "" {
+			return modPath
+		}
+		return pkgName
+	}
+	segs := strings.Split(relDir, "/")
+	for i := len(segs) - 1; i >= 0; i-- {
+		if segs[i] == "vendor" && i+1 < len(segs) {
+			return strings.Join(segs[i+1:], "/")
+		}
+	}
+	if modPath != "" {
+		return modPath + "/" + relDir
+	}
+	return segs[len(segs)-1]
+}
+
 func (e *Environment) StdDir(xpath string) string {
 	return filepath.Join(e.XRoot, "src", filepath.FromSlash(xpath))
 }
@@ -729,20 +751,7 @@ func CollectPackageModels(srcRoot string, env *Environment) []*PackageModel {
 	for _, key := range keyOrder {
 		pm := models[key]
 		relDir := strings.SplitN(key, "\x00", 2)[0]
-		if modPath != "" {
-			if relDir == "" {
-				pm.ImportPath = modPath
-			} else {
-				pm.ImportPath = modPath + "/" + relDir
-			}
-		} else {
-			if relDir != "" {
-				parts := strings.Split(relDir, "/")
-				pm.ImportPath = parts[len(parts)-1]
-			} else {
-				pm.ImportPath = pm.Name
-			}
-		}
+		pm.ImportPath = canonicalImportPath(modPath, relDir, pm.Name)
 		order = append(order, pm)
 	}
 

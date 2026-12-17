@@ -592,6 +592,8 @@ func (e *Emitter) resolveTypeInfoSeen(tnode *xast.Node, scope *Scope, seen map[*
 		return e.resolveTypeInfoSeen(n.Node("x"), scope, seen)
 	case "IndexExpr", "IndexListExpr":
 		return e.resolveTypeInfoSeen(n.Node("x"), scope, seen)
+	case "StructType":
+		return e.inlineStructTypeInfo(n)
 	case "Ident":
 		name := n.Str("name")
 		var lt any
@@ -1367,6 +1369,52 @@ func (e *Emitter) emitTypeParamsInline(paramsFieldlist *xast.Node, scope *Scope)
 		}
 	}
 	return strings.Join(parts, ", ")
+}
+
+// inlineStructTypeInfo builds field metadata for an anonymous struct type so
+// selector emission resolves field X names directly instead of falling back
+// to the package-wide collision heuristic.
+func (e *Emitter) inlineStructTypeInfo(st *xast.Node) *packages.TypeInfo {
+	ti := &packages.TypeInfo{
+		Kind:      "struct",
+		TypeNode:  st,
+		FieldByGo: map[string]*packages.FieldInfo{},
+		Methods:   map[string]*packages.MethodInfo{},
+	}
+	if st == nil {
+		return ti
+	}
+	fl := st.Node("fields")
+	if fl == nil {
+		return ti
+	}
+	for _, f := range fl.List("list") {
+		names := f.List("names")
+		typ := f.Node("type")
+		if len(names) == 0 {
+			base := packages.BaseTypeName(typ)
+			if base == "" {
+				base = "Embedded"
+			}
+			fi := &packages.FieldInfo{
+				GoName: base, XName: naming.Pascal(base), TypeNode: typ,
+				Embedded: true, Exported: naming.FirstRuneIsUpper(base),
+			}
+			ti.Fields = append(ti.Fields, fi)
+			ti.FieldByGo[base] = fi
+			continue
+		}
+		for _, nm := range names {
+			goName := nm.Str("name")
+			fi := &packages.FieldInfo{
+				GoName: goName, XName: naming.SafeIdent(naming.Snake(goName)), TypeNode: typ,
+				Exported: naming.FirstRuneIsUpper(goName),
+			}
+			ti.Fields = append(ti.Fields, fi)
+			ti.FieldByGo[goName] = fi
+		}
+	}
+	return ti
 }
 
 func (e *Emitter) emitInlineStructType(st *xast.Node, scope *Scope) string {
