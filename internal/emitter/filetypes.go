@@ -153,6 +153,7 @@ func (e *Emitter) initFileTypes() {
 					ti.Fields = append(ti.Fields, fi)
 					ti.FieldByGo[ex.goName] = fi
 				}
+				packages.ResolveTypeEmbeddedMethodCollisions(e.Pkg, ti)
 			case "InterfaceType":
 				ti.Kind = "interface"
 				// Method XNames come from the package-wide analysis; field

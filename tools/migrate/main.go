@@ -33,6 +33,8 @@ type RepoStatus struct {
 	Vendor           []string `json:"vendor"`
 	Patches          []string `json:"patches"`
 	PreserveTestdata bool     `json:"preserve_testdata,omitempty"`
+	PreserveVendor   bool     `json:"preserve_vendor,omitempty"`
+	PreserveGoFiles  []string `json:"preserve_go_files,omitempty"`
 	Notes            string   `json:"notes"`
 	BlockedReason    string   `json:"blocked_reason"`
 }
@@ -380,7 +382,68 @@ func (c *Config) translate(args []string, resetOut bool) error {
 			"GOFLAGS=-mod=mod",
 			"GOWORK=off",
 		}
-		if out, err := runCmd(src, env, c.GoBin, "mod", "vendor"); err != nil {
+		preserveVendor := false
+		if st, err := c.loadStatus(); err == nil {
+			if rs := st.Repos[repo]; rs != nil {
+				preserveVendor = rs.PreserveVendor
+			}
+		}
+		savedVendor := filepath.Join(c.MigrateDir, ".vendor-preserve-"+repo)
+		saved := false
+		if preserveVendor {
+			if st, err := os.Stat(filepath.Join(src, "vendor")); err == nil && st.IsDir() {
+				if err := os.RemoveAll(savedVendor); err != nil {
+					return err
+				}
+				if err := copyTree(filepath.Join(src, "vendor"), savedVendor); err != nil {
+					return err
+				}
+				saved = true
+			}
+		}
+		out, err := runCmd(src, env, c.GoBin, "mod", "vendor")
+		if saved {
+			if err == nil {
+				// Restore the upstream copy of the Go command and the old
+				// internal packages it needs, relocated under
+				// vendor/cmd/go/internal so they cannot collide with the X
+				// standard library packages of the same canonical import path.
+				vendorDst := filepath.Join(src, "vendor")
+				cmdGoSrc := filepath.Join(savedVendor, "cmd", "go")
+				if _, stErr := os.Stat(cmdGoSrc); stErr == nil {
+					if err2 := copyTree(cmdGoSrc, filepath.Join(vendorDst, "cmd", "go")); err2 != nil {
+						err = err2
+						out = ""
+					}
+				}
+				for _, n := range []string{"browser", "buildid", "test2json"} {
+					p := filepath.Join(savedVendor, "cmd", "internal", n)
+					if _, stErr := os.Stat(p); stErr == nil {
+						if err2 := copyTree(p, filepath.Join(vendorDst, "cmd", "go", "internal", n)); err2 != nil {
+							err = err2
+							out = ""
+						}
+					}
+				}
+				for _, n := range []string{"race", "singleflight", "testenv"} {
+					p := filepath.Join(savedVendor, "internal", n)
+					if _, stErr := os.Stat(p); stErr == nil {
+						if err2 := copyTree(p, filepath.Join(vendorDst, "cmd", "go", "internal", n)); err2 != nil {
+							err = err2
+							out = ""
+						}
+					}
+				}
+				if err == nil {
+					if err2 := rewritePreservedVendorImports(filepath.Join(vendorDst, "cmd", "go")); err2 != nil {
+						err = err2
+						out = ""
+					}
+				}
+			}
+			_ = os.RemoveAll(savedVendor)
+		}
+		if err != nil {
 			return fmt.Errorf("go mod vendor: %v: %s", err, out)
 		}
 	}
@@ -400,6 +463,30 @@ func (c *Config) translate(args []string, resetOut bool) error {
 	}
 	if err := normalizeLF(out); err != nil {
 		return err
+	}
+	if st, stErr := c.loadStatus(); stErr == nil {
+		if rs := st.Repos[repo]; rs != nil {
+			for _, spec := range rs.PreserveGoFiles {
+				srcRel, dstRel := spec, spec
+				if i := strings.Index(spec, "=>"); i >= 0 {
+					srcRel = strings.TrimSpace(spec[:i])
+					dstRel = strings.TrimSpace(spec[i+2:])
+				}
+				srcRel = filepath.ToSlash(srcRel)
+				dstRel = filepath.ToSlash(dstRel)
+				data, rerr := os.ReadFile(filepath.Join(src, filepath.FromSlash(srcRel)))
+				if rerr != nil {
+					return fmt.Errorf("copy preserved go file %s: %v", srcRel, rerr)
+				}
+				dst := filepath.Join(out, filepath.FromSlash(dstRel))
+				if mkerr := os.MkdirAll(filepath.Dir(dst), 0777); mkerr != nil {
+					return mkerr
+				}
+				if werr := os.WriteFile(dst, data, 0666); werr != nil {
+					return werr
+				}
+			}
+		}
 	}
 	module := ""
 	if data, err := os.ReadFile(filepath.Join(src, "go.mod")); err == nil {
@@ -421,6 +508,31 @@ func (c *Config) translate(args []string, resetOut bool) error {
 	}
 	fmt.Printf("%s: %s", repo, trOut)
 	return nil
+}
+
+func rewritePreservedVendorImports(root string) error {
+	repl := strings.NewReplacer(
+		`"cmd/internal/browser"`, `"cmd/go/internal/browser"`,
+		`"cmd/internal/buildid"`, `"cmd/go/internal/buildid"`,
+		`"cmd/internal/test2json"`, `"cmd/go/internal/test2json"`,
+		`"internal/race"`, `"cmd/go/internal/race"`,
+		`"internal/singleflight"`, `"cmd/go/internal/singleflight"`,
+		`"internal/testenv"`, `"cmd/go/internal/testenv"`,
+	)
+	return filepath.Walk(root, func(p string, info os.FileInfo, err error) error {
+		if err != nil || info == nil || info.IsDir() || !strings.HasSuffix(p, ".go") {
+			return err
+		}
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		updated := []byte(repl.Replace(string(data)))
+		if bytes.Equal(data, updated) {
+			return nil
+		}
+		return os.WriteFile(p, updated, info.Mode().Perm())
+	})
 }
 
 func (c *Config) xEnv(repo string) []string {
@@ -792,8 +904,17 @@ func (c *Config) publish(args []string) error {
 	if o, err := runCmd(wd, nil, "git", "fetch", "origin", "master", "--quiet"); err != nil {
 		return fmt.Errorf("git fetch: %v: %s", err, o)
 	}
-	if o, err := runCmd(wd, nil, "git", "checkout", "-B", "x", "origin/master", "--quiet"); err != nil {
-		return fmt.Errorf("git checkout x: %v: %s", err, o)
+	if o, err := runCmd(wd, nil, "git", "update-ref", "refs/heads/x", "origin/master"); err != nil {
+		return fmt.Errorf("git update-ref x: %v: %s", err, o)
+	}
+	if o, err := runCmd(wd, nil, "git", "symbolic-ref", "HEAD", "refs/heads/x"); err != nil {
+		return fmt.Errorf("git symbolic-ref HEAD: %v: %s", err, o)
+	}
+	// Populate the index from the base tree without checking out blobs; the
+	// working tree is replaced by out/ below. This also supports partial
+	// (blobless) clones of large repositories.
+	if o, err := runCmd(wd, nil, "git", "read-tree", "origin/master"); err != nil {
+		return fmt.Errorf("git read-tree: %v: %s", err, o)
 	}
 	entries, err := os.ReadDir(wd)
 	if err != nil {

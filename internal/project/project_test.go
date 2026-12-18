@@ -164,7 +164,7 @@ func f() int {
 	text := strings.ReplaceAll(string(data), "\r\n", "\n")
 	for _, want := range []string{
 		"let df: DomFrontier = nil",
-		"let p = make(Palette, 3)",
+		"let p = Palette::with_length(3)",
 		"for i in 0..<N {",
 	} {
 		if !strings.Contains(text, want) {

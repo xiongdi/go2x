@@ -876,6 +876,11 @@ func unwrapRangeConstraint(c *xast.Node) *xast.Node {
 }
 
 func (e *Emitter) classifyRangeType(x, tx *xast.Node, scope *Scope) (string, *xast.Node, *xast.Node) {
+	e.rangeDepth++
+	defer func() { e.rangeDepth-- }()
+	if e.rangeDepth > 100 {
+		return "slice", nil, INT_TYPE
+	}
 	if tx != nil {
 		if kind, elem, key, ok := e.iterSeqType(tx, scope); ok {
 			return kind, elem, key
@@ -991,6 +996,42 @@ func (e *Emitter) classifyRangeType(x, tx *xast.Node, scope *Scope) (string, *xa
 		}
 	}
 	return "slice", nil, INT_TYPE
+}
+
+// typePatternNeedsAlias reports whether an X type-switch pattern must be
+// written with an explicit "as name" binding. Fixed-array types contain a
+// semicolon inside brackets and otherwise parse like an expression pattern.
+func typePatternNeedsAlias(n *xast.Node) bool {
+	if n == nil {
+		return false
+	}
+	switch xast.Kind(n) {
+	case "ArrayType":
+		if n.Node("len") != nil {
+			return true
+		}
+		return typePatternNeedsAlias(n.Node("elt"))
+	case "StarExpr":
+		return typePatternNeedsAlias(n.Node("x"))
+	case "ParenExpr":
+		return typePatternNeedsAlias(n.Node("x"))
+	case "MapType":
+		return typePatternNeedsAlias(n.Node("key")) || typePatternNeedsAlias(n.Node("value"))
+	case "ChanType":
+		return typePatternNeedsAlias(n.Node("value"))
+	case "IndexExpr":
+		return typePatternNeedsAlias(n.Node("x")) || typePatternNeedsAlias(n.Node("index"))
+	case "IndexListExpr":
+		if typePatternNeedsAlias(n.Node("x")) {
+			return true
+		}
+		for _, a := range n.List("indices") {
+			if typePatternNeedsAlias(a) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func (e *Emitter) emitSwitch(st *xast.Node, scope *Scope, fc *FuncCtx, ind int) {
@@ -1156,6 +1197,7 @@ func (e *Emitter) emitTypeSwitchInner(assign, body *xast.Node, scope *Scope, fc 
 			}
 			var patStrs []string
 			var caseType *xast.Node
+			needsPatAlias := false
 			for _, p := range pats {
 				if xast.Kind(p) == "Ident" && p.Str("name") == "nil" {
 					patStrs = append(patStrs, "nil")
@@ -1164,6 +1206,9 @@ func (e *Emitter) emitTypeSwitchInner(assign, body *xast.Node, scope *Scope, fc 
 					patStrs = append(patStrs, "_")
 				} else {
 					patStrs = append(patStrs, e.emitType(p, scope, false))
+					if typePatternNeedsAlias(p) {
+						needsPatAlias = true
+					}
 					if len(pats) == 1 {
 						caseType = p
 					}
@@ -1174,11 +1219,26 @@ func (e *Emitter) emitTypeSwitchInner(assign, body *xast.Node, scope *Scope, fc 
 			if bindGo != "" && bindGo != "_" {
 				armUsesBind = e.nodeUsesIdent(cl.Get("body"), bindGo)
 			}
+			alias := ""
+			if patS != "_" && (armUsesBind || needsPatAlias) {
+				if bindXName != "" {
+					alias = bindXName
+				} else if needsPatAlias {
+					if fc.Uniq != nil {
+						alias = fc.Uniq.Fresh("case_value")
+					} else {
+						alias = "case_value"
+					}
+				}
+			}
 			armHead := patS + " => {"
-			if bindXName != "" && patS != "_" && armUsesBind {
-				armHead = patS + " as " + bindXName + " => {"
+			if alias != "" {
+				armHead = patS + " as " + alias + " => {"
 			}
 			e.emitLine(ind+1, armHead)
+			if alias != "" && !armUsesBind {
+				e.emitLine(ind+2, "let _ = "+alias)
+			}
 			sc := NewScope(scope)
 			if bindGo != "" && bindGo != "_" && bindXName != "" {
 				sc.Define(newBinding(bindGo, bindXName, caseType))
@@ -1600,15 +1660,18 @@ func (e *Emitter) emitEmbeddedForwarders(ti *packages.TypeInfo, scope *Scope, in
 		if xast.Kind(x) != "Ident" || xast.Kind(sel) != "Ident" {
 			continue
 		}
-		imp := e.Fm.ImportByName[x.Str("name")]
-		if imp == nil || imp.XSyms == nil {
-			continue
-		}
 		recv := naming.Pascal(sel.Str("name"))
 		if v, ok := naming.ReservedTypeNames[recv]; ok {
 			recv = v
 		}
-		if !imp.XSyms.Interfaces[recv] {
+		var imp *packages.ImportSpec
+		for _, cand := range e.candidateImportsForBinding(x.Str("name"), ti, fi.TypeNode) {
+			if cand.XSyms != nil && cand.XSyms.Interfaces[recv] {
+				imp = cand
+				break
+			}
+		}
+		if imp == nil || imp.XSyms == nil || !imp.XSyms.Interfaces[recv] {
 			continue
 		}
 		methods := imp.XSyms.Methods[recv]
@@ -2134,9 +2197,13 @@ func (e *Emitter) emitVarGen(d *xast.Node, scope *Scope, ind int, local bool, fc
 					e.emitLine(ind, exp+"let "+mut+xn+tstr+" = "+val)
 				}
 			} else if len(values) == 1 {
+				exp := ""
 				var comps []string
 				for _, nm := range names {
 					goName := nm.Str("name")
+					if naming.FirstRuneIsUpper(goName) {
+						exp = "export "
+					}
 					if goName == "_" {
 						comps = append(comps, "_")
 					} else {
@@ -2154,7 +2221,7 @@ func (e *Emitter) emitVarGen(d *xast.Node, scope *Scope, ind int, local bool, fc
 					}
 				}
 				val := e.emitExpr(values[0], scope, ind)
-				e.emitLine(ind, "let ("+strings.Join(comps, ", ")+") = "+val)
+				e.emitLine(ind, exp+"let ("+strings.Join(comps, ", ")+") = "+val)
 			} else {
 				for _, nm := range names {
 					goName := nm.Str("name")
@@ -2620,13 +2687,16 @@ func (e *Emitter) emitFile() string {
 			unsupported("file decl %s", dk)
 		}
 	}
-	if len(e.extraImports) > 0 {
+	if len(e.extraImports) > 0 || len(e.extraImportLines) > 0 {
 		pos := e.extraImportPos
 		if pos < 0 || pos > len(e.out) {
 			pos = len(e.out)
 		}
-		lines := make([]string, 0, len(e.extraImports)+1)
+		lines := make([]string, 0, len(e.extraImports)+len(e.extraImportLines)+1)
 		for _, imp := range e.extraImports {
+			lines = append(lines, "import "+imp)
+		}
+		for _, imp := range e.extraImportLines {
 			lines = append(lines, "import "+imp)
 		}
 		if pos >= len(e.out) || e.out[pos] != "" {

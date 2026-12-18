@@ -178,6 +178,16 @@ func RewriteImportPath(p, modulePath string) string {
 	return strings.Join(parts, "/")
 }
 
+// VendorImportPath preserves literal vendor-subtree import paths (which keep
+// go/gofmt directory names) while still applying the cgo -> cx segment rename.
+func VendorImportPath(p string) string {
+	parts := strings.Split(p, "/")
+	for i := range parts {
+		parts[i] = replaceCgo(parts[i])
+	}
+	return strings.Join(parts, "/")
+}
+
 func XImportText(xpath string) string {
 	if xpath == "C" {
 		return `"C"`
@@ -332,6 +342,7 @@ type XPackageSymbols struct {
 	StructEmbedded      map[string]map[string]bool
 	ScalarTypes         map[string]string
 	TypeBases           map[string]string
+	Imports             map[string]string
 	Funcs               map[string]bool
 	FuncResults         map[string]string
 	Vars                map[string]bool
@@ -357,6 +368,7 @@ func NewXPackageSymbols(xpath string) *XPackageSymbols {
 		StructEmbedded:      make(map[string]map[string]bool),
 		ScalarTypes:         make(map[string]string),
 		TypeBases:           make(map[string]string),
+		Imports:             make(map[string]string),
 		Funcs:               make(map[string]bool),
 		FuncResults:         make(map[string]string),
 		Vars:                make(map[string]bool),
@@ -392,6 +404,7 @@ func (s *XPackageSymbols) ScalarZero(name string) (string, bool) {
 
 var (
 	reModuleLine      = regexp.MustCompile(`^module\s+([A-Za-z_]\w*)`)
+	reImportLine      = regexp.MustCompile(`^import\s+(\S+)(?:\s+as\s+([A-Za-z_]\w*))?\s*$`)
 	reExportConst     = regexp.MustCompile(`^export\s+const\s+([A-Za-z_]\w*)`)
 	reExportConstType = regexp.MustCompile(`^export\s+const\s+([A-Za-z_]\w*)\s*:\s*([^=]+?)\s*=`)
 	reExportLet       = regexp.MustCompile(`^export\s+let\s+(?:mutable\s+)?([A-Za-z_]\w*)`)
@@ -517,6 +530,30 @@ func (s *XPackageSymbols) ScanText(text string) {
 	curStruct := ""
 	curInterface := ""
 	for _, line := range splitLinesPython(text) {
+		if m := reImportLine.FindStringSubmatch(strings.TrimSpace(line)); m != nil {
+			rawPath := m[1]
+			if strings.HasPrefix(rawPath, `"`) && strings.HasSuffix(rawPath, `"`) {
+				rawPath = GoUnquote(rawPath)
+			} else {
+				rawPath = strings.ReplaceAll(rawPath, ".", "/")
+			}
+			if rawPath != "" && rawPath != "C" && !strings.HasPrefix(rawPath, ".") {
+				binding := m[2]
+				if binding == "" {
+					if idx := strings.LastIndex(rawPath, "/"); idx >= 0 {
+						binding = rawPath[idx+1:]
+					} else {
+						binding = rawPath
+					}
+				}
+				if binding != "" && binding != "_" && binding != "." {
+					if _, exists := s.Imports[binding]; !exists {
+						s.Imports[binding] = rawPath
+					}
+				}
+			}
+			continue
+		}
 		if curInterface != "" {
 			if strings.HasPrefix(strings.TrimSpace(line), "}") {
 				curInterface = ""
@@ -1144,7 +1181,112 @@ func CollectPackageModelsSkip(srcRoot string, env *Environment, skipAbsDirs map[
 			ResolveFileImports(fm, env)
 		}
 	}
+	ResolveEmbeddedMethodFieldCollisions(order)
 	return order
+}
+
+// ResolveEmbeddedMethodFieldCollisions renames struct fields whose translated
+// snake_case name collides with a promoted method from an embedded interface.
+// X requires a struct's fields and methods to have distinct names even when Go
+// distinguished them by capitalization (for example a field addr and the
+// promoted net.Listener method Addr).
+func ResolveEmbeddedMethodFieldCollisions(models []*PackageModel) {
+	for _, pm := range models {
+		if pm == nil {
+			continue
+		}
+		for _, ti := range pm.Types {
+			ResolveTypeEmbeddedMethodCollisions(pm, ti)
+		}
+	}
+}
+
+// ResolveTypeEmbeddedMethodCollisions renames struct fields whose translated
+// snake_case name collides with a promoted method from an embedded interface.
+// X requires a struct's fields and methods to have distinct names even when Go
+// distinguished them by capitalization (for example a field addr and the
+// promoted net.Listener method Addr).
+func ResolveTypeEmbeddedMethodCollisions(pm *PackageModel, ti *TypeInfo) {
+	if pm == nil || ti == nil || ti.Kind != "struct" {
+		return
+	}
+	impByBinding := map[string]*ImportSpec{}
+	for _, fm := range pm.Files {
+		for binding, imp := range fm.ImportByName {
+			if _, ok := impByBinding[binding]; !ok {
+				impByBinding[binding] = imp
+			}
+		}
+	}
+	promoted := map[string]bool{}
+	for _, fi := range ti.Fields {
+		if fi == nil || !fi.Embedded {
+			continue
+		}
+		tn := fi.TypeNode
+		for tn != nil && xast.Kind(tn) == "StarExpr" {
+			tn = tn.Node("x")
+		}
+		if xast.Kind(tn) != "SelectorExpr" {
+			if xast.Kind(tn) == "Ident" {
+				if sub := pm.Types[tn.Str("name")]; sub != nil && sub.Kind == "interface" {
+					for _, mi := range sub.Methods {
+						if mi != nil && mi.XName != "" {
+							promoted[mi.XName] = true
+						}
+					}
+				}
+			}
+			continue
+		}
+		x := tn.Node("x")
+		sel := tn.Node("sel")
+		if xast.Kind(x) != "Ident" || xast.Kind(sel) != "Ident" {
+			continue
+		}
+		imp := impByBinding[x.Str("name")]
+		if imp == nil || imp.XSyms == nil {
+			continue
+		}
+		recv := naming.Pascal(sel.Str("name"))
+		if v, ok := naming.ReservedTypeNames[recv]; ok {
+			recv = v
+		}
+		for name := range imp.XSyms.Methods[recv] {
+			promoted[name] = true
+		}
+	}
+	if len(promoted) == 0 {
+		return
+	}
+	used := map[string]bool{}
+	for _, fi := range ti.Fields {
+		if fi != nil && fi.XName != "" {
+			used[fi.XName] = true
+		}
+	}
+	for _, mi := range ti.Methods {
+		if mi != nil && mi.XName != "" {
+			used[mi.XName] = true
+		}
+	}
+	for name := range promoted {
+		used[name] = true
+	}
+	uniq := naming.NewUniqueNames(used)
+	for _, fi := range ti.Fields {
+		if fi == nil || fi.Embedded || fi.XName == "" {
+			continue
+		}
+		if promoted[fi.XName] {
+			newName := uniq.Fresh(fi.XName + "_field")
+			if pm.CollisionFields == nil {
+				pm.CollisionFields = map[string]bool{}
+			}
+			pm.CollisionFields[naming.Snake(fi.GoName)] = true
+			fi.XName = newName
+		}
+	}
 }
 
 func sortDeclNamesFromMap[T any](m map[string]T) []string {
@@ -1255,7 +1397,17 @@ func AnalyzePackage(pm *PackageModel) {
 		pm.Decls[goName] = &DeclInfo{GoName: goName, XName: xname, Exported: ti.Exported, Kind: "type", Spec: tr.spec, TypeNode: tr.node}
 	}
 
+	// Go's package initialization function must keep the X name "init" so the
+	// compiler registers it as package init. Other declarations whose snake
+	// name is "init" (notably exported Init) are renamed around it.
+	if d, ok := funcsRaw["init"]; ok {
+		xname := uniq.Fresh("init")
+		pm.Decls["init"] = &DeclInfo{GoName: "init", XName: xname, Exported: false, Kind: "func", Node: d}
+	}
 	for _, goName := range sortDeclNamesFromMap(funcsRaw) {
+		if goName == "init" {
+			continue
+		}
 		xname := uniq.Fresh(naming.SnakeKind("func", goName))
 		d := funcsRaw[goName]
 		pm.Decls[goName] = &DeclInfo{GoName: goName, XName: xname, Exported: naming.FirstRuneIsUpper(goName), Kind: "func", Node: d}
@@ -1591,6 +1743,9 @@ func AnalyzePackage(pm *PackageModel) {
 }
 
 func ResolveFileImports(fm *FileModel, env *Environment) {
+	fm.Imports = nil
+	fm.ImportByName = make(map[string]*ImportSpec)
+	fm.DotImports = nil
 	pkg := fm.Pkg
 	modulePath := env.ModulePath
 	if modulePath == "" {
@@ -1613,6 +1768,10 @@ func ResolveFileImports(fm *FileModel, env *Environment) {
 			pnode := sp.Node("path")
 			orig := GoUnquote(pnode.StrDefault("value", `""`))
 			xpath := RewriteImportPath(orig, modulePath)
+			localPkg := env.PackageModels[orig]
+			if localPkg != nil && strings.Contains(filepath.ToSlash(localPkg.Dir), "/vendor/") {
+				xpath = VendorImportPath(orig)
+			}
 			aliasNode := sp.Node("name")
 			alias := ""
 			hasAlias := false
@@ -1623,7 +1782,6 @@ func ResolveFileImports(fm *FileModel, env *Environment) {
 			xtext := XImportText(xpath)
 			blank := alias == "_"
 			dot := alias == "."
-			localPkg := env.PackageModels[orig]
 			var xsyms *XPackageSymbols
 			if localPkg == nil && !blank {
 				scanPath := orig

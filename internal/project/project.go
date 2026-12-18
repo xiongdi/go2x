@@ -465,6 +465,41 @@ func embeddedGoFiles(srcRoot string) map[string]bool {
 			return nil
 		}
 		dir := filepath.Dir(p)
+		addFile := func(full string) {
+			if !strings.HasSuffix(full, ".go") {
+				return
+			}
+			if st, serr := os.Stat(full); serr == nil && !st.IsDir() {
+				if rel, rerr := filepath.Rel(srcRoot, full); rerr == nil {
+					out[filepath.ToSlash(rel)] = true
+				}
+			}
+		}
+		var addPath func(string)
+		addPath = func(full string) {
+			st, serr := os.Stat(full)
+			if serr != nil {
+				return
+			}
+			if !st.IsDir() {
+				addFile(full)
+				return
+			}
+			_ = filepath.WalkDir(full, func(fp string, d fs.DirEntry, werr error) error {
+				if werr != nil {
+					return nil
+				}
+				if d.IsDir() {
+					name := d.Name()
+					if fp != full && (name == ".git" || name == ".hg" || name == ".svn" || name == "node_modules") {
+						return filepath.SkipDir
+					}
+					return nil
+				}
+				addFile(fp)
+				return nil
+			})
+		}
 		for _, line := range strings.Split(strings.ReplaceAll(string(data), "\r\n", "\n"), "\n") {
 			t := strings.TrimSpace(line)
 			if !strings.HasPrefix(t, "//go:embed") {
@@ -472,26 +507,17 @@ func embeddedGoFiles(srcRoot string) map[string]bool {
 			}
 			rest := t[len("//go:embed"):]
 			for _, pat := range splitEmbedArgs(rest) {
-				if !strings.HasSuffix(pat, ".go") || strings.HasPrefix(pat, "/") || strings.Contains(pat, "..") {
+				if strings.HasPrefix(pat, "/") || strings.Contains(pat, "..") {
 					continue
 				}
 				if strings.ContainsAny(pat, "*?[\\") {
 					matches, _ := filepath.Glob(filepath.Join(dir, filepath.FromSlash(pat)))
 					for _, m := range matches {
-						if st, serr := os.Stat(m); serr == nil && !st.IsDir() {
-							if rel, rerr := filepath.Rel(srcRoot, m); rerr == nil {
-								out[filepath.ToSlash(rel)] = true
-							}
-						}
+						addPath(m)
 					}
 					continue
 				}
-				full := filepath.Join(dir, filepath.FromSlash(pat))
-				if st, serr := os.Stat(full); serr == nil && !st.IsDir() {
-					if rel, rerr := filepath.Rel(srcRoot, full); rerr == nil {
-						out[filepath.ToSlash(rel)] = true
-					}
-				}
+				addPath(filepath.Join(dir, filepath.FromSlash(pat)))
 			}
 		}
 		return nil
@@ -709,6 +735,23 @@ func translateProject(srcRoot, dstRoot string, opts Options) (Stats, error) {
 		models := packages.CollectPackageModelsSkip(m.absDir, env, skipAbsByModule[m.absDir])
 		if opts.PreserveTestdata || len(rawEmbedded) > 0 {
 			models = filterRawModels(models, opts.PreserveTestdata, rawEmbedded, m.relDir)
+			// Drop models whose files were filtered (for example testdata
+			// fixtures) from the import lookup so they cannot shadow X
+			// standard-library packages with the same canonical import path.
+			keep := make(map[*packages.PackageModel]bool, len(models))
+			for _, pm := range models {
+				keep[pm] = true
+			}
+			for ip, pm := range env.PackageModels {
+				if !keep[pm] {
+					delete(env.PackageModels, ip)
+				}
+			}
+			for _, pm := range models {
+				for _, fm := range pm.Files {
+					packages.ResolveFileImports(fm, env)
+				}
+			}
 		}
 		collectAsmRenames(models, asmRenames, asmPkgRenames)
 		renamedModuleRel := packages.RenameRelPath(m.relDir)

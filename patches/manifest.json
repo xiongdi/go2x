@@ -4455,6 +4455,372 @@
       "source": "google/externalaccount/aws_test.go",
       "target": "google/externalaccount/aws_test.x",
       "file": "golang.org/x/oauth2/google/externalaccount/aws_test.x"
+    },
+    {
+      "module": "google.golang.org/open2opaque",
+      "source": "vendor/golang.org/x/tools/go/ast/edge/edge.go",
+      "target": "vendor/golang.org/x/tools/go/ast/edge/edge.x",
+      "file": "google.golang.org/open2opaque/vendor/golang.org/x/tools/go/ast/edge/edge.x"
+    },
+    {
+      "module": "google.golang.org/open2opaque",
+      "source": "vendor/golang.org/x/tools/go/ast/astutil/rewrite.go",
+      "target": "vendor/golang.org/x/tools/go/ast/astutil/rewrite.x",
+      "file": "google.golang.org/open2opaque/vendor/golang.org/x/tools/go/ast/astutil/rewrite.x"
+    },
+    {
+      "module": "google.golang.org/open2opaque",
+      "source": "vendor/github.com/google/go-cmp/cmp/cmpopts/struct_filter.go",
+      "target": "vendor/github.com/google/go-cmp/cmp/cmpopts/struct_filter.x",
+      "file": "google.golang.org/open2opaque/vendor/github.com/google/go-cmp/cmp/cmpopts/struct_filter.x"
+    },
+    {
+      "module": "google.golang.org/open2opaque",
+      "source": "vendor/github.com/dave/dst/dstutil/rewrite.go",
+      "target": "vendor/github.com/dave/dst/dstutil/rewrite.x",
+      "file": "google.golang.org/open2opaque/vendor/github.com/dave/dst/dstutil/rewrite.x"
+    },
+    {
+      "module": "google.golang.org/open2opaque",
+      "source": "internal/fix/rules_commonload_test.go",
+      "target": "internal/fix/rules_commonload_test.x",
+      "file": "google.golang.org/open2opaque/internal/fix/rules_commonload_test.x"
+    },
+    {
+      "module": "golang.org/x/debug",
+      "source": "dwtest/dwloc_test.go",
+      "target": "dwtest/dwloc_test.x",
+      "file": "golang.org/x/debug/dwtest/dwloc_test.x"
+    },
+    {
+      "module": "golang.org/x/vuln",
+      "source": "vendor/golang.org/x/tools/go/ast/edge/edge.go",
+      "target": "vendor/golang.org/x/tools/go/ast/edge/edge.x",
+      "file": "golang.org/x/vuln/vendor/golang.org/x/tools/go/ast/edge/edge.x"
+    },
+    {
+      "module": "golang.org/x/vuln",
+      "source": "vendor/golang.org/x/tools/go/ast/astutil/rewrite.go",
+      "target": "vendor/golang.org/x/tools/go/ast/astutil/rewrite.x",
+      "file": "golang.org/x/vuln/vendor/golang.org/x/tools/go/ast/astutil/rewrite.x"
+    },
+    {
+      "module": "golang.org/x/vuln",
+      "source": "vendor/github.com/google/go-cmp/cmp/cmpopts/struct_filter.go",
+      "target": "vendor/github.com/google/go-cmp/cmp/cmpopts/struct_filter.x",
+      "file": "golang.org/x/vuln/vendor/github.com/google/go-cmp/cmp/cmpopts/struct_filter.x"
+    },
+    {
+      "module": "golang.org/x/vuln",
+      "source": "vendor/golang.org/x/tools/internal/testenv/testenv.go",
+      "target": "vendor/golang.org/x/tools/internal/testenv/testenv.x",
+      "file": "golang.org/x/vuln/vendor/golang.org/x/tools/internal/testenv/testenv.x"
+    },
+    {
+      "module": "golang.org/x/vuln",
+      "source": "internal/test/buildtest.go",
+      "target": "internal/test/buildtest.x",
+      "file": "golang.org/x/vuln/internal/test/buildtest.x"
+    },
+    {
+      "module": "golang.org/x/vuln",
+      "source": "internal/test/packages.go",
+      "target": "internal/test/packages.x",
+      "file": "golang.org/x/vuln/internal/test/packages.x"
+    },
+    {
+      "module": "golang.org/x/vuln",
+      "source": "cmd/govulncheck/main_test.go",
+      "target": "cmd/govulncheck/main_test.x",
+      "file": "golang.org/x/vuln/cmd/govulncheck/main_test.x"
+    },
+    {
+      "module": "golang.org/x/vuln",
+      "source": "all_test.go",
+      "target": "all_test.x",
+      "file": "golang.org/x/vuln/all_test.x"
+    },
+    {
+      "module": "golang.org/x/debug",
+      "source": "internal/gocore/gocore_test.go",
+      "target": "internal/gocore/gocore_test.x",
+      "file": "golang.org/x/debug/internal/gocore/gocore_test.x"
+    },
+    {
+      "module": "google.golang.org/appengine",
+      "source": "vendor/google.golang.org/grpc/balancer/endpointsharding/endpointsharding.go",
+      "target": "vendor/google.golang.org/grpc/balancer/endpointsharding/endpointsharding.x",
+      "file": "google.golang.org/appengine/vendor/google.golang.org/grpc/balancer/endpointsharding/endpointsharding.x"
+    },
+    {
+      "module": "google.golang.org/appengine",
+      "source": "internal/api.go",
+      "target": "internal/api.x",
+      "file": "google.golang.org/appengine/internal/api.x"
+    },
+    {
+      "module": "google.golang.org/appengine",
+      "source": "internal/api_test.go",
+      "target": "internal/api_test.x",
+      "file": "google.golang.org/appengine/internal/api_test.x"
+    },
+    {
+      "module": "google.golang.org/appengine",
+      "source": "internal/main_test.go",
+      "target": "internal/main_test.x",
+      "file": "google.golang.org/appengine/internal/main_test.x"
+    },
+    {
+      "module": "google.golang.org/appengine",
+      "source": "datastore/prop.go",
+      "target": "datastore/prop.x",
+      "file": "google.golang.org/appengine/datastore/prop.x"
+    },
+    {
+      "module": "google.golang.org/appengine",
+      "source": "search/struct.go",
+      "target": "search/struct.x",
+      "file": "google.golang.org/appengine/search/struct.x"
+    },
+    {
+      "module": "google.golang.org/appengine",
+      "source": "delay/delay.go",
+      "target": "delay/delay.x",
+      "file": "google.golang.org/appengine/delay/delay.x"
+    },
+    {
+      "module": "google.golang.org/appengine/v2",
+      "source": "v2/vendor/google.golang.org/grpc/balancer/endpointsharding/endpointsharding.go",
+      "target": "v2/vendor/google.golang.org/grpc/balancer/endpointsharding/endpointsharding.x",
+      "file": "google.golang.org/appengine/v2/v2/vendor/google.golang.org/grpc/balancer/endpointsharding/endpointsharding.x"
+    },
+    {
+      "module": "google.golang.org/appengine/v2",
+      "source": "v2/datastore/prop.go",
+      "target": "v2/datastore/prop.x",
+      "file": "google.golang.org/appengine/v2/v2/datastore/prop.x"
+    },
+    {
+      "module": "google.golang.org/appengine/v2",
+      "source": "v2/search/struct.go",
+      "target": "v2/search/struct.x",
+      "file": "google.golang.org/appengine/v2/v2/search/struct.x"
+    },
+    {
+      "module": "google.golang.org/appengine/v2",
+      "source": "v2/internal/api.go",
+      "target": "v2/internal/api.x",
+      "file": "google.golang.org/appengine/v2/v2/internal/api.x"
+    },
+    {
+      "module": "google.golang.org/appengine/v2",
+      "source": "v2/delay/delay.go",
+      "target": "v2/delay/delay.x",
+      "file": "google.golang.org/appengine/v2/v2/delay/delay.x"
+    },
+    {
+      "module": "google.golang.org/appengine/v2",
+      "source": "v2/internal/api_test.go",
+      "target": "v2/internal/api_test.x",
+      "file": "google.golang.org/appengine/v2/v2/internal/api_test.x"
+    },
+    {
+      "module": "google.golang.org/appengine/v2",
+      "source": "v2/internal/main_test.go",
+      "target": "v2/internal/main_test.x",
+      "file": "google.golang.org/appengine/v2/v2/internal/main_test.x"
+    },
+    {
+      "module": "golang.org/x/exp",
+      "source": "slog/handler_test.go",
+      "target": "slog/handler_test.x",
+      "file": "golang.org/x/exp/slog/handler_test.x"
+    },
+    {
+      "module": "golang.org/x/exp",
+      "source": "slog/logger_test.go",
+      "target": "slog/logger_test.x",
+      "file": "golang.org/x/exp/slog/logger_test.x"
+    },
+    {
+      "module": "golang.org/x/exp",
+      "source": "slog/record_test.go",
+      "target": "slog/record_test.x",
+      "file": "golang.org/x/exp/slog/record_test.x"
+    },
+    {
+      "module": "golang.org/x/exp",
+      "source": "slog/text_handler_test.go",
+      "target": "slog/text_handler_test.x",
+      "file": "golang.org/x/exp/slog/text_handler_test.x"
+    },
+    {
+      "module": "golang.org/x/exp",
+      "source": "slog/value_test.go",
+      "target": "slog/value_test.x",
+      "file": "golang.org/x/exp/slog/value_test.x"
+    },
+    {
+      "module": "golang.org/x/exp",
+      "source": "rand/regress_test.go",
+      "target": "rand/regress_test.x",
+      "file": "golang.org/x/exp/rand/regress_test.x"
+    },
+    {
+      "module": "golang.org/x/exp",
+      "source": "vendor/golang.org/x/tools/go/ast/edge/edge.go",
+      "target": "vendor/golang.org/x/tools/go/ast/edge/edge.x",
+      "file": "golang.org/x/exp/vendor/golang.org/x/tools/go/ast/edge/edge.x"
+    },
+    {
+      "module": "golang.org/x/exp",
+      "source": "maps/maps.go",
+      "target": "maps/maps.x",
+      "file": "golang.org/x/exp/maps/maps.x"
+    },
+    {
+      "module": "golang.org/x/exp",
+      "source": "maps/maps_test.go",
+      "target": "maps/maps_test.x",
+      "file": "golang.org/x/exp/maps/maps_test.x"
+    },
+    {
+      "module": "golang.org/x/exp",
+      "source": "constraints/constraints_test.go",
+      "target": "constraints/constraints_test.x",
+      "file": "golang.org/x/exp/constraints/constraints_test.x"
+    },
+    {
+      "module": "golang.org/x/exp",
+      "source": "cmd/txtar/txtar_test.go",
+      "target": "cmd/txtar/txtar_test.x",
+      "file": "golang.org/x/exp/cmd/txtar/txtar_test.x"
+    },
+    {
+      "module": "golang.org/x/exp",
+      "source": "mmap/mmap_test.go",
+      "target": "mmap/mmap_test.x",
+      "file": "golang.org/x/exp/mmap/mmap_test.x"
+    },
+    {
+      "module": "golang.org/x/exp",
+      "source": "apidiff/apidiff_test.go",
+      "target": "apidiff/apidiff_test.x",
+      "file": "golang.org/x/exp/apidiff/apidiff_test.x"
+    },
+    {
+      "module": "golang.org/x/exp/collection",
+      "source": "collection/collection_test.go",
+      "target": "collection/collection_test.x",
+      "file": "golang.org/x/exp/collection/collection/collection_test.x"
+    },
+    {
+      "module": "golang.org/x/exp/event",
+      "source": "event/eventtest/eventtest.go",
+      "target": "event/eventtest/eventtest.x",
+      "file": "golang.org/x/exp/event/event/eventtest/eventtest.x"
+    },
+    {
+      "module": "golang.org/x/exp/event",
+      "source": "event/source_test.go",
+      "target": "event/source_test.x",
+      "file": "golang.org/x/exp/event/event/source_test.x"
+    },
+    {
+      "module": "golang.org/x/exp/event",
+      "source": "event/vendor/github.com/google/go-cmp/cmp/cmpopts/struct_filter.go",
+      "target": "event/vendor/github.com/google/go-cmp/cmp/cmpopts/struct_filter.x",
+      "file": "golang.org/x/exp/event/event/vendor/github.com/google/go-cmp/cmp/cmpopts/struct_filter.x"
+    },
+    {
+      "module": "golang.org/x/exp/eval",
+      "source": "eval/vendor/github.com/google/go-cmp/cmp/cmpopts/struct_filter.go",
+      "target": "eval/vendor/github.com/google/go-cmp/cmp/cmpopts/struct_filter.x",
+      "file": "golang.org/x/exp/eval/eval/vendor/github.com/google/go-cmp/cmp/cmpopts/struct_filter.x"
+    },
+    {
+      "module": "golang.org/x/exp/jsonrpc2",
+      "source": "jsonrpc2/vendor/github.com/google/go-cmp/cmp/cmpopts/struct_filter.go",
+      "target": "jsonrpc2/vendor/github.com/google/go-cmp/cmp/cmpopts/struct_filter.x",
+      "file": "golang.org/x/exp/jsonrpc2/jsonrpc2/vendor/github.com/google/go-cmp/cmp/cmpopts/struct_filter.x"
+    },
+    {
+      "module": "golang.org/x/exp/errors",
+      "source": "errors/fmt/errors_test.go",
+      "target": "errors/fmt/errors_test.x",
+      "file": "golang.org/x/exp/errors/errors/fmt/errors_test.x"
+    },
+    {
+      "module": "golang.org/x/exp/errors",
+      "source": "errors/fmt/fmt_test.go",
+      "target": "errors/fmt/fmt_test.x",
+      "file": "golang.org/x/exp/errors/errors/fmt/fmt_test.x"
+    },
+    {
+      "module": "golang.org/x/example/ragserver/ragserver",
+      "source": "ragserver/ragserver/vendor/google.golang.org/grpc/shared_buffer_pool.go",
+      "target": "ragserver/ragserver/vendor/google.golang.org/grpc/shared_buffer_pool.x",
+      "file": "golang.org/x/example/ragserver/ragserver/ragserver/ragserver/vendor/google.golang.org/grpc/shared_buffer_pool.x"
+    },
+    {
+      "module": "golang.org/x/example/ragserver/ragserver-genkit",
+      "source": "ragserver/ragserver-genkit/vendor/google.golang.org/grpc/shared_buffer_pool.go",
+      "target": "ragserver/ragserver-genkit/vendor/google.golang.org/grpc/shared_buffer_pool.x",
+      "file": "golang.org/x/example/ragserver/ragserver-genkit/ragserver/ragserver-genkit/vendor/google.golang.org/grpc/shared_buffer_pool.x"
+    },
+    {
+      "module": "golang.org/x/example/ragserver/ragserver",
+      "source": "ragserver/ragserver/vendor/github.com/go-openapi/strfmt/bson.go",
+      "target": "ragserver/ragserver/vendor/github.com/go-openapi/strfmt/bson.x",
+      "file": "golang.org/x/example/ragserver/ragserver/ragserver/ragserver/vendor/github.com/go-openapi/strfmt/bson.x"
+    },
+    {
+      "module": "golang.org/x/example/ragserver/ragserver-genkit",
+      "source": "ragserver/ragserver-genkit/vendor/github.com/go-openapi/strfmt/bson.go",
+      "target": "ragserver/ragserver-genkit/vendor/github.com/go-openapi/strfmt/bson.x",
+      "file": "golang.org/x/example/ragserver/ragserver-genkit/ragserver/ragserver-genkit/vendor/github.com/go-openapi/strfmt/bson.x"
+    },
+    {
+      "module": "golang.org/x/example/ragserver/ragserver-langchaingo",
+      "source": "ragserver/ragserver-langchaingo/vendor/github.com/go-openapi/strfmt/bson.go",
+      "target": "ragserver/ragserver-langchaingo/vendor/github.com/go-openapi/strfmt/bson.x",
+      "file": "golang.org/x/example/ragserver/ragserver-langchaingo/ragserver/ragserver-langchaingo/vendor/github.com/go-openapi/strfmt/bson.x"
+    },
+    {
+      "module": "golang.org/x/benchmarks",
+      "source": "vendor/github.com/kballard/go-shellquote/quote.go",
+      "target": "vendor/github.com/kballard/go-shellquote/quote.x",
+      "file": "golang.org/x/benchmarks/vendor/github.com/kballard/go-shellquote/quote.x"
+    },
+    {
+      "module": "golang.org/x/benchmarks",
+      "source": "vendor/go.etcd.io/etcd/client/v3/internal/resolver/resolver.go",
+      "target": "vendor/go.etcd.io/etcd/client/v3/internal/resolver/resolver.x",
+      "file": "golang.org/x/benchmarks/vendor/go.etcd.io/etcd/client/v3/internal/resolver/resolver.x"
+    },
+    {
+      "module": "golang.org/x/benchmarks",
+      "source": "vendor/go.chromium.org/luci/server/router/handler.go",
+      "target": "vendor/go.chromium.org/luci/server/router/handler.x",
+      "file": "golang.org/x/benchmarks/vendor/go.chromium.org/luci/server/router/handler.x"
+    },
+    {
+      "module": "golang.org/x/benchmarks",
+      "source": "vendor/go.chromium.org/luci/server/router/router.go",
+      "target": "vendor/go.chromium.org/luci/server/router/router.x",
+      "file": "golang.org/x/benchmarks/vendor/go.chromium.org/luci/server/router/router.x"
+    },
+    {
+      "module": "golang.org/x/website",
+      "source": "vendor/google.golang.org/grpc/balancer/endpointsharding/endpointsharding.go",
+      "target": "vendor/google.golang.org/grpc/balancer/endpointsharding/endpointsharding.x",
+      "file": "golang.org/x/website/vendor/google.golang.org/grpc/balancer/endpointsharding/endpointsharding.x"
+    },
+    {
+      "module": "golang.org/x/website",
+      "source": "vendor/github.com/google/go-cmp/cmp/cmpopts/struct_filter.go",
+      "target": "vendor/github.com/google/go-cmp/cmp/cmpopts/struct_filter.x",
+      "file": "golang.org/x/website/vendor/github.com/google/go-cmp/cmp/cmpopts/struct_filter.x"
     }
   ]
 }

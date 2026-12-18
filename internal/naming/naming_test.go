@@ -42,7 +42,7 @@ func TestSafeIdentAndTypes(t *testing.T) {
 		safe string
 	}{
 		{"if", "if_"},
-		{"in", "in"},
+		{"in", "in_"},
 		{"type", "type_"},
 		{"", "_"},
 		{"1abc", "_1abc"},

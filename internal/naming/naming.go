@@ -21,14 +21,13 @@ var XKeywords = map[string]bool{
 	"type": true, "wait": true, "when": true, "while": true,
 }
 
-// EscapeKeywords excludes contextual "in", which X accepts in member and
-// binding positions.
+// EscapeKeywords includes contextual "in" too: although X accepts it in some
+// positions, declarations such as type-switch pattern bindings (`as in`)
+// reject the keyword, so bindings escape it consistently.
 var EscapeKeywords = func() map[string]bool {
 	m := make(map[string]bool, len(XKeywords))
 	for k := range XKeywords {
-		if k != "in" {
-			m[k] = true
-		}
+		m[k] = true
 	}
 	return m
 }()
@@ -75,16 +74,17 @@ var BuiltinTypeMap = map[string]string{
 }
 
 var ReservedTypeNames = map[string]string{
-	"Error":     "ErrorValue",
-	"Float":     "FloatValue",
-	"String":    "StringValue",
-	"Integer":   "IntegerValue",
-	"Boolean":   "BooleanValue",
-	"Character": "CharacterValue",
-	"Unit":      "UnitType",
-	"Any":       "AnyType",
-	"Never":     "NeverType",
-	"Dynamic":   "DynamicType",
+	"Error":      "ErrorValue",
+	"Comparable": "ComparableValue",
+	"Float":      "FloatValue",
+	"String":     "StringValue",
+	"Integer":    "IntegerValue",
+	"Boolean":    "BooleanValue",
+	"Character":  "CharacterValue",
+	"Unit":       "UnitType",
+	"Any":        "AnyType",
+	"Never":      "NeverType",
+	"Dynamic":    "DynamicType",
 }
 
 func isASCIIUpper(r rune) bool { return r >= 'A' && r <= 'Z' }

@@ -645,24 +645,29 @@ func convertLegacyBuildExpr(expr string) string {
 }
 
 type Emitter struct {
-	Env             *packages.Environment
-	Pkg             *packages.PackageModel
-	Fm              *packages.FileModel
-	out             []string
-	pkgMutated      map[string]bool
-	pkgMutatedReady bool
-	localAnonCount  int
-	fc              *FuncCtx
-	iotaValue       int
-	typeNodeOwner   map[*xast.Node]*packages.PackageModel
-	typeNodeStd     map[*xast.Node]*packages.XPackageSymbols
-	extTypeCache    map[string]*packages.TypeInfo
-	fileTypes       map[string]*packages.TypeInfo
-	tmpSeq          int
-	extraImports    []string
-	extraImportSet  map[string]bool
-	extraImportPos  int
-	blankFuncSeq    int
+	Env                    *packages.Environment
+	Pkg                    *packages.PackageModel
+	Fm                     *packages.FileModel
+	out                    []string
+	pkgMutated             map[string]bool
+	pkgMutatedReady        bool
+	localAnonCount         int
+	fc                     *FuncCtx
+	iotaValue              int
+	typeNodeOwner          map[*xast.Node]*packages.PackageModel
+	typeNodeStd            map[*xast.Node]*packages.XPackageSymbols
+	extTypeCache           map[string]*packages.TypeInfo
+	fileTypes              map[string]*packages.TypeInfo
+	tmpSeq                 int
+	extraImports           []string
+	extraImportSet         map[string]bool
+	extraImportLines       []string
+	extraImportLineSet     map[string]bool
+	extraImportAlias       map[string]string
+	selectorImportOverride map[*xast.Node]*packages.ImportSpec
+	extraImportPos         int
+	blankFuncSeq           int
+	rangeDepth             int
 }
 
 func (e *Emitter) freshTemp(prefix string) string {
@@ -1299,6 +1304,218 @@ func (e *Emitter) importBinding(name string, scope *Scope) *packages.ImportSpec 
 	return e.Fm.ImportByName[name]
 }
 
+// qualifyOwnerTypeNode prefixes an unqualified local type name from another
+// package with the current file's import alias, so elided composite literal
+// element types (for example PropertyList{{...}}) resolve outside their
+// defining package.
+func (e *Emitter) qualifyOwnerTypeNode(n *xast.Node, owner *packages.PackageModel) *xast.Node {
+	if n == nil || owner == nil || owner == e.Pkg || xast.Kind(n) != "Ident" {
+		return n
+	}
+	for _, imp := range e.Fm.Imports {
+		if imp.Pkg == owner {
+			return xast.New(map[string]any{"x": mkIdent(imp.Binding), "sel": n})
+		}
+	}
+	return n
+}
+
+// typeSelectorImport finds the ImportSpec that a selector type node refers to.
+// Type nodes copied from another package's signatures carry the package name
+// from that package's file imports, which may bind a different import than the
+// same name in the file currently being emitted (for example io/fs vs a local
+// package named fs). Prefer an import that actually declares the selected type.
+func (e *Emitter) stdSelectorTarget(n *xast.Node) (*packages.ImportSpec, *packages.XPackageSymbols) {
+	syms := e.stdTypeNodePkg(n)
+	if syms == nil || xast.Kind(n) != "SelectorExpr" {
+		return nil, nil
+	}
+	x := n.Node("x")
+	if xast.Kind(x) != "Ident" {
+		return nil, nil
+	}
+	xpath := syms.Imports[x.Str("name")]
+	if xpath == "" || xpath == syms.XPath || e.Env == nil {
+		return nil, nil
+	}
+	target := e.Env.ScanXPackage(xpath)
+	if target == nil || (len(target.Types) == 0 && len(target.Structs) == 0 && len(target.Interfaces) == 0 && len(target.Funcs) == 0 && len(target.Consts) == 0 && len(target.Vars) == 0) {
+		return nil, nil
+	}
+	imp := &packages.ImportSpec{
+		Path:    xpath,
+		XPath:   xpath,
+		XText:   packages.XImportText(xpath),
+		Binding: target.ModuleName,
+		XSyms:   target,
+	}
+	return imp, target
+}
+
+func (e *Emitter) selectorImportOverrideFor(n *xast.Node) *packages.ImportSpec {
+	if e.selectorImportOverride == nil {
+		return nil
+	}
+	return e.selectorImportOverride[n]
+}
+
+func (e *Emitter) setSelectorImportOverride(n *xast.Node, imp *packages.ImportSpec) {
+	if n == nil || imp == nil {
+		return
+	}
+	if e.selectorImportOverride == nil {
+		e.selectorImportOverride = map[*xast.Node]*packages.ImportSpec{}
+	}
+	e.selectorImportOverride[n] = imp
+}
+
+func (e *Emitter) typeSelectorImport(n *xast.Node, selName string) *packages.ImportSpec {
+	if ov := e.selectorImportOverrideFor(n); ov != nil {
+		return ov
+	}
+	if imp, _ := e.stdSelectorTarget(n); imp != nil {
+		return imp
+	}
+	xname := n.Node("x").Str("name")
+	if imp := e.Fm.ImportByName[xname]; imp != nil && e.pkgHasTypeSymbol(imp, selName) {
+		return imp
+	}
+	if owner := e.typeNodePkg(n); owner != nil {
+		for _, fm := range owner.Files {
+			if imp := fm.ImportByName[xname]; imp != nil && e.pkgHasTypeSymbol(imp, selName) {
+				return imp
+			}
+		}
+	}
+	if imp := e.Fm.ImportByName[xname]; imp != nil {
+		return imp
+	}
+	if owner := e.typeNodePkg(n); owner != nil {
+		for _, fm := range owner.Files {
+			if imp := fm.ImportByName[xname]; imp != nil {
+				return imp
+			}
+		}
+	}
+	return nil
+}
+
+func (e *Emitter) pkgHasTypeSymbol(imp *packages.ImportSpec, selName string) bool {
+	if e.pkgSymbolIsType(imp, selName) {
+		return true
+	}
+	if imp.XSyms != nil {
+		sn := naming.Snake(selName)
+		if imp.XSyms.Types[sn] {
+			return true
+		}
+	}
+	return false
+}
+
+// ensureImportBinding returns the local qualifier for imp in the current file,
+// adding an aliased import when the file does not already import that package
+// or when the default binding is already occupied.
+func (e *Emitter) ensureImportBinding(imp *packages.ImportSpec) string {
+	for _, cur := range e.Fm.Imports {
+		if cur == imp {
+			return e.importAlias(cur)
+		}
+	}
+	// A file can import the same path under several names (common in generated
+	// protobuf code), so only reuse another import when the path has a single
+	// binding in this file.
+	var samePath []*packages.ImportSpec
+	for _, cur := range e.Fm.Imports {
+		if cur.Path == imp.Path || (cur.XText != "" && cur.XText == imp.XText) {
+			samePath = append(samePath, cur)
+		}
+	}
+	if len(samePath) == 1 {
+		return e.importAlias(samePath[0])
+	}
+	for _, cur := range samePath {
+		if cur.Binding == imp.Binding || cur.XAlias == imp.XAlias {
+			return e.importAlias(cur)
+		}
+	}
+	key := imp.XText
+	if key == "" {
+		key = imp.XPath
+	}
+	if e.extraImportAlias != nil {
+		if alias, ok := e.extraImportAlias[key]; ok {
+			return alias
+		}
+	}
+	used := map[string]bool{}
+	for _, cur := range e.Fm.Imports {
+		used[impBindingName(cur)] = true
+		used[e.importAlias(cur)] = true
+	}
+	for _, d := range e.Pkg.Decls {
+		if d != nil && d.XName != "" {
+			used[d.XName] = true
+		}
+	}
+	if e.extraImportAlias != nil {
+		for _, alias := range e.extraImportAlias {
+			used[alias] = true
+		}
+	}
+	base := ""
+	if imp.HasXAlias && imp.XAlias != "" && imp.XAlias != "." && imp.XAlias != "_" {
+		base = imp.XAlias
+	} else if imp.Binding != "" {
+		base = imp.Binding
+	} else if imp.Pkg != nil {
+		base = imp.Pkg.XName
+	} else if imp.XSyms != nil && imp.XSyms.ModuleName != "" {
+		base = imp.XSyms.ModuleName
+	}
+	base = naming.SafeIdent(naming.Snake(base))
+	if base == "" {
+		base = "pkg"
+	}
+	candidate := base
+	if used[candidate] {
+		candidate = base + "_pkg"
+		for i := 1; used[candidate]; i++ {
+			candidate = fmt.Sprintf("%s_pkg_%d", base, i)
+		}
+	}
+	if e.extraImportAlias == nil {
+		e.extraImportAlias = map[string]string{}
+	}
+	e.extraImportAlias[key] = candidate
+	line := imp.XText + " as " + candidate
+	if e.extraImportLineSet == nil {
+		e.extraImportLineSet = map[string]bool{}
+	}
+	if !e.extraImportLineSet[line] {
+		e.extraImportLineSet[line] = true
+		e.extraImportLines = append(e.extraImportLines, line)
+		sort.Strings(e.extraImportLines)
+	}
+	return candidate
+}
+
+func impBindingName(imp *packages.ImportSpec) string {
+	if imp.HasXAlias && imp.XAlias != "" && imp.XAlias != "." && imp.XAlias != "_" {
+		return imp.XAlias
+	}
+	if imp.Binding != "" {
+		return imp.Binding
+	}
+	if imp.Pkg != nil {
+		return imp.Pkg.XName
+	}
+	if imp.XSyms != nil && imp.XSyms.ModuleName != "" {
+		return imp.XSyms.ModuleName
+	}
+	return imp.XAlias
+}
+
 func (e *Emitter) importAlias(imp *packages.ImportSpec) string {
 	if imp.HasXAlias && imp.XAlias != "" && imp.XAlias != "." && imp.XAlias != "_" {
 		return imp.XAlias
@@ -1758,9 +1975,26 @@ func (e *Emitter) resolveTypeInfoSeen(tnode *xast.Node, scope *Scope, seen map[*
 		x := n.Node("x")
 		sel := n.Node("sel")
 		if xast.Kind(x) == "Ident" && xast.Kind(sel) == "Ident" {
+			override := e.selectorImportOverrideFor(n)
+			if override == nil {
+				if _, target := e.stdSelectorTarget(n); target != nil {
+					if ti := e.externalTypeInfoFromSyms(target, sel.Str("name")); ti != nil {
+						if (ti.Kind == "alias" || (ti.Kind == "other" && len(ti.Methods) == 0)) && !seen[ti] {
+							seen[ti] = true
+							if sub := e.resolveTypeInfoSeen(ti.TypeNode, scope, seen); sub != nil && sub.Kind == "struct" {
+								return sub
+							}
+						}
+						return ti
+					}
+				}
+			}
 			var imp *packages.ImportSpec
+			if override != nil {
+				imp = override
+			}
 			owner := e.typeNodePkg(n)
-			if owner != nil {
+			if imp == nil && owner != nil {
 				for _, fm := range owner.Files {
 					if found := fm.ImportByName[x.Str("name")]; found != nil {
 						imp = found
@@ -1837,7 +2071,8 @@ func (e *Emitter) externalTypeInfo(imp *packages.ImportSpec, pkgBinding, goName 
 		if tn == nil {
 			continue
 		}
-		tn = qualifyExternalTypeNode(tn, xs, pkgBinding)
+		tn = e.qualifyExternalTypeNode(tn, xs, imp)
+		e.markStdTypeNode(tn, xs)
 		ti := &packages.TypeInfo{
 			GoName:   goName,
 			XName:    xname,
@@ -2081,7 +2316,11 @@ func (e *Emitter) buildExternalStructTypeInfo(xs *packages.XPackageSymbols, xnam
 // qualifyExternalTypeNode prefixes references to types declared in an imported
 // X package with the import binding so the emitted type text is valid in the
 // importing package (for example MapFile -> fstest::MapFile).
-func qualifyExternalTypeNode(n *xast.Node, xs *packages.XPackageSymbols, pkgBinding string) *xast.Node {
+func (e *Emitter) qualifyExternalTypeNode(n *xast.Node, xs *packages.XPackageSymbols, imp *packages.ImportSpec) *xast.Node {
+	pkgBinding := ""
+	if imp != nil {
+		pkgBinding = imp.Binding
+	}
 	if n == nil || pkgBinding == "" {
 		return n
 	}
@@ -2089,17 +2328,19 @@ func qualifyExternalTypeNode(n *xast.Node, xs *packages.XPackageSymbols, pkgBind
 	case "Ident":
 		name := n.Str("name")
 		if xs.Types[name] || xs.Structs[name] {
-			return mkSelector(pkgBinding, name)
+			sel := mkSelector(pkgBinding, name)
+			e.setSelectorImportOverride(sel, imp)
+			return sel
 		}
 		return n
 	case "StarExpr":
-		inner := qualifyExternalTypeNode(n.Node("x"), xs, pkgBinding)
+		inner := e.qualifyExternalTypeNode(n.Node("x"), xs, imp)
 		if inner == nil {
 			return n
 		}
 		return mkPtr(inner)
 	case "ArrayType":
-		elt := qualifyExternalTypeNode(n.Node("elt"), xs, pkgBinding)
+		elt := e.qualifyExternalTypeNode(n.Node("elt"), xs, imp)
 		if elt == nil {
 			return n
 		}
@@ -2113,27 +2354,27 @@ func qualifyExternalTypeNode(n *xast.Node, xs *packages.XPackageSymbols, pkgBind
 		copyM["elt"] = elt
 		return xast.New(copyM)
 	case "MapType":
-		key := qualifyExternalTypeNode(n.Node("key"), xs, pkgBinding)
-		val := qualifyExternalTypeNode(n.Node("value"), xs, pkgBinding)
+		key := e.qualifyExternalTypeNode(n.Node("key"), xs, imp)
+		val := e.qualifyExternalTypeNode(n.Node("value"), xs, imp)
 		if key == nil || val == nil {
 			return n
 		}
 		return mkMap(key, val)
 	case "IndexExpr":
-		base := qualifyExternalTypeNode(n.Node("x"), xs, pkgBinding)
-		idx := qualifyExternalTypeNode(n.Node("index"), xs, pkgBinding)
+		base := e.qualifyExternalTypeNode(n.Node("x"), xs, imp)
+		idx := e.qualifyExternalTypeNode(n.Node("index"), xs, imp)
 		if base == nil || idx == nil {
 			return n
 		}
 		return xast.New(map[string]any{"lbrack": 0, "rbrack": 0, "x": base, "index": idx})
 	case "IndexListExpr":
-		base := qualifyExternalTypeNode(n.Node("x"), xs, pkgBinding)
+		base := e.qualifyExternalTypeNode(n.Node("x"), xs, imp)
 		if base == nil {
 			return n
 		}
 		var idxs []*xast.Node
 		for _, a := range n.List("indices") {
-			if q := qualifyExternalTypeNode(a, xs, pkgBinding); q != nil {
+			if q := e.qualifyExternalTypeNode(a, xs, imp); q != nil {
 				idxs = append(idxs, q)
 			}
 		}
@@ -3627,8 +3868,8 @@ func (e *Emitter) emitType(n *xast.Node, scope *Scope, constraint bool) string {
 		x := n.Node("x")
 		sel := n.Node("sel")
 		if xast.Kind(x) == "Ident" && xast.Kind(sel) == "Ident" {
-			if imp := e.Fm.ImportByName[x.Str("name")]; imp != nil {
-				alias := e.importAlias(imp)
+			if imp := e.typeSelectorImport(n, sel.Str("name")); imp != nil {
+				alias := e.ensureImportBinding(imp)
 				name := e.mapPkgSymbol(imp, sel.Str("name"), "type")
 				return alias + "::" + name
 			}
@@ -3808,6 +4049,13 @@ func typeNeedsParenBeforeTag(t *xast.Node) bool {
 			t = t.Node("x")
 		case "IndexExpr", "IndexListExpr":
 			return true
+		case "FuncType":
+			for _, r := range expandFieldTypes(t.Node("results")) {
+				if typeNeedsParenBeforeTag(r) {
+					return true
+				}
+			}
+			return false
 		default:
 			return false
 		}
@@ -4118,7 +4366,7 @@ func (e *Emitter) zeroValue(tnode *xast.Node, scope *Scope) string {
 			name == "byte" || name == "character" || name == "rune" {
 			return "0"
 		}
-		if name == "float" || name == "float32" || name == "float64" || name == "complex32" || name == "complex64" {
+		if name == "float" || name == "float32" || name == "float64" || name == "complex32" || name == "complex64" || name == "complex128" {
 			return "0.0"
 		}
 		if name == "Error" || name == "error" || name == "any" {
@@ -4258,7 +4506,7 @@ func (e *Emitter) importedTypeZero(imp *packages.ImportSpec, ti *packages.TypeIn
 			if tn.Node("len") == nil {
 				return "nil", true
 			}
-			return alias + "::" + ti.XName + "::zero()", true
+			return alias + "::" + ti.XName + " {}", true
 		case "Ident":
 			if z, ok := basicIdentZero(tn.Str("name")); ok {
 				return z, true
