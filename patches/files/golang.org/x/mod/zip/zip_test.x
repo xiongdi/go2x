@@ -594,7 +594,7 @@ export function test_create_from_dir_special(t: &testing::T) {
             let err_1 = os::symlink(tmp_dir_1, filepath::join(tmp_dir_1, "link"))
             if err_1 != nil {
                 when runtime::GOOS is {
-                    "aix" | "android" | "darwin" | "dragonfly" | "freebsd" | "illumos" | "ios" | "js" | "linux" | "netbsd" | "openbsd" | "solaris" => {
+                    "aix", "android", "darwin", "dragonfly", "freebsd", "illumos", "ios", "js", "linux", "netbsd", "openbsd", "solaris" => {
                         t_2.fatal(err_1)
                     }
                     _ => {
@@ -1437,7 +1437,7 @@ export function test_create_from_vcs_non_git_dir(t: &testing::T) {
         t.fatal("CreateFromVCS: expected error, got nil")
     }
     let got_err: &modzip::UnrecognizedVCSError = nil
-    if not errors::as(err, &got_err) {
+    if not errors::as_(err, &got_err) {
         t.errorf("CreateFromVCS: returned error does not unwrap to modzip.UnrecognizedVCSError, but expected it to. returned error: %v", err)
     } else if got_err.repo_root != tmp_dir {
         t.errorf("CreateFromVCS: returned error has RepoRoot %q, but want %q. returned error: %v", got_err.repo_root, tmp_dir, err)

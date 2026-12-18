@@ -25,7 +25,7 @@ import unsafe as _
 // IPv6 support too. So probe the kernel to figure it out.
 function (mutable p: &IpStackCapabilities).probe() {
     when runtime::GOOS is {
-        "js" | "wasip1" => {
+        "js", "wasip1" => {
             p.ipv4_enabled = true
             p.ipv6_enabled = true
             p.ipv4_mapped_i_pv6_enabled = true
@@ -34,7 +34,7 @@ function (mutable p: &IpStackCapabilities).probe() {
     }
     let (s, err) = sys_socket(syscall::AF_INET, syscall::SOCK_STREAM, syscall::IPPROTO_TCP)
     when err is {
-        syscall::EAFNOSUPPORT | syscall::EPROTONOSUPPORT => {
+        syscall::EAFNOSUPPORT, syscall::EPROTONOSUPPORT => {
         }
         nil => {
             poll::close_func(s)
@@ -43,7 +43,7 @@ function (mutable p: &IpStackCapabilities).probe() {
     }
     let mutable probes: [struct { laddr: TCPAddr, value: integer }] = [struct { laddr: TCPAddr, value: integer } { laddr: TCPAddr { ip: parse_ip("::1") }, value: 1 }, struct { laddr: TCPAddr, value: integer } { laddr: TCPAddr { ip: i_pv4(127, 0, 0, 1) }, value: 0 }]
     when runtime::GOOS is {
-        "dragonfly" | "openbsd" => {
+        "dragonfly", "openbsd" => {
             probes = probes[..<1]
         }
     }
@@ -154,7 +154,7 @@ function favorite_addr_family(network: string, laddr: Sockaddr, raddr: Sockaddr,
 //x:linkname internet_socket net.internetSocket
 function internet_socket(ctx: context::Context, net: string, laddr: Sockaddr, mutable raddr: Sockaddr, sotype: integer, proto: integer, mode: string, ctrl_ctx_fn: (context::Context, string, string, syscall::RawConn) -> Error) -> (&NetFD, Error) {
     when runtime::GOOS is {
-        "aix" | "freebsd" | "windows" | "openbsd" | "js" | "wasip1" => {
+        "aix", "freebsd", "windows", "openbsd", "js", "wasip1" => {
             if mode == "dial" and raddr.is_wildcard() {
                 raddr = raddr.to_local(net)
             }

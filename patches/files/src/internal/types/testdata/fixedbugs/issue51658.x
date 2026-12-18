@@ -8,7 +8,7 @@
 
 module p
 
-export type F = { // ERRORx "expected type|type declaration"
+export newtype F = { // ERRORx "expected type|type declaration"
     float
 } // ERRORx "expected declaration|non-declaration statement"
 
@@ -18,13 +18,13 @@ function _<T: F | integer>(mutable x: T) {
 
 // test case from issue
 
-export type FloatType = { // ERRORx "expected type|type declaration"
+export newtype FloatType = { // ERRORx "expected type|type declaration"
     float32 | float
 } // ERRORx "expected declaration|non-declaration statement"
 
 export interface IntegerType extends int8 | int16 | int32 | int64 | integer | uint8 | uint16 | uint32 | uint64 | uint {}
 
-export interface ComplexType extends complex32 | complex64 {}
+export interface ComplexType extends complex64 | complex128 {}
 
 export interface Number extends FloatType | IntegerType | ComplexType {}
 

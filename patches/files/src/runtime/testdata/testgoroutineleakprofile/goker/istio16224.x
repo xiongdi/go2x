@@ -18,9 +18,9 @@ export interface ConfigStoreCache_istio16224 {
     function run()
 }
 
-export type Event_istio16224 = integer
+export newtype Event_istio16224 = integer
 
-export type Handler_istio16224 = (Event_istio16224) -> unit
+export newtype Handler_istio16224 = (Event_istio16224) -> unit
 
 struct ConfigstoreMonitor_istio16224 {
     handlers: [Handler_istio16224],

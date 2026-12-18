@@ -17,7 +17,7 @@ let mutable debug_poset = false
 const UINT_SIZE = 32 << (~(0 as uint) >> 63)
 
 // Bitset is a bit array for dense indexes.
-type Bitset = [uint]
+newtype Bitset = [uint]
 
 //x:linkname compute_bitset_size cmd/compile/internal/ssa.computeBitsetSize
 function compute_bitset_size(n: integer) -> integer {
@@ -53,7 +53,7 @@ export function (bs: Bitset).test(idx: uint32) -> boolean {
     return bs[idx / UINT_SIZE] & (1 << (idx % UINT_SIZE)) != 0
 }
 
-type UndoType = uint8
+newtype UndoType = uint8
 
 const UNDO_INVALID: UndoType = 0
 
@@ -92,7 +92,7 @@ const POSET_FLAG_UNSIGNED = 1
 
 // A poset edge. The zero value is the null/empty edge.
 // Packs target node index (31 bits) and strict flag (1 bit).
-type PosetEdge = uint32
+newtype PosetEdge = uint32
 
 function newedge(t: uint32, strict: boolean) -> PosetEdge {
     let mutable s = 0 as uint32

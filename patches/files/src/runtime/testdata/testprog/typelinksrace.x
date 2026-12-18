@@ -13,7 +13,7 @@ function init() {
 
 export const N = 2
 
-export type T = integer
+export newtype T = integer
 
 // just needs some exotic type that the compiler doesn't build its pointer type
 let t = reflect::type_of(([T; 5])::zero())

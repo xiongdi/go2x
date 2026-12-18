@@ -21,7 +21,7 @@ import reflect
 import strings
 
 // The type structures shared with the runtime.
-export let mutable type_val: &types::Type
+export let mutable type_: &types::Type
 
 export let mutable array_type: &types::Type
 
@@ -57,7 +57,7 @@ export let mutable type_assert: &types::Type
 export let mutable i_tab: &types::Type
 
 export function init() {
-    type_val = from_reflect(reflect::type_for<abi::Type>())
+    type_ = from_reflect(reflect::type_for<abi::Type>())
     array_type = from_reflect(reflect::type_for<abi::ArrayType>())
     chan_type = from_reflect(reflect::type_for<abi::ChanType>())
     func_type = from_reflect(reflect::type_for<abi::FuncType>())
@@ -76,7 +76,7 @@ export function init() {
     let ptr_size = types::ptr_size
     {
         let got = abi::common_size(ptr_size) as int64
-        let want = type_val.size()
+        let want = type_.size()
         if got != want {
             base::fatalf("abi.CommonSize() == %d, want %d", got, want)
         }
@@ -97,7 +97,7 @@ export function init() {
     }
     {
         let got = abi::t_flag_off(ptr_size) as int64
-        let want = type_val.offset_of("TFlag")
+        let want = type_.offset_of("TFlag")
         if got != want {
             base::fatalf("abi.TFlagOff() == %d, want %d", got, want)
         }
@@ -168,7 +168,7 @@ function reflect_to_type(rt: reflect::Type) -> &types::Type {
         reflect::PTR => {
             return types::new_ptr(reflect_to_type(rt.elem()))
         }
-        reflect::FUNC | reflect::UNSAFE_POINTER => {
+        reflect::FUNC, reflect::UNSAFE_POINTER => {
             return types::types[types::TUNSAFEPTR]
         }
         reflect::SLICE => {
@@ -325,9 +325,13 @@ export function (mutable c: Cursor).reloc(mutable rel: obj::Reloc) {
 
 // Cursor.field selects the field with the given name from the struct pointed to by c.
 function normalize_field_name(name: string) -> string {
+    let mutable n = name
+    if strings::has_suffix(n, "_field") {
+        n = n[0..<n.length() - 6]
+    }
     let mutable b = strings::Builder {}
-    for i in 0..<name.length() {
-        let c = name[i]
+    for i in 0..<n.length() {
+        let c = n[i]
         if c == '_' {
             continue
         }

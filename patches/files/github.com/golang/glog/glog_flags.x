@@ -305,7 +305,7 @@ function (t: &TraceLocations).match(file: string, line: integer) -> boolean {
 }
 
 // severityFlag is an atomic flag.Value implementation for logsink.Severity.
-type SeverityFlag = int32
+newtype SeverityFlag = int32
 
 function (s: &SeverityFlag).get_1() -> logsink::Severity {
     return (atomic::load_int32((s as (&int32))) as logsink::Severity)

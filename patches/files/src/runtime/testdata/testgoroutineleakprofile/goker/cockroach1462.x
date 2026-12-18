@@ -94,7 +94,7 @@ export function (mutable s: &Stopper_cockroach1462).stop() {
     close(s.stopped)
 }
 
-type InterceptMessage_cockroach1462 = integer
+newtype InterceptMessage_cockroach1462 = integer
 
 struct LocalInterceptableTransport_cockroach1462 {
     mu: sync::Mutex,

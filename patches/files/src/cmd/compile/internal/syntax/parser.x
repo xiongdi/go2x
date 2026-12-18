@@ -323,7 +323,7 @@ function (mutable p: &Parser).syntax_error_at(pos: Pos, mutable msg: string) {
     when {
         msg == "" => {
         }
-        strings::has_prefix(msg, "in ") | strings::has_prefix(msg, "at ") | strings::has_prefix(msg, "after ") => {
+        strings::has_prefix(msg, "in "), strings::has_prefix(msg, "at "), strings::has_prefix(msg, "after ") => {
             msg = " " + msg
         }
         strings::has_prefix(msg, "expected ") => {
@@ -703,7 +703,7 @@ function (mutable p: &Parser).type_decl(group: &Group) -> Decl {
 // P*E|F|G     T        P       *E|F|G
 // P*E|F|G     F        nil     P*E|F|G
 function extract_name(x: Expr, force: boolean) -> (&Name, Expr) {
-    when x is {
+    when x is type {
         &Name as x => {
             return (x, nil)
         }
@@ -762,8 +762,8 @@ function extract_name(x: Expr, force: boolean) -> (&Name, Expr) {
 // is_type_elem reports whether x is a (possibly parenthesized) type element expression.
 // The result is false if x could be a type element OR an ordinary (value) expression.
 function is_type_elem(x: Expr) -> boolean {
-    when x is {
-        &ArrayType | &StructType | &FuncType | &InterfaceType | &SliceType | &MapType | &ChanType => {
+    when x is type {
+        &ArrayType, &StructType, &FuncType, &InterfaceType, &SliceType, &MapType, &ChanType => {
             return true
         }
         &Operation as x => {
@@ -890,9 +890,9 @@ function (mutable p: &Parser).unary_expr() -> Expr {
         defer p.trace("unaryExpr")()
     }
     when p.scanner.tok is {
-        OPERATOR | STAR => {
+        OPERATOR, STAR => {
             when p.scanner.op is {
-                MUL | ADD | SUB | NOT | XOR | TILDE => {
+                MUL, ADD, SUB, NOT, XOR, TILDE => {
                     let mutable x = &Operation {}
                     x.expr.node.pos_field = p.pos()
                     x.op = p.scanner.op
@@ -1016,7 +1016,7 @@ function (mutable p: &Parser).operand(mutable keep_parens: boolean) -> Expr {
             }
             return ftyp
         }
-        LBRACK | CHAN | MAP | STRUCT | INTERFACE => {
+        LBRACK, CHAN, MAP, STRUCT, INTERFACE => {
             return p.type_()
         }
         _ => {
@@ -1051,7 +1051,7 @@ function (mutable p: &Parser).pexpr(mutable x: Expr, keep_parens: boolean) -> Ex
     if x == nil {
         x = p.operand(keep_parens)
     }
-    label 'loop:
+    label loop_:
     loop {
         let pos = p.pos()
         when p.scanner.tok is {
@@ -1149,8 +1149,8 @@ function (mutable p: &Parser).pexpr(mutable x: Expr, keep_parens: boolean) -> Ex
             LBRACE => {
                 let t = unparen(x)
                 let mutable complit_ok = false
-                when t is {
-                    &Name | &SelectorExpr => {
+                when t is type {
+                    &Name, &SelectorExpr => {
                         if p.xnest >= 0 {
                             complit_ok = true
                         }
@@ -1160,12 +1160,12 @@ function (mutable p: &Parser).pexpr(mutable x: Expr, keep_parens: boolean) -> Ex
                             complit_ok = true
                         }
                     }
-                    &ArrayType | &SliceType | &StructType | &MapType => {
+                    &ArrayType, &SliceType, &StructType, &MapType => {
                         complit_ok = true
                     }
                 }
                 if not complit_ok {
-                    break 'loop
+                    break loop_
                 }
                 if t != x {
                     p.syntax_error("cannot parenthesize type in composite literal")
@@ -1175,7 +1175,7 @@ function (mutable p: &Parser).pexpr(mutable x: Expr, keep_parens: boolean) -> Ex
                 x = n
             }
             _ => {
-                break 'loop
+                break loop_
             }
         }
     }
@@ -1184,8 +1184,8 @@ function (mutable p: &Parser).pexpr(mutable x: Expr, keep_parens: boolean) -> Ex
 
 // is_value reports whether x syntactically must be a value (and not a type) expression.
 function is_value(x: Expr) -> boolean {
-    when x is {
-        &BasicLit | &CompositeLit | &FuncLit | &SliceExpr | &AssertExpr | &TypeSwitchGuard | &CallExpr => {
+    when x is type {
+        &BasicLit, &CompositeLit, &FuncLit, &SliceExpr, &AssertExpr, &TypeSwitchGuard, &CallExpr => {
             return true
         }
         &Operation as x => {
@@ -2002,7 +2002,7 @@ function (mutable p: &Parser).simple_stmt(mutable lhs: Expr, keyword: Token_inne
         }
     }
     when p.scanner.tok is {
-        ASSIGN | DEFINE => {
+        ASSIGN, DEFINE => {
             let pos = p.pos()
             let mutable op: Operator = 0
             if p.scanner.tok == DEFINE {
@@ -2175,7 +2175,7 @@ function (mutable p: &Parser).header(keyword: Token_inner) -> (SimpleStmt, Expr,
             if p.scanner.tok != SEMI {
                 if p.scanner.tok == LBRACE {
                     p.syntax_error("expected for loop condition")
-                    jump 'done
+                    jump done
                 }
                 cond_stmt = p.simple_stmt(nil, 0)
             }
@@ -2196,10 +2196,10 @@ function (mutable p: &Parser).header(keyword: Token_inner) -> (SimpleStmt, Expr,
         cond_stmt = init
         init = nil
     }
-    label 'done:
+    label done:
     {
         let s = cond_stmt
-        when s is {
+        when s is type {
             nil => {
                 if keyword == IF and semi.pos.is_known() {
                     if semi.lit != "semicolon" {
@@ -2396,14 +2396,14 @@ function (mutable p: &Parser).stmt_or_nil() -> Stmt {
         LBRACE => {
             return p.block_stmt("")
         }
-        OPERATOR | STAR => {
+        OPERATOR, STAR => {
             when p.scanner.op is {
-                ADD | SUB | MUL | AND | XOR | NOT => {
+                ADD, SUB, MUL, AND, XOR, NOT => {
                     return p.simple_stmt(nil, 0)
                 }
             }
         }
-        LITERAL | FUNC | LPAREN | LBRACK | STRUCT | MAP | CHAN | INTERFACE | ARROW => {
+        LITERAL, FUNC, LPAREN, LBRACK, STRUCT, MAP, CHAN, INTERFACE, ARROW => {
             return p.simple_stmt(nil, 0)
         }
         FOR => {
@@ -2425,7 +2425,7 @@ function (mutable p: &Parser).stmt_or_nil() -> Stmt {
             s.tok = FALLTHROUGH_inner
             return s
         }
-        BREAK_inner | CONTINUE_inner => {
+        BREAK_inner, CONTINUE_inner => {
             let mutable s = &BranchStmt {}
             s.stmt.node.pos_field = p.pos()
             s.tok = p.scanner.tok
@@ -2435,7 +2435,7 @@ function (mutable p: &Parser).stmt_or_nil() -> Stmt {
             }
             return s
         }
-        GO_inner | DEFER_inner => {
+        GO_inner, DEFER_inner => {
             return p.call_stmt()
         }
         GOTO_inner => {
@@ -2647,7 +2647,7 @@ export function unparen(mutable x: Expr) -> Expr {
 export function unpack_list_expr(x: Expr) -> [Expr] {
     {
         let x = x
-        when x is {
+        when x is type {
             nil => {
                 return nil
             }
@@ -2918,7 +2918,70 @@ function (mutable p: &XParser).syntax_error(mutable msg: string) {
     if p.tok == XT_EOF {
         msg = "syntax error: unexpected EOF"
     } else {
-        msg = "syntax error: " + msg + " (got " + p.tok.string() + " " + fmt::sprintf("%q", p.lit) + ")"
+        let mutable detail = p.tok.string()
+        if p.tok == XT_SEMI and p.lit == "newline" {
+            detail = "newline"
+        } else if p.lit != "" and p.lit != detail and p.tok != XT_SEMI and p.tok != XT_EOF {
+            detail += " " + fmt::sprintf("%q", p.lit)
+        }
+        msg = "syntax error: " + msg + " (got " + detail + ")"
+        let mutable hint = ""
+        let nxt = p.peek_tok(1)
+        if p.tok == XT_SEMI and p.lit == "newline" {
+            hint = "; newline not allowed here; join the line or add ';'"
+        } else if p.tok == XT_OP and p.op == ADD and nxt.tok == XT_OP and nxt.op == ADD {
+            hint = "; X has no '++'; write 'x += 1' instead"
+        } else if p.tok == XT_OP and p.op == SUB and nxt.tok == XT_OP and nxt.op == SUB {
+            hint = "; X has no '--'; write 'x -= 1' instead"
+        } else if p.tok == XT_OP and p.op == LSS and nxt.tok == XT_OP and nxt.op == SUB {
+            hint = "; use channel.receive() or channel.send(value) instead of '<-'"
+        } else if p.tok == XT_AND and nxt.tok == XT_OP and nxt.op == XOR {
+            hint = "; write '& ~' instead of '&^'"
+        } else if p.tok == XT_DOT and nxt.tok == XT_LIT {
+            hint = "; dot imports are not X syntax; import the package with a name"
+        } else if p.tok == XT_NAME {
+            when p.lit is {
+                "public" => {
+                    hint = "; X uses 'export' for exported declarations"
+                }
+                "func" => {
+                    hint = "; write 'function' instead of 'func'"
+                }
+                "package" => {
+                    hint = "; write 'module' instead of 'package'"
+                }
+                "var" => {
+                    hint = "; declare variables with 'let' or 'let mutable'"
+                }
+                "map" => {
+                    hint = "; write '{K: V}' for map types"
+                }
+                "chan" => {
+                    hint = "; write 'Channel<T>' for channel types"
+                }
+                "go" => {
+                    hint = "; write 'concurrently { ... }' instead of 'go'"
+                }
+                "select" => {
+                    hint = "; write 'wait race { ... }' instead of 'select'"
+                }
+                "switch" => {
+                    hint = "; write 'when ... is { ... }' instead of 'switch'"
+                }
+                "case" => {
+                    hint = "; write patterns as 'pattern => { ... }' inside 'when'"
+                }
+                "default" => {
+                    hint = "; write '_' for the default when branch"
+                }
+                "range" => {
+                    hint = "; write 'for value in collection' instead of 'range'"
+                }
+            }
+        } else if p.tok == XT_COLON and p.peek_tok(1).tok == XT_ASSIGN {
+            hint = "; ':=' is not X syntax; write 'let name = value' or 'let (a, b) = ...'"
+        }
+        msg += hint
     }
     p.error_at(pos, msg)
 }
@@ -2987,7 +3050,7 @@ function (mutable p: &XParser).advance(follow: [XTok]...) {
 // XParser.is_contextual_ident reports whether current token can be used as an identifier name.
 function (p: &XParser).is_contextual_ident() -> boolean {
     when p.tok is {
-        XT_NAME | XT_ALIAS | XT_AS | XT_IS | XT_IN | XT_WAIT | XT_LABEL_KW | XT_PUBLIC | XT_PRIVATE | XT_TYPE | XT_STRUCT | XT_INTERFACE | XT_EXTENDS | XT_RACE | XT_JUMP => {
+        XT_NAME, XT_ALIAS, XT_NEWTYPE, XT_AS, XT_IS, XT_IN, XT_WAIT, XT_LABEL_KW, XT_PRIVATE, XT_TYPE, XT_STRUCT, XT_INTERFACE, XT_EXTENDS, XT_RACE, XT_JUMP => {
             return true
         }
     }
@@ -2999,7 +3062,7 @@ function (p: &XParser).is_member_name() -> boolean {
         return true
     }
     when p.tok is {
-        XT_ALIAS | XT_AS | XT_IS | XT_IN | XT_WAIT | XT_LABEL_KW | XT_PUBLIC | XT_PRIVATE | XT_STRUCT | XT_INTERFACE | XT_EXTENDS | XT_RACE | XT_JUMP | XT_TYPE | XT_LOOP | XT_AND_KW | XT_OR_KW | XT_NOT_KW | XT_MODULE | XT_IMPORT | XT_EXPORT | XT_CONST | XT_FUNCTION | XT_DEFER | XT_RETURN | XT_BREAK | XT_CONTINUE | XT_IF | XT_ELSE | XT_WHEN | XT_WHILE | XT_FOR | XT_LET | XT_MUTABLE | XT_TRUE | XT_FALSE | XT_NIL | XT_EXTERN | XT_CONCURRENTLY => {
+        XT_ALIAS, XT_AS, XT_IS, XT_IN, XT_WAIT, XT_LABEL_KW, XT_PRIVATE, XT_NEWTYPE, XT_STRUCT, XT_INTERFACE, XT_EXTENDS, XT_RACE, XT_JUMP, XT_TYPE, XT_LOOP, XT_AND_KW, XT_OR_KW, XT_NOT_KW, XT_MODULE, XT_IMPORT, XT_EXPORT, XT_CONST, XT_FUNCTION, XT_DEFER, XT_RETURN, XT_BREAK, XT_CONTINUE, XT_IF, XT_ELSE, XT_WHEN, XT_WHILE, XT_FOR, XT_LET, XT_MUTABLE, XT_TRUE, XT_FALSE, XT_NIL, XT_EXTERN, XT_CONCURRENTLY => {
             return true
         }
     }
@@ -3039,7 +3102,7 @@ function (mutable p: &XParser).expect_semi() {
         XT_SEMI => {
             p.next()
         }
-        XT_RBRACE | XT_RPAREN | XT_EOF => {
+        XT_RBRACE, XT_RPAREN, XT_EOF => {
         }
         _ => {
             if p.line > p.last_line and p.last_line > 0 {
@@ -3255,11 +3318,15 @@ function (mutable p: &XParser).parse_after_export_decl(exported: boolean, top_le
         XT_INTERFACE => {
             return [p.parse_interface_decl(flag)]
         }
-        XT_TYPE => {
+        XT_NEWTYPE => {
             return [p.parse_type_decl(flag, false)]
         }
         XT_ALIAS => {
             return [p.parse_type_decl(flag, true)]
+        }
+        XT_TYPE => {
+            p.syntax_error("type declarations use 'newtype Name = Type' (or 'alias Name = Type' for a type alias)")
+            return [p.parse_type_decl(flag, false)]
         }
         XT_CONST => {
             return [p.parse_const_decl(flag)]
@@ -3326,7 +3393,7 @@ function (mutable p: &XParser).maybe_type_parameters() -> [&Field] {
 // in `~T` inside union constraints / type parameter constraints so named
 // X newtypes (`type MyInt = integer`) satisfy `Ordered` / `<S: [E]>`.
 function (mutable p: &XParser).wrap_constraint_term(e: Expr) -> Expr {
-    when e is {
+    when e is type {
         &Operation as t => {
             if t.op == OR {
                 t.x = p.wrap_constraint_term(t.x)
@@ -3335,12 +3402,12 @@ function (mutable p: &XParser).wrap_constraint_term(e: Expr) -> Expr {
             }
             return t
         }
-        &SliceType | &ArrayType | &MapType | &ChanType | &FuncType | &StructType => {
+        &SliceType, &ArrayType, &MapType, &ChanType, &FuncType, &StructType => {
             return &Operation { op: TILDE, x: e, expr: Expr_inner { node: Node_inner { pos_field: start_pos(e) } } }
         }
         &Name as t => {
             when t.value is {
-                "int" | "int8" | "int16" | "int32" | "int64" | "uint" | "uint8" | "uint16" | "uint32" | "uint64" | "uintptr" | "float32" | "float64" | "complex64" | "complex128" | "bool" | "byte" | "rune" | "string" => {
+                "int", "int8", "int16", "int32", "int64", "uint", "uint8", "uint16", "uint32", "uint64", "uintptr", "float32", "float64", "complex64", "complex128", "bool", "byte", "rune", "string" => {
                     return &Operation { op: TILDE, x: e, expr: Expr_inner { node: Node_inner { pos_field: start_pos(e) } } }
                 }
             }
@@ -3373,7 +3440,7 @@ function (mutable p: &XParser).parse_struct_decl(flag: uint8) -> &TypeDecl {
 }
 
 function mark_embedded_export(t: Expr, flag: uint8) {
-    when t is {
+    when t is type {
         &Name as n => {
             n.export_flag = flag
         }
@@ -3405,7 +3472,7 @@ function (mutable p: &XParser).parse_struct_body() -> &StructType {
         let mutable fflag = EXPORT_PRIVATE
         if p.peek_tok(1).tok != XT_COLON {
             when {
-                p.got(XT_EXPORT) | p.got(XT_PUBLIC) => {
+                p.got(XT_EXPORT) => {
                     fflag = EXPORT_PUBLIC
                 }
                 p.got(XT_PRIVATE) => {
@@ -3499,7 +3566,7 @@ function (mutable p: &XParser).parse_interface_methods_into(mutable it: &Interfa
         let mutable mflag = EXPORT_PUBLIC
         if p.peek_tok(1).tok == XT_FUNCTION {
             when {
-                p.got(XT_EXPORT) | p.got(XT_PUBLIC) => {
+                p.got(XT_EXPORT) => {
                     mflag = EXPORT_PUBLIC
                 }
                 p.got(XT_PRIVATE) => {
@@ -3552,6 +3619,30 @@ function (mutable p: &XParser).parse_const_decl(flag: uint8) -> &ConstDecl {
     let pos = p.pos()
     let prag = p.take_pragma()
     p.want(XT_CONST)
+    if p.tok == XT_LPAREN {
+        let open_pos = p.pos()
+        p.syntax_error("const groups are not supported in X; write one 'const name = value' per constant")
+        p.next()
+        let mutable depth = 1
+        while depth > 0 and p.tok != XT_EOF {
+            if p.tok == XT_LPAREN {
+                depth += 1
+            } else if p.tok == XT_RPAREN {
+                depth -= 1
+            }
+            p.next()
+        }
+        p.expect_semi()
+        let dummy = p.new_name(open_pos, "_")
+        let zero = &BasicLit { value: "0", kind: INT_LIT, expr: Expr_inner { node: Node_inner { pos_field: open_pos } } }
+        return &ConstDecl {
+            pragma: prag,
+            name_list: [dummy],
+            type: nil,
+            values: zero,
+            decl: Decl_inner { node: Node_inner { pos_field: pos } },
+        }
+    }
     let mutable name = p.parse_ident(true)
     name.export_flag = flag
     let mutable typ: Expr = nil
@@ -3767,20 +3858,20 @@ let x_builtin_type_map: {string: string} = {
     "boolean": "bool",
     "character": "rune",
     "float": "float64",
-    "complex32": "complex64",
-    "complex64": "complex128",
+    "complex64": "complex64",
+    "complex128": "complex128",
     "Comparable": "comparable",
 }
 
 function map_unsafe_member(m: string) -> string {
     when m is {
-        "sizeof" | "size_of" => {
+        "sizeof", "size_of" => {
             return "Sizeof"
         }
-        "offsetof" | "offset_of" => {
+        "offsetof", "offset_of" => {
             return "Offsetof"
         }
-        "alignof" | "align_of" => {
+        "alignof", "align_of" => {
             return "Alignof"
         }
         "add" => {
@@ -4044,7 +4135,7 @@ function (mutable p: &XParser).try_parse_type_args(allow_pending_gt: boolean) ->
     let before_err = p.errcnt
     while p.tok != XT_EOF and not p.at_closing_angle() {
         when p.tok is {
-            XT_NAME | XT_AND | XT_LBRACK | XT_LBRACE | XT_LPAREN | XT_STRUCT | XT_INTERFACE | XT_FUNCTION | XT_TILDE | XT_STAR => {
+            XT_NAME, XT_AND, XT_LBRACK, XT_LBRACE, XT_LPAREN, XT_STRUCT, XT_INTERFACE, XT_FUNCTION, XT_TILDE, XT_STAR => {
             }
             _ => {
                 if not p.is_contextual_ident() {
@@ -4076,7 +4167,7 @@ function (mutable p: &XParser).try_parse_type_args(allow_pending_gt: boolean) ->
     p.speculative -= 1
     if p.pending_gt == st.pending_gt {
         when p.tok is {
-            XT_NAME | XT_LIT | XT_TRUE | XT_FALSE | XT_NIL | XT_NOT_KW | XT_TILDE | XT_AND => {
+            XT_NAME, XT_LIT, XT_TRUE, XT_FALSE, XT_NIL, XT_NOT_KW, XT_TILDE, XT_AND => {
                 p.restore(st)
                 return (nil, false)
             }
@@ -4121,14 +4212,26 @@ function (mutable p: &XParser).parse_stmt() -> Stmt {
         XT_LET => {
             return p.parse_let_stmt()
         }
-        XT_STRUCT | XT_INTERFACE | XT_CONST => {
+        XT_STRUCT, XT_INTERFACE, XT_CONST => {
             let decls = p.parse_after_export_decl(false, false)
             return &DeclStmt { decl_list: decls, stmt: Stmt_inner { node: Node_inner { pos_field: decls[0].pos() } } }
         }
-        XT_TYPE | XT_ALIAS => {
+        XT_NEWTYPE, XT_ALIAS => {
             let t1 = p.peek_tok(1).tok
             let t2 = p.peek_tok(2).tok
             if t1 == XT_NAME and (t2 == XT_ASSIGN or (t2 == XT_OP and p.peek_tok(2).op == LSS)) {
+                let decls = p.parse_after_export_decl(false, false)
+                return &DeclStmt { decl_list: decls, stmt: Stmt_inner { node: Node_inner { pos_field: decls[0].pos() } } }
+            }
+            let s = p.parse_simple_stmt()
+            p.expect_semi()
+            return s
+        }
+        XT_TYPE => {
+            let t1 = p.peek_tok(1).tok
+            let t2 = p.peek_tok(2).tok
+            if t1 == XT_NAME and (t2 == XT_ASSIGN or (t2 == XT_OP and p.peek_tok(2).op == LSS)) {
+                p.syntax_error("type declarations use 'newtype Name = Type' (or 'alias Name = Type' for a type alias)")
                 let decls = p.parse_after_export_decl(false, false)
                 return &DeclStmt { decl_list: decls, stmt: Stmt_inner { node: Node_inner { pos_field: decls[0].pos() } } }
             }
@@ -4174,9 +4277,8 @@ function (mutable p: &XParser).parse_stmt() -> Stmt {
             let pos = p.pos()
             p.next()
             let mutable lbl: &Name = nil
-            if p.tok == XT_LABEL {
-                lbl = p.new_name(p.pos(), p.lit)
-                p.next()
+            if p.tok == XT_NAME or p.is_contextual_ident() {
+                lbl = p.parse_ident(true)
             }
             p.expect_semi()
             return &BranchStmt { tok: BREAK, label: lbl, stmt: Stmt_inner { node: Node_inner { pos_field: pos } } }
@@ -4185,28 +4287,22 @@ function (mutable p: &XParser).parse_stmt() -> Stmt {
             let pos = p.pos()
             p.next()
             let mutable lbl: &Name = nil
-            if p.tok == XT_LABEL {
-                lbl = p.new_name(p.pos(), p.lit)
-                p.next()
+            if p.tok == XT_NAME or p.is_contextual_ident() {
+                lbl = p.parse_ident(true)
             }
             p.expect_semi()
             return &BranchStmt { tok: CONTINUE, label: lbl, stmt: Stmt_inner { node: Node_inner { pos_field: pos } } }
         }
         XT_LABEL_KW => {
-            if p.peek_tok(1).tok != XT_LABEL and p.peek_tok(2).tok != XT_COLON {
+            let t1 = p.peek_tok(1).tok
+            if p.peek_tok(2).tok != XT_COLON or (t1 != XT_NAME and t1 != XT_ALIAS and t1 != XT_AS and t1 != XT_IS and t1 != XT_IN and t1 != XT_WAIT and t1 != XT_LABEL_KW and t1 != XT_PRIVATE and t1 != XT_TYPE and t1 != XT_STRUCT and t1 != XT_INTERFACE and t1 != XT_EXTENDS and t1 != XT_RACE and t1 != XT_JUMP) {
                 let s = p.parse_simple_stmt()
                 p.expect_semi()
                 return s
             }
             let pos = p.pos()
             p.next()
-            let mutable lbl: &Name = nil
-            if p.tok == XT_LABEL {
-                lbl = p.new_name(p.pos(), p.lit)
-                p.next()
-            } else {
-                lbl = p.parse_ident(true)
-            }
+            let lbl = p.parse_ident(true)
             p.want(XT_COLON)
             p.skip_semi()
             let mutable target: Stmt = &EmptyStmt { simple_stmt: SimpleStmt_inner { stmt: Stmt_inner { node: Node_inner { pos_field: p.pos() } } } }
@@ -4214,7 +4310,7 @@ function (mutable p: &XParser).parse_stmt() -> Stmt {
                 target = p.parse_stmt()
                 if p.tok == XT_WHILE or p.tok == XT_LOOP or p.tok == XT_FOR {
                     let mutable init_stmt: SimpleStmt = nil
-                    when target is {
+                    when target is type {
                         &DeclStmt as t => {
                             if t.decl_list.length() == 1 {
                                 {
@@ -4251,13 +4347,7 @@ function (mutable p: &XParser).parse_stmt() -> Stmt {
         XT_JUMP => {
             let pos = p.pos()
             p.next()
-            let mutable lbl: &Name = nil
-            if p.tok == XT_LABEL {
-                lbl = p.new_name(p.pos(), p.lit)
-                p.next()
-            } else {
-                lbl = p.parse_ident(true)
-            }
+            let lbl = p.parse_ident(true)
             p.expect_semi()
             return &BranchStmt { tok: GOTO, label: lbl, stmt: Stmt_inner { node: Node_inner { pos_field: pos } } }
         }
@@ -4278,9 +4368,18 @@ function (mutable p: &XParser).parse_stmt() -> Stmt {
                     let (es, ok) = try_as<&ExprStmt>(body.list[0])
                     if ok {
                         {
-                            let (call, ok) = try_as<&CallExpr>(es.x)
-                            if ok {
-                                return &CallStmt { tok: GO, call: call, stmt: Stmt_inner { node: Node_inner { pos_field: pos } } }
+                            let (call, ok_inner) = try_as<&CallExpr>(es.x)
+                            if ok_inner {
+                                let mutable wrap = false
+                                {
+                                    let (sel, is_sel) = try_as<&SelectorExpr>(unparen(call.fun))
+                                    if is_sel and sel.sel.value == "send" {
+                                        wrap = true
+                                    }
+                                }
+                                if not wrap {
+                                    return &CallStmt { tok: GO, call: call, stmt: Stmt_inner { node: Node_inner { pos_field: pos } } }
+                                }
                             }
                         }
                     }
@@ -4466,7 +4565,8 @@ function (mutable p: &XParser).parse_if_stmt() -> &IfStmt {
     p.xnest = -1
     let mutable cond: Expr = nil
     if p.tok == XT_LET {
-        init_stmt = assert_as<SimpleStmt>(p.parse_let_stmt())
+        p.syntax_error("'if let' is not supported; declare the binding before the 'if' or use a type switch")
+        _ = p.parse_let_stmt()
         cond = p.parse_expr()
     } else {
         cond = p.parse_expr()
@@ -4511,44 +4611,52 @@ function (mutable p: &XParser).parse_for_stmt() -> &ForStmt {
     p.want(XT_IN)
     let saved = p.xnest
     p.xnest = -1
-    let (mutable start_expr, end_expr, is_range) = p.parse_for_iterable()
+    let (mutable start_expr, end_expr, range_kind) = p.parse_for_iterable()
     p.xnest = saved
     let body = p.parse_block_stmt()
     p.expect_semi()
-    if is_range {
+    if range_kind != 0 {
+        let mutable start_is_zero = false
         {
             let (lit, is_lit) = try_as<&BasicLit>(start_expr)
             if is_lit and lit.kind == INT_LIT and lit.value == "0" {
-                start_expr = end_expr
-            } else {
-                let mutable loop_var = bindings[0]
-                if loop_var.value == "_" {
-                    loop_var = p.new_name(loop_var.expr.node.pos_field, p.synth_ident("for"))
-                }
-                let loop_var_use1 = p.new_name(loop_var.expr.node.pos_field, loop_var.value)
-                let loop_var_use2 = p.new_name(loop_var.expr.node.pos_field, loop_var.value)
-                return &ForStmt {
-                    init: &AssignStmt {
-                        op: DEF,
-                        lhs: loop_var,
-                        rhs: start_expr,
-                        simple_stmt: SimpleStmt_inner { stmt: Stmt_inner { node: Node_inner { pos_field: loop_var.expr.node.pos_field } } },
-                    },
-                    cond: &Operation {
-                        op: LSS,
-                        x: loop_var_use1,
-                        y: end_expr,
-                        expr: Expr_inner { node: Node_inner { pos_field: end_expr.pos() } },
-                    },
-                    post: &AssignStmt {
-                        op: ADD,
-                        lhs: loop_var_use2,
-                        rhs: nil,
-                        simple_stmt: SimpleStmt_inner { stmt: Stmt_inner { node: Node_inner { pos_field: loop_var.expr.node.pos_field } } },
-                    },
-                    body: body,
-                    stmt: Stmt_inner { node: Node_inner { pos_field: pos } },
-                }
+                start_is_zero = true
+            }
+        }
+        if range_kind == 1 and start_is_zero {
+            start_expr = end_expr
+        } else {
+            let mutable loop_var = bindings[0]
+            if loop_var.value == "_" {
+                loop_var = p.new_name(loop_var.expr.node.pos_field, p.synth_ident("for"))
+            }
+            let loop_var_use1 = p.new_name(loop_var.expr.node.pos_field, loop_var.value)
+            let loop_var_use2 = p.new_name(loop_var.expr.node.pos_field, loop_var.value)
+            let mutable cmp = LSS
+            if range_kind == 2 {
+                cmp = LEQ
+            }
+            return &ForStmt {
+                init: &AssignStmt {
+                    op: DEF,
+                    lhs: loop_var,
+                    rhs: start_expr,
+                    simple_stmt: SimpleStmt_inner { stmt: Stmt_inner { node: Node_inner { pos_field: loop_var.expr.node.pos_field } } },
+                },
+                cond: &Operation {
+                    op: cmp,
+                    x: loop_var_use1,
+                    y: end_expr,
+                    expr: Expr_inner { node: Node_inner { pos_field: end_expr.pos() } },
+                },
+                post: &AssignStmt {
+                    op: ADD,
+                    lhs: loop_var_use2,
+                    rhs: nil,
+                    simple_stmt: SimpleStmt_inner { stmt: Stmt_inner { node: Node_inner { pos_field: loop_var.expr.node.pos_field } } },
+                },
+                body: body,
+                stmt: Stmt_inner { node: Node_inner { pos_field: pos } },
             }
         }
     }
@@ -4573,15 +4681,24 @@ function (mutable p: &XParser).parse_for_stmt() -> &ForStmt {
     }, body: body, stmt: Stmt_inner { node: Node_inner { pos_field: pos } } }
 }
 
-function (mutable p: &XParser).parse_for_iterable() -> (Expr, Expr, boolean) {
+function (mutable p: &XParser).parse_for_iterable() -> (Expr, Expr, integer) {
     let mutable start: Expr = nil
     let mutable end: Expr = nil
     start = p.parse_expr()
     if p.got(XT_RANGE) {
         end = p.parse_expr()
-        return (start, end, true)
+        return (start, end, 1)
     }
-    return (start, nil, false)
+    if p.got(XT_RANGE_INCL) {
+        end = p.parse_expr()
+        return (start, end, 2)
+    }
+    if p.got(XT_DOT_DOT) {
+        p.syntax_error("bare '..' is only for open-ended slices; use '..<' for a half-open range or '..=' for an inclusive range")
+        end = p.parse_expr()
+        return (start, end, 1)
+    }
+    return (start, nil, 0)
 }
 
 struct XWhenArmRaw {
@@ -4592,7 +4709,6 @@ struct XWhenArmRaw {
     pat_end: integer,
     pats_expr: [Expr],
     pats_type: [Expr],
-    looks_type_switch: boolean,
     body: &BlockStmt,
 }
 
@@ -4600,25 +4716,27 @@ function (mutable p: &XParser).parse_when_stmt() -> &SwitchStmt {
     let pos = p.pos()
     p.want(XT_WHEN)
     let mutable tag: Expr = nil
-    let mutable has_tag = false
+    let mutable is_type_switch = false
     if p.tok != XT_LBRACE {
         let saved = p.xnest
         p.xnest = -1
         tag = p.parse_expr()
         p.xnest = saved
         p.want(XT_IS)
-        has_tag = true
+        if p.got(XT_TYPE) {
+            is_type_switch = true
+        }
     }
     p.want(XT_LBRACE)
     p.skip_semi()
     let mutable arms: [XWhenArmRaw] = nil
-    let mutable is_type_switch = false
     while p.tok != XT_RBRACE and p.tok != XT_EOF {
         let arm_pos = p.pos()
         let pat_start = p.idx
         let mutable depth = 0
         let mutable arrow_idx = -1
         let mutable as_idx = -1
+        let mutable or_idx = -1
         {
             let mutable i = p.idx
             while i < p.tokens.length() {
@@ -4627,10 +4745,10 @@ function (mutable p: &XParser).parse_when_stmt() -> &SwitchStmt {
                     break
                 }
                 when t is {
-                    XT_LPAREN | XT_LBRACK | XT_LBRACE => {
+                    XT_LPAREN, XT_LBRACK, XT_LBRACE => {
                         depth += 1
                     }
-                    XT_RPAREN | XT_RBRACK | XT_RBRACE => {
+                    XT_RPAREN, XT_RBRACK, XT_RBRACE => {
                         if depth > 0 {
                             depth -= 1
                         }
@@ -4638,7 +4756,7 @@ function (mutable p: &XParser).parse_when_stmt() -> &SwitchStmt {
                     XT_FAT_ARROW => {
                         if depth == 0 {
                             arrow_idx = i
-                            jump 'found_arrow
+                            jump found_arrow
                         }
                     }
                     XT_AS => {
@@ -4646,25 +4764,42 @@ function (mutable p: &XParser).parse_when_stmt() -> &SwitchStmt {
                             as_idx = i
                         }
                     }
+                    XT_OP => {
+                        if depth == 0 and p.tokens[i].op == OR and or_idx < 0 {
+                            or_idx = i
+                        }
+                    }
                 }
                 i += 1
             }
         }
-        label 'found_arrow:
+        label found_arrow:
         if arrow_idx < 0 {
             p.syntax_error("expected '=>' in when arm")
             p.advance(XT_RBRACE, XT_EOF)
             break
         }
+        if or_idx >= 0 {
+            let ot = p.tokens[or_idx]
+            if is_type_switch {
+                p.error_at(p.pos_at(ot.line, ot.col), "syntax error: type switch patterns are separated by ','; '|' is only for type unions")
+            } else {
+                p.error_at(p.pos_at(ot.line, ot.col), "syntax error: value patterns are separated by ','; '|' is only for type unions and bitwise operations")
+            }
+        }
         let mutable bind_var: &Name = nil
         let mutable pat_end = arrow_idx
-        if has_tag and as_idx >= 0 and as_idx + 2 == arrow_idx and p.tokens[as_idx + 1].tok == XT_NAME {
-            let rhs_name = p.tokens[as_idx + 1].lit
-            if not is_x_builtin_type_name(rhs_name) {
-                bind_var = p.new_name(p.pos_at(p.tokens[as_idx + 1].line, p.tokens[as_idx + 1].col), rhs_name)
-                pat_end = as_idx
-                is_type_switch = true
+        if is_type_switch and as_idx >= 0 {
+            if as_idx + 2 == arrow_idx and p.tokens[as_idx + 1].tok == XT_NAME {
+                bind_var = p.new_name(p.pos_at(p.tokens[as_idx + 1].line, p.tokens[as_idx + 1].col), p.tokens[as_idx + 1].lit)
+            } else {
+                let st = p.tokens[as_idx]
+                p.error_at(p.pos_at(st.line, st.col), "syntax error: type switch bindings use 'Type as name'")
             }
+            pat_end = as_idx
+        } else if not is_type_switch and as_idx >= 0 and as_idx + 2 == arrow_idx and p.tokens[as_idx + 1].tok == XT_NAME {
+            let ast_tok = p.tokens[as_idx]
+            p.error_at(p.pos_at(ast_tok.line, ast_tok.col), "syntax error: 'as' bindings belong to a type switch; write 'when <expr> is type {'")
         }
         let mutable arm = XWhenArmRaw {}
         arm.pos = arm_pos
@@ -4676,11 +4811,6 @@ function (mutable p: &XParser).parse_when_stmt() -> &SwitchStmt {
             p.idx = arrow_idx
             p.sync_cur()
         } else {
-            if has_tag {
-                if p.arm_looks_like_type_switch(pat_start, pat_end) {
-                    is_type_switch = true
-                }
-            }
             p.idx = arrow_idx
             p.sync_cur()
         }
@@ -4692,28 +4822,16 @@ function (mutable p: &XParser).parse_when_stmt() -> &SwitchStmt {
     let rbrace = p.pos()
     p.want(XT_RBRACE)
     p.expect_semi()
-    let mutable has_literal_arm = false
     let mutable has_bind_var = false
-    let mutable has_type_pattern = false
     for arm in arms {
         if arm.bind_var != nil {
             has_bind_var = true
         }
-        if not arm.is_default {
-            if p.arm_has_literal(arm.pat_start, arm.pat_end) {
-                has_literal_arm = true
-            }
-            if p.arm_looks_like_type_switch(arm.pat_start, arm.pat_end) {
-                has_type_pattern = true
-            }
-        }
     }
-    is_type_switch = has_bind_var or (has_tag and not has_literal_arm and has_type_pattern)
     let mutable clauses: [&CaseClause] = nil
     let mutable sw_var: &Name = nil
-    let need_sw_var = has_bind_var
     if is_type_switch {
-        if need_sw_var {
+        if has_bind_var {
             sw_var = p.new_name(pos, p.synth_ident("sw"))
         }
         tag = &TypeSwitchGuard { lhs: sw_var, x: tag, expr: Expr_inner { node: Node_inner { pos_field: start_pos(tag) } } }
@@ -4727,6 +4845,7 @@ function (mutable p: &XParser).parse_when_stmt() -> &SwitchStmt {
             p.sync_cur()
             let mutable pats: [Expr] = nil
             while p.idx < arm.pat_end {
+                let before = p.idx
                 if is_type_switch {
                     if p.tok == XT_NIL {
                         pats = pats.appending(p.new_name(p.pos(), "nil"))
@@ -4736,11 +4855,21 @@ function (mutable p: &XParser).parse_when_stmt() -> &SwitchStmt {
                     }
                 } else {
                     let saved_stop = p.stop_at_pattern_or
-                    p.stop_at_pattern_or = true
+                    p.stop_at_pattern_or = false
                     pats = pats.appending(p.parse_expr())
                     p.stop_at_pattern_or = saved_stop
                 }
-                if p.idx < arm.pat_end and ((p.tok == XT_OP and p.op == OR) or p.tok == XT_COMMA) {
+                if p.idx >= arm.pat_end {
+                    break
+                }
+                if p.got(XT_COMMA) {
+                    continue
+                }
+                if p.tok == XT_OP and p.op == OR {
+                    p.next()
+                    continue
+                }
+                if p.idx == before {
                     p.next()
                 } else {
                     break
@@ -4765,188 +4894,6 @@ function (mutable p: &XParser).parse_when_stmt() -> &SwitchStmt {
     }
     p.restore(st)
     return &SwitchStmt { tag: tag, body: clauses, rbrace: rbrace, stmt: Stmt_inner { node: Node_inner { pos_field: pos } } }
-}
-
-function is_x_builtin_type_name(s: string) -> boolean {
-    {
-        let (_, ok) = x_builtin_type_map[s]
-        if ok {
-            return true
-        }
-    }
-    when s is {
-        "int8" | "int16" | "int32" | "int64" | "uint" | "uint8" | "uint16" | "uint32" | "uint64" | "uintptr" | "byte" | "float32" | "string" | "any" | "unit" | "Error" | "Channel" => {
-            return true
-        }
-    }
-    return false
-}
-
-function (mutable p: &XParser).arm_looks_like_type_switch(pat_start: integer, pat_end: integer) -> boolean {
-    let mutable depth = 0
-    let mutable seg_start = pat_start
-    {
-        let mutable i = pat_start
-        while i <= pat_end {
-            let at_end = i == pat_end
-            let mutable is_sep = false
-            if not at_end {
-                let t = p.tokens[i].tok
-                when t is {
-                    XT_LPAREN | XT_LBRACK | XT_LBRACE => {
-                        depth += 1
-                    }
-                    XT_RPAREN | XT_RBRACK | XT_RBRACE => {
-                        if depth > 0 {
-                            depth -= 1
-                        }
-                    }
-                    XT_OP => {
-                        if depth == 0 and p.tokens[i].op == OR {
-                            is_sep = true
-                        }
-                    }
-                }
-            }
-            if at_end or is_sep {
-                if p.segment_is_type_pattern(seg_start, i) {
-                    return true
-                }
-                seg_start = i + 1
-            }
-            i += 1
-        }
-    }
-    return false
-}
-
-function (p: &XParser).arm_has_literal(pat_start: integer, pat_end: integer) -> boolean {
-    {
-        let mutable i = pat_start
-        while i < pat_end {
-            when p.tokens[i].tok is {
-                XT_LIT | XT_TRUE | XT_FALSE => {
-                    return true
-                }
-            }
-            i += 1
-        }
-    }
-    return false
-}
-
-function (p: &XParser).is_camel_case(mutable s: string) -> boolean {
-    {
-        let idx = strings::last_index(s, "_inner")
-        if idx > 0 {
-            let rest = s[idx + "_inner".length()..]
-            let mutable all_digits = true
-            {
-                let mutable j = 0
-                while j < rest.length() {
-                    if rest[j] != '_' and (rest[j] < '0' or rest[j] > '9') {
-                        all_digits = false
-                        break
-                    }
-                    j += 1
-                }
-            }
-            if all_digits {
-                s = s[..<idx]
-            }
-        }
-    }
-    if s.length() < 2 or s[0] < 'A' or s[0] > 'Z' {
-        return false
-    }
-    {
-        let mutable i = 1
-        while i < s.length() {
-            if 'a' <= s[i] and s[i] <= 'z' {
-                return true
-            }
-            i += 1
-        }
-    }
-    return false
-}
-
-function (mutable p: &XParser).segment_is_type_pattern(s: integer, e: integer) -> boolean {
-    if s >= e {
-        return false
-    }
-    let t0 = p.tokens[s]
-    when t0.tok is {
-        XT_STRUCT | XT_INTERFACE | XT_FUNCTION => {
-            return true
-        }
-        XT_AND => {
-            if s + 1 < e and p.tokens[s + 1].tok == XT_NAME {
-                let nm = p.tokens[s + 1].lit
-                if not is_x_builtin_type_name(nm) and nm.length() > 0 and nm[0] >= 'a' and nm[0] <= 'z' and not (s + 2 < e and p.tokens[s + 2].tok == XT_COLON_COLON) {
-                    return false
-                }
-            }
-            return p.tokens_can_parse_as_type_only(s, e)
-        }
-        XT_LBRACK => {
-            let mutable d = 0
-            let mutable has_comma = false
-            {
-                let mutable i = s
-                while i < e {
-                    if p.tokens[i].tok == XT_LBRACK {
-                        d += 1
-                    } else if p.tokens[i].tok == XT_RBRACK {
-                        d -= 1
-                        if d == 0 {
-                            return not has_comma and i + 1 == e
-                        }
-                    } else if d == 1 and p.tokens[i].tok == XT_COMMA {
-                        has_comma = true
-                    }
-                    i += 1
-                }
-            }
-        }
-        XT_NAME => {
-            if is_x_builtin_type_name(t0.lit) and s + 1 == e {
-                return true
-            }
-            if s + 1 == e and p.is_camel_case(t0.lit) {
-                return true
-            }
-            if p.tokens_can_parse_as_type_only(s, e) {
-                if s + 3 == e and p.tokens[s + 1].tok == XT_COLON_COLON and p.is_camel_case(p.tokens[s + 2].lit) {
-                    return true
-                }
-                {
-                    let mutable i = s
-                    while i < e {
-                        if p.tokens[i].tok == XT_OP and p.tokens[i].op == LSS {
-                            return true
-                        }
-                        i += 1
-                    }
-                }
-            }
-        }
-    }
-    return false
-}
-
-function (mutable p: &XParser).tokens_can_parse_as_type_only(s: integer, e: integer) -> boolean {
-    let st = p.save()
-    p.speculative += 1
-    let save_err = p.errcnt
-    p.idx = s
-    p.sync_cur()
-    _ = p.parse_type()
-    let ok = p.errcnt == save_err and p.idx == e
-    p.speculative -= 1
-    p.errcnt = save_err
-    p.restore(st)
-    return ok
 }
 
 function (mutable p: &XParser).parse_wait_race_stmt() -> &SelectStmt {
@@ -5078,7 +5025,7 @@ function (p: &XParser).cur_binary_op() -> (Operator, integer, boolean) {
         }
         XT_OP => {
             when p.op is {
-                EQL | NEQ | LSS | LEQ | GTR | GEQ => {
+                EQL, NEQ, LSS, LEQ, GTR, GEQ => {
                     return (p.op, 3, true)
                 }
                 OR => {
@@ -5090,13 +5037,13 @@ function (p: &XParser).cur_binary_op() -> (Operator, integer, boolean) {
                 XOR => {
                     return (XOR, 5, true)
                 }
-                SHL | SHR => {
+                SHL, SHR => {
                     return (p.op, 7, true)
                 }
-                ADD | SUB => {
+                ADD, SUB => {
                     return (p.op, 8, true)
                 }
-                DIV | REM => {
+                DIV, REM => {
                     return (p.op, 9, true)
                 }
             }
@@ -5258,8 +5205,8 @@ function (mutable p: &XParser).parse_postfix_expr() -> Expr {
                 e = p.parse_index_or_slice(e)
             }
             p.tok == XT_LBRACE and p.can_parse_composite_brace() => {
-                when e is {
-                    &Name | &SelectorExpr | &IndexExpr | &StructType | &SliceType | &ArrayType | &MapType => {
+                when e is type {
+                    &Name, &SelectorExpr, &IndexExpr, &StructType, &SliceType, &ArrayType, &MapType => {
                         e = p.parse_composite_lit(e)
                         continue
                     }
@@ -5286,7 +5233,24 @@ function (mutable p: &XParser).parse_index_or_slice(base: Expr) -> Expr {
         p.xnest = saved
         p.stop_at_pattern_or = saved_stop
     }()
-    if p.got(XT_RANGE) or p.got(XT_DOT_DOT) {
+    if p.got(XT_RANGE) {
+        let mutable hi: Expr = nil
+        if p.tok != XT_RBRACK {
+            hi = p.parse_expr()
+        }
+        p.want(XT_RBRACK)
+        return &SliceExpr { x: base, index: ([Expr; 3]) { nil, hi, nil }, expr: Expr_inner { node: Node_inner { pos_field: pos } } }
+    }
+    if p.got(XT_DOT_DOT) {
+        if p.tok != XT_RBRACK {
+            p.syntax_error("bounded slices use '..<'; '..' only opens the end of a slice")
+            _ = p.parse_expr()
+        }
+        p.want(XT_RBRACK)
+        return &SliceExpr { x: base, index: ([Expr; 3]) { nil, nil, nil }, expr: Expr_inner { node: Node_inner { pos_field: pos } } }
+    }
+    if p.got(XT_RANGE_INCL) {
+        p.syntax_error("inclusive range '..=' is only supported in for ranges")
         let mutable hi: Expr = nil
         if p.tok != XT_RBRACK {
             hi = p.parse_expr()
@@ -5295,7 +5259,24 @@ function (mutable p: &XParser).parse_index_or_slice(base: Expr) -> Expr {
         return &SliceExpr { x: base, index: ([Expr; 3]) { nil, hi, nil }, expr: Expr_inner { node: Node_inner { pos_field: pos } } }
     }
     let first = p.parse_expr()
-    if p.got(XT_RANGE) or p.got(XT_DOT_DOT) {
+    if p.got(XT_RANGE) {
+        let mutable hi: Expr = nil
+        if p.tok != XT_RBRACK {
+            hi = p.parse_expr()
+        }
+        p.want(XT_RBRACK)
+        return &SliceExpr { x: base, index: ([Expr; 3]) { first, hi, nil }, expr: Expr_inner { node: Node_inner { pos_field: pos } } }
+    }
+    if p.got(XT_DOT_DOT) {
+        if p.tok != XT_RBRACK {
+            p.syntax_error("bounded slices use '..<'; '..' only opens the end of a slice")
+            _ = p.parse_expr()
+        }
+        p.want(XT_RBRACK)
+        return &SliceExpr { x: base, index: ([Expr; 3]) { first, nil, nil }, expr: Expr_inner { node: Node_inner { pos_field: pos } } }
+    }
+    if p.got(XT_RANGE_INCL) {
+        p.syntax_error("inclusive range '..=' is only supported in for ranges")
         let mutable hi: Expr = nil
         if p.tok != XT_RBRACK {
             hi = p.parse_expr()
@@ -5342,7 +5323,7 @@ function (mutable p: &XParser).parse_atom() -> Expr {
             p.next()
             return lit
         }
-        XT_TRUE | XT_FALSE | XT_NIL => {
+        XT_TRUE, XT_FALSE, XT_NIL => {
             let pos = p.pos()
             let nm = p.new_name(pos, p.lit)
             p.next()
@@ -5369,9 +5350,45 @@ function (mutable p: &XParser).parse_atom() -> Expr {
             return &CompositeLit { type: st, rbrace: st.expr.node.pos_field, expr: Expr_inner { node: Node_inner { pos_field: st.expr.node.pos_field } } }
         }
         XT_LBRACK => {
+            let pos = p.pos()
+            let st = p.save()
+            let saved_x = p.xnest
+            p.xnest = 0
+            p.speculative += 1
+            let save_err = p.errcnt
+            let ty = p.parse_type()
+            let ok = p.errcnt == save_err and (p.tok == XT_COLON_COLON or p.tok == XT_LBRACE)
+            p.speculative -= 1
+            p.errcnt = save_err
+            p.xnest = saved_x
+            if ok {
+                if p.got(XT_COLON_COLON) {
+                    return p.finish_type_method_call(pos, ty)
+                }
+                return p.parse_composite_lit(ty)
+            }
+            p.restore(st)
             return p.parse_array_literal()
         }
         XT_LBRACE => {
+            let pos = p.pos()
+            let st = p.save()
+            let saved_x = p.xnest
+            p.xnest = 0
+            p.speculative += 1
+            let save_err = p.errcnt
+            let ty = p.parse_type()
+            let ok = p.errcnt == save_err and (p.tok == XT_COLON_COLON or p.tok == XT_LBRACE)
+            p.speculative -= 1
+            p.errcnt = save_err
+            p.xnest = saved_x
+            if ok {
+                if p.got(XT_COLON_COLON) {
+                    return p.finish_type_method_call(pos, ty)
+                }
+                return p.parse_composite_lit(ty)
+            }
+            p.restore(st)
             return p.parse_map_literal()
         }
         XT_LPAREN => {
@@ -5508,7 +5525,7 @@ function (mutable p: &XParser).try_lower_type_make_call(pos: Pos, ty: Expr, meth
             }
         }
         "with_capacity" => {
-            when ty is {
+            when ty is type {
                 &SliceType => {
                     if args.length() == 1 {
                         let zero = &BasicLit { value: "0", kind: INT_LIT, expr: Expr_inner { node: Node_inner { pos_field: pos } } }
@@ -5528,8 +5545,8 @@ function (mutable p: &XParser).try_lower_type_make_call(pos: Pos, ty: Expr, meth
             }
         }
         "new" => {
-            when ty is {
-                &MapType | &ChanType | &SliceType => {
+            when ty is type {
+                &MapType, &ChanType, &SliceType => {
                     let make_args = ([Expr]) { ty }.extend(args)
                     return &CallExpr { fun: p.new_name(pos, "__x_make__"), arg_list: make_args, expr: Expr_inner { node: Node_inner { pos_field: pos } } }
                 }
@@ -5555,8 +5572,8 @@ function (mutable p: &XParser).parse_paren_or_type_method_atom() -> Expr {
             return p.finish_type_method_call(pos, ty)
         }
         if p.tok == XT_LBRACE {
-            when ty is {
-                &ArrayType | &SliceType | &MapType => {
+            when ty is type {
+                &ArrayType, &SliceType, &MapType => {
                     p.speculative -= 1
                     p.xnest = saved_x
                     return p.parse_composite_lit(ty)
@@ -5609,7 +5626,7 @@ function (mutable p: &XParser).can_parse_composite_brace() -> boolean {
     }
     if p.peek_tok(1).tok == XT_RBRACE {
         when p.peek_tok(2).tok is {
-            XT_LBRACE | XT_IS | XT_AND_KW | XT_OR_KW | XT_OP | XT_DOT | XT_RPAREN | XT_RBRACK | XT_COMMA | XT_COLON | XT_ARROW => {
+            XT_LBRACE, XT_IS, XT_AND_KW, XT_OR_KW, XT_OP, XT_DOT, XT_RPAREN, XT_RBRACK, XT_COMMA, XT_COLON, XT_ARROW => {
                 return true
             }
         }
@@ -5676,6 +5693,27 @@ function (mutable p: &XParser).parse_composite_elem() -> Expr {
 
 function (mutable p: &XParser).parse_composite_value() -> Expr {
     if p.tok == XT_LBRACE {
+        // A brace here may be an unparenthesized map type prefix followed by
+        // `::new()` / `::with_capacity(...)` or a composite literal (`{K: V} { ... }`),
+        // or an untyped map literal. Speculatively parse the type prefix first.
+        let pos = p.pos()
+        let st = p.save()
+        let saved_x = p.xnest
+        p.xnest = 0
+        p.speculative += 1
+        let save_err = p.errcnt
+        let ty = p.parse_type()
+        let ok = p.errcnt == save_err and (p.tok == XT_COLON_COLON or p.tok == XT_LBRACE)
+        p.speculative -= 1
+        p.errcnt = save_err
+        p.xnest = saved_x
+        if ok {
+            if p.got(XT_COLON_COLON) {
+                return p.finish_type_method_call(pos, ty)
+            }
+            return p.parse_composite_lit(ty)
+        }
+        p.restore(st)
         return p.parse_composite_lit(nil)
     }
     return p.parse_expr()
@@ -5770,16 +5808,16 @@ function eval_x_target_tag(tag: string) -> boolean {
         "gc" => {
             return true
         }
-        "gccgo" | "cx" | "faketime" | "boringcrypto" | "race" | "msan" | "asan" | "netgo" | "osusergo" | "math_big_pure_go" | "quicbasicnet" => {
+        "gccgo", "cx", "faketime", "boringcrypto", "race", "msan", "asan", "netgo", "osusergo", "math_big_pure_go", "quicbasicnet" => {
             return false
         }
         "unix" => {
             return x_unix_os[goos]
         }
-        "android" | "darwin" | "ios" | "linux" | "windows" | "freebsd" | "openbsd" | "netbsd" | "dragonfly" | "solaris" | "illumos" | "aix" | "plan9" | "js" | "wasip1" | "hurd" | "zos" | "tamago" => {
+        "android", "darwin", "ios", "linux", "windows", "freebsd", "openbsd", "netbsd", "dragonfly", "solaris", "illumos", "aix", "plan9", "js", "wasip1", "hurd", "zos", "tamago" => {
             return goos == tag
         }
-        "386" | "amd64" | "amd64p32" | "arm" | "armbe" | "arm64" | "arm64be" | "loong64" | "mips" | "mipsle" | "mips64" | "mips64le" | "ppc" | "ppc64" | "ppc64le" | "riscv" | "riscv64" | "s390" | "s390x" | "sparc" | "sparc64" | "wasm" => {
+        "386", "amd64", "amd64p32", "arm", "armbe", "arm64", "arm64be", "loong64", "mips", "mipsle", "mips64", "mips64le", "ppc", "ppc64", "ppc64le", "riscv", "riscv64", "s390", "s390x", "sparc", "sparc64", "wasm" => {
             return goarch == tag
         }
         _ => {

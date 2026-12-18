@@ -14,13 +14,13 @@ function init() {
     register("DetectFinalizerAndCleanupLeaks", detect_finalizer_and_cleanup_leaks)
 }
 
-type Tiny = uint8
+newtype Tiny = uint8
 
 let mutable tiny_sink: &Tiny
 
 // Intended to be run only with `GODEBUG=checkfinalizers=1`.
 export function detect_finalizer_and_cleanup_leaks() {
-    type T_1 = &integer
+    newtype T_1 = &integer
     defer debug::set_gc_percent(debug::set_gc_percent(-1))
     let mutable c_leak = new(T_1)
     let mutable close_overc_leak: (integer) -> unit = nil

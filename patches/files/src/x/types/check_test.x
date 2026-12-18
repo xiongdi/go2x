@@ -85,7 +85,7 @@ function parse_files(mutable t: &testing::T, filenames: [string], srcs: [[byte]]
 }
 
 function unpack_error(mutable fset: &token::FileSet, err: Error) -> (token::Position, string) {
-    when err is {
+    when err is type {
         &scanner::ErrorValue as err => {
             return (err.pos, err.msg)
         }

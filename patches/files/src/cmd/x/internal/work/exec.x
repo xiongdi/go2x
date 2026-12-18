@@ -391,12 +391,12 @@ function allowed_version(v: string) -> boolean {
 }
 
 function (b: &Builder).compute_non_go_overlay(mutable a: &Action, p: &load::Package, mutable sh: &Shell, objdir: string, non_go_file_lists: [[string]]) -> Error {
-    label 'overlay_loop:
+    label overlay_loop:
     for fs in non_go_file_lists {
         for f in fs {
             if fsys::replaced(mk_abs(p.package_public.dir, f)) {
                 a.non_go_overlay = ({string: string})::new()
-                break 'overlay_loop
+                break overlay_loop
             }
         }
     }
@@ -636,7 +636,7 @@ function (mutable b: &Builder).build(ctx: context::Context, mutable a: &Action) 
     let mutable cover_pr: &CoverProvider = nil
     let mutable run_cx_pr: &RunCxProvider = nil
     for dep in a.deps {
-        when dep.provider is {
+        when dep.provider is type {
             &CoverProvider as pr => {
                 cover_pr = pr
             }
@@ -715,7 +715,7 @@ function (mutable b: &Builder).build(ctx: context::Context, mutable a: &Action) 
         cx_objects = cx_objects.extend(out_obj)
         gofiles = gofiles.extend(out_go)
         when cfg::build_buildmode is {
-            "c-archive" | "c-shared" => {
+            "c-archive", "c-shared" => {
                 b.cache_cx_hdr(a)
             }
         }
@@ -876,7 +876,7 @@ function (mutable b: &Builder).build(ctx: context::Context, mutable a: &Action) 
     }
     if a.build_id_field != "" and cfg::build_toolchain_name == "gccgo" {
         when cfg::goos is {
-            "aix" | "android" | "dragonfly" | "freebsd" | "illumos" | "linux" | "netbsd" | "openbsd" | "solaris" => {
+            "aix", "android", "dragonfly", "freebsd", "illumos", "linux", "netbsd", "openbsd", "solaris" => {
                 let (asmfile, mutable err) = b.gccgo_build_id_file(a)
                 if err != nil {
                     return err
@@ -1236,12 +1236,12 @@ function (mutable b: &Builder).vet(ctx: context::Context, mutable a: &Action) ->
         let mutable err: Error = nil
         (vetx_file, _, err) = cache::get_file(c, id)
         if err != nil {
-            jump 'cachemiss
+            jump cachemiss
         }
         if a.need_fix {
             let (file, _, err) = cache::get_file(c, fix_archive_key)
             if err != nil {
-                jump 'cachemiss
+                jump cachemiss
             }
             fix_archive = file
         }
@@ -1250,7 +1250,7 @@ function (mutable b: &Builder).vet(ctx: context::Context, mutable a: &Action) ->
             if err == nil {
                 let (mutable f, err) = os::open(file)
                 if err != nil {
-                    jump 'cachemiss
+                    jump cachemiss
                 }
                 defer f.close()
                 stdout = f
@@ -1266,7 +1266,7 @@ function (mutable b: &Builder).vet(ctx: context::Context, mutable a: &Action) ->
         }
         return nil
     }
-    label 'cachemiss:
+    label cachemiss:
     let (mutable js, err) = json::marshal_indent(vcfg, "", "\t")
     if err != nil {
         return fmt::errorf("internal error marshaling vet config: %v", err)
@@ -1508,7 +1508,7 @@ function split_pkg_config_output(out: [byte]) -> ([string], Error) {
         if escaped {
             if quote == '"' {
                 when c is {
-                    '$' | '`' | '"' | '\\' | '\n' => {
+                    '$', '`', '"', '\\', '\n' => {
                     }
                     _ => {
                         flag = flag.appending_all(['\\', c])
@@ -1535,7 +1535,7 @@ function split_pkg_config_output(out: [byte]) -> ([string], Error) {
             }
             '"' => {
                 when c is {
-                    '`' | '$' | '\\' => {
+                    '`', '$', '\\' => {
                     }
                     _ => {
                         flag = flag.appending(c)
@@ -1545,19 +1545,19 @@ function split_pkg_config_output(out: [byte]) -> ([string], Error) {
             }
         }
         when c is {
-            '|' | '&' | ';' | '<' | '>' | '(' | ')' | '$' | '`' => {
+            '|', '&', ';', '<', '>', '(', ')', '$', '`' => {
                 return (nil, fmt::errorf("unexpected shell character %q in pkgconf output", c))
             }
             '\\' => {
                 escaped = true
                 continue
             }
-            '"' | '\'' => {
+            '"', '\'' => {
                 quote = c
                 did_quote = true
                 continue
             }
-            ' ' | '\t' | '\n' => {
+            ' ', '\t', '\n' => {
                 if flag.length() > 0 or did_quote {
                     flags = flags.appending(flag as string)
                 }
@@ -1778,7 +1778,7 @@ export function build_install_func(mutable b: &Builder, ctx: context::Context, m
     let mutable perm = 0o666 as fs::FileMode
     if a1.mode == "link" {
         when cfg::build_buildmode is {
-            "c-archive" | "c-shared" | "plugin" => {
+            "c-archive", "c-shared", "plugin" => {
             }
             _ => {
                 perm = 0o777
@@ -2352,21 +2352,21 @@ function (mutable b: &Builder).gcc_compiler_id(compiler: string) -> (cache::Acti
     if err == nil and data.length() > id.length() {
         let stats = strings::split(data[..<data.length() - id.length()] as string, "\x00")
         if stats.length() % 2 != 0 {
-            jump 'miss
+            jump miss
         }
         {
             let mutable i = 0
             while i + 2 <= stats.length() {
                 let (info, err) = os::stat(stats[i])
                 if err != nil or stat_string(info) != stats[i + 1] {
-                    jump 'miss
+                    jump miss
                 }
                 i += 1
             }
         }
         id[..].copy_from(data[data.length() - id.length()..])
         return (id, true)
-        label 'miss:
+        label miss:
     }
     let mutable tool_id: string = ""
     let mutable exe2: string = ""
@@ -2424,7 +2424,7 @@ function (b: &Builder).gcc_arch_args() -> [string] {
         "s390x" => {
             return ["-m64", "-march=z13"]
         }
-        "mips64" | "mips64le" => {
+        "mips64", "mips64le" => {
             let args = ["-mabi=64"]
             if cfg::gomips64 == "hardfloat" {
                 return args.appending("-mhard-float")
@@ -2432,7 +2432,7 @@ function (b: &Builder).gcc_arch_args() -> [string] {
                 return args.appending("-msoft-float")
             }
         }
-        "mips" | "mipsle" => {
+        "mips", "mipsle" => {
             let args = ["-mabi=32", "-march=mips32"]
             if cfg::gomips == "hardfloat" {
                 return args.appending_all(["-mhard-float", "-mfp32", "-mno-odd-spreg"])
@@ -2691,7 +2691,7 @@ function (mutable b: &Builder).run_cx(ctx: context::Context, mutable a: &Action)
         }
     }
     when cfg::build_buildmode is {
-        "c-archive" | "c-shared" => {
+        "c-archive", "c-shared" => {
             cxflags = cxflags.appending("-exportheader=" + objdir + "_cx_install.h")
         }
     }
@@ -2822,13 +2822,13 @@ function (mutable b: &Builder).process_cx_outputs(a: &Action, run_cx_provider: &
         {
             let n = run_cx_provider.ldflags.length()
             if n > 0 {
-                label 'outer:
+                label outer:
                 let mutable i = 0
                 while i + n <= flags.length() {
                     for (j, f) in run_cx_provider.ldflags {
                         if f != flags[i + j] {
                             i += 1
-                            continue 'outer
+                            continue outer
                         }
                     }
                     flags = flags[..<i].extend(flags[i + n..])
@@ -3203,7 +3203,7 @@ function swig_one_outputs(file: string, objdir: string, cxx: boolean) -> (string
 // systems that normally use gold or the GNU linker.
 function (b: &Builder).disable_build_id(mutable ldflags: [string]) -> [string] {
     when cfg::goos is {
-        "android" | "dragonfly" | "linux" | "netbsd" => {
+        "android", "dragonfly", "linux", "netbsd" => {
             ldflags = ldflags.appending("-Wl,--build-id=none")
         }
     }
@@ -3283,7 +3283,7 @@ function pass_long_args_in_response_files(mutable cmd: &exec::Cmd) -> () -> unit
 function use_response_file(path: string, arg_len: integer) -> boolean {
     let prog = strings::trim_suffix(filepath::base(path), ".exe")
     when prog is {
-        "compile" | "link" | "cx" | "asm" | "cover" | "pack" => {
+        "compile", "link", "cx", "asm", "cover", "pack" => {
         }
         _ => {
             return false

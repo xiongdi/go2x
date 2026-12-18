@@ -79,10 +79,10 @@ function same_file_local(fn1: string, fn2: string) -> boolean {
 export function test_executable_deleted(mutable t: &testing::T) {
     testenv::must_have_go_build(t)
     when runtime::GOOS is {
-        "windows" | "plan9" => {
+        "windows", "plan9" => {
             t.skipf("%v does not support deleting running binary", runtime::GOOS)
         }
-        "openbsd" | "freebsd" | "aix" => {
+        "openbsd", "freebsd", "aix" => {
             t.skipf("%v does not support reading deleted binary name", runtime::GOOS)
         }
     }

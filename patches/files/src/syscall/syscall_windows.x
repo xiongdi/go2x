@@ -16,7 +16,7 @@ import internal.strconv
 import sync
 import unsafe
 
-export type Handle = uintptr
+export newtype Handle = uintptr
 
 export const INVALID_HANDLE = ~(0 as Handle)
 
@@ -43,7 +43,7 @@ export function utf16_from_string(s: string) -> ([uint16], Error) {
         return (nil, EINVAL)
     }
     let mutable buf = ([uint16])::with_capacity(s.length() + 1)
-    buf = encode_wtf16_inner(s, buf)
+    buf = encode_wtf16(s, buf)
     return (buf.appending(0), nil)
 }
 
@@ -70,7 +70,7 @@ export function utf16_to_string(mutable s: [uint16]) -> string {
             }
         }
     }
-    let buf = decode_wtf16_inner(s, ([byte])::with_capacity(max_len))
+    let buf = decode_wtf16(s, ([byte])::with_capacity(max_len))
     return unsafe::string(unsafe::slice_data(buf), buf.length())
 }
 
@@ -118,7 +118,7 @@ export function utf16_ptr_from_string(s: string) -> (&uint16, Error) {
 // For example:
 // _, _, err := syscall.Syscall(...)
 // if errors.Is(err, fs.ErrNotExist) ...
-export type Errno = uintptr
+export newtype Errno = uintptr
 
 function langid(pri: uint16, sub: uint16) -> uint32 {
     return ((sub as uint32) << 10) | (pri as uint32)
@@ -142,7 +142,7 @@ export function (e: Errno).error() -> string {
     }
     let mutable cache = false
     when e is {
-        ERROR_FILE_NOT_FOUND | ERROR_PATH_NOT_FOUND => {
+        ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND => {
             {
                 let (cached, ok) = errno_error_cache.load(e)
                 if ok {
@@ -294,7 +294,7 @@ export function open(name: string, flag: integer, perm: uint32) -> (Handle, Erro
         }
     }
     when access_flags is {
-        O_WRONLY | O_RDWR => {
+        O_WRONLY, O_RDWR => {
         }
         _ => {
             attrs |= FILE_FLAG_BACKUP_SEMANTICS
@@ -327,7 +327,7 @@ export function open(name: string, flag: integer, perm: uint32) -> (Handle, Erro
         }
         return (h, err)
     }
-    if flag & O_DIRECTORY != 0 {
+    if flag & O_DIRECTORY_inner != 0 {
         let mutable fi = ByHandleFileInformation {}
         {
             let err = get_file_information_by_handle(h, &fi)
@@ -467,14 +467,14 @@ export function close(fd: Handle) -> Error {
     return close_handle(fd)
 }
 
-//x:linkname stdin syscall.Stdin
-export let mutable stdin = get_std_handle_inner(STD_INPUT_HANDLE)
+//x:linkname STDIN syscall.Stdin
+export let mutable STDIN = get_std_handle_inner(STD_INPUT_HANDLE)
 
-//x:linkname stdout syscall.Stdout
-export let mutable stdout = get_std_handle_inner(STD_OUTPUT_HANDLE)
+//x:linkname STDOUT syscall.Stdout
+export let mutable STDOUT = get_std_handle_inner(STD_OUTPUT_HANDLE)
 
-//x:linkname stderr syscall.Stderr
-export let mutable stderr = get_std_handle_inner(STD_ERROR_HANDLE)
+//x:linkname STDERR syscall.Stderr
+export let mutable STDERR = get_std_handle_inner(STD_ERROR_HANDLE)
 
 //x:linkname get_std_handle_inner syscall.getStdHandle
 function get_std_handle_inner(h: integer) -> Handle {
@@ -852,7 +852,7 @@ export function socket(domain: integer, typ: integer, proto: integer) -> (Handle
 //x:linkname setsockopt_int syscall.SetsockoptInt
 export function setsockopt_int(fd: Handle, level: integer, opt: integer, value: integer) -> Error {
     let mutable v = value as int32
-    return setsockopt(fd, level as int32, opt as int32, (&v) as unsafe::Pointer as &byte, unsafe::sizeof(v) as int32)
+    return setsockopt_inner(fd, level as int32, opt as int32, (&v) as unsafe::Pointer as &byte, unsafe::sizeof(v) as int32)
 }
 
 //x:linkname bind syscall.Bind
@@ -1140,29 +1140,29 @@ export struct IPv6Mreq {
 export function getsockopt_int(fd: Handle, level: integer, opt: integer) -> (integer, Error) {
     let mutable optval = 0 as int32
     let mutable optlen = unsafe::sizeof(optval) as int32
-    let err = getsockopt(fd, level as int32, opt as int32, (&optval) as unsafe::Pointer as &byte, &optlen)
+    let err = getsockopt_inner(fd, level as int32, opt as int32, (&optval) as unsafe::Pointer as &byte, &optlen)
     return (optval as integer, err)
 }
 
 //x:linkname setsockopt_linger syscall.SetsockoptLinger
 export function setsockopt_linger(fd: Handle, level: integer, opt: integer, l: &Linger) -> Error {
     let mutable sys = SysLinger { onoff: l.onoff as uint16, linger: l.linger as uint16 }
-    return setsockopt(fd, level as int32, opt as int32, (&sys) as unsafe::Pointer as &byte, unsafe::sizeof(sys) as int32)
+    return setsockopt_inner(fd, level as int32, opt as int32, (&sys) as unsafe::Pointer as &byte, unsafe::sizeof(sys) as int32)
 }
 
 //x:linkname setsockopt_inet4_addr syscall.SetsockoptInet4Addr
 export function setsockopt_inet4_addr(fd: Handle, level: integer, opt: integer, mutable value: [byte; 4]) -> Error {
-    return setsockopt(fd, level as int32, opt as int32, (&value[0]) as unsafe::Pointer as &byte, 4)
+    return setsockopt_inner(fd, level as int32, opt as int32, (&value[0]) as unsafe::Pointer as &byte, 4)
 }
 
 //x:linkname setsockopt_ip_mreq syscall.SetsockoptIPMreq
 export function setsockopt_ip_mreq(fd: Handle, level: integer, opt: integer, mreq: &IPMreq) -> Error {
-    return setsockopt(fd, level as int32, opt as int32, mreq as unsafe::Pointer as &byte, unsafe::sizeof(*mreq) as int32)
+    return setsockopt_inner(fd, level as int32, opt as int32, mreq as unsafe::Pointer as &byte, unsafe::sizeof(*mreq) as int32)
 }
 
 //x:linkname setsockopt_i_pv6_mreq syscall.SetsockoptIPv6Mreq
 export function setsockopt_i_pv6_mreq(fd: Handle, level: integer, opt: integer, mreq: &IPv6Mreq) -> Error {
-    return setsockopt(fd, level as int32, opt as int32, mreq as unsafe::Pointer as &byte, unsafe::sizeof(*mreq) as int32)
+    return setsockopt_inner(fd, level as int32, opt as int32, mreq as unsafe::Pointer as &byte, unsafe::sizeof(*mreq) as int32)
 }
 
 //x:linkname getpid syscall.Getpid
@@ -1316,7 +1316,7 @@ export function getgroups() -> ([integer], Error) {
     return (nil, EWINDOWS)
 }
 
-export type Signal = integer
+export newtype Signal = integer
 
 export function (s: Signal).signal() {
 }
@@ -1427,9 +1427,9 @@ export function post_queued_completion_status(cphandle: Handle, qty: uint32, key
     return post_queued_completion_status_inner(cphandle, qty, key as uintptr, overlapped)
 }
 
-//x:linkname new_proc_thread_attribute_list_inner syscall.newProcThreadAttributeList
+//x:linkname new_proc_thread_attribute_list syscall.newProcThreadAttributeList
 // new_proc_thread_attribute_list_inner allocates a new `ProcThreadAttributeListContainer`, with the requested maximum number of attributes.
-function new_proc_thread_attribute_list_inner(max_attr_count: uint32) -> (&ProcThreadAttributeListContainer, Error) {
+function new_proc_thread_attribute_list(max_attr_count: uint32) -> (&ProcThreadAttributeListContainer, Error) {
     let mutable size: uintptr = 0
     let mutable err = initialize_proc_thread_attribute_list(nil, max_attr_count, 0, &size)
     if err != ERROR_INSUFFICIENT_BUFFER {
@@ -1456,12 +1456,12 @@ function new_proc_thread_attribute_list_inner(max_attr_count: uint32) -> (&ProcT
 // Update modifies the ProcThreadAttributeList using UpdateProcThreadAttribute.
 function (mutable al: &ProcThreadAttributeListContainer).update(attribute: uintptr, value: unsafe::Pointer, size: uintptr) -> Error {
     al.pointers = al.pointers.appending(value)
-    return update_proc_thread_attribute_inner(al.data, 0, attribute, value, size, nil, nil)
+    return update_proc_thread_attribute(al.data, 0, attribute, value, size, nil, nil)
 }
 
 // Delete frees ProcThreadAttributeList's resources.
 function (mutable al: &ProcThreadAttributeListContainer).delete() {
-    delete_proc_thread_attribute_list_inner(al.data)
+    delete_proc_thread_attribute_list(al.data)
     local_free(al.data as unsafe::Pointer as Handle)
     al.data = nil
     al.pointers = nil

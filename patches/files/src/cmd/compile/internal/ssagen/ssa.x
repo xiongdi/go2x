@@ -1266,7 +1266,7 @@ function (mutable s: &State_inner).new_value_or_sf_call2(op: ssa::Op, t: &types:
     return s.new_value2(op, t, arg0, arg1)
 }
 
-type InstrumentKind = uint8
+newtype InstrumentKind = uint8
 
 const INSTRUMENT_READ = 0
 
@@ -1613,7 +1613,7 @@ function (mutable s: &State_inner).stmt(n: ir::Node) {
             let mutable rhs = n.y
             if rhs != nil {
                 when rhs.op() is {
-                    ir::OSTRUCTLIT | ir::OARRAYLIT | ir::OSLICELIT => {
+                    ir::OSTRUCTLIT, ir::OARRAYLIT, ir::OSLICELIT => {
                         if not ir::is_zero(rhs) {
                             s.fatalf("literal with nonzero value in SSA: %v", rhs)
                         }
@@ -1751,7 +1751,7 @@ function (mutable s: &State_inner).stmt(n: ir::Node) {
             b.kind = ssa::BLOCK_RET_JMP
             b.set_control(call)
         }
-        ir::OCONTINUE | ir::OBREAK => {
+        ir::OCONTINUE, ir::OBREAK => {
             let mutable n = assert_as<&ir::BranchStmt>(n)
             let mutable to: &ssa::Block = nil
             if n.label == nil {
@@ -1839,7 +1839,7 @@ function (mutable s: &State_inner).stmt(n: ir::Node) {
             }
             s.start_block(b_end)
         }
-        ir::OSWITCH | ir::OSELECT => {
+        ir::OSWITCH, ir::OSELECT => {
             let b_end = s.f.new_block(ssa::BLOCK_PLAIN)
             let prev_break = s.break_to
             s.break_to = b_end
@@ -2626,7 +2626,7 @@ function (mutable s: &State_inner).conv(n: ir::Node, mutable v: &ssa::Value, mut
                 8 => {
                     return s.float32_to_uint64(n, v, ft, tt)
                 }
-                4 | 2 | 1 => {
+                4, 2, 1 => {
                     return s.float32_to_uint32(n, v, ft, tt)
                 }
             }
@@ -2636,7 +2636,7 @@ function (mutable s: &State_inner).conv(n: ir::Node, mutable v: &ssa::Value, mut
                 8 => {
                     return s.float64_to_uint64(n, v, ft, tt)
                 }
-                4 | 2 | 1 => {
+                4, 2, 1 => {
                     return s.float64_to_uint32(n, v, ft, tt)
                 }
             }
@@ -2854,7 +2854,7 @@ function (mutable s: &State_inner).expr_check_ptr(n: ir::Node, check_ptr_ok: boo
             let (res, _) = s.dynamic_dottype(n, false)
             return res
         }
-        ir::OLT | ir::OEQ | ir::ONE | ir::OLE | ir::OGE | ir::OGT => {
+        ir::OLT, ir::OEQ, ir::ONE, ir::OLE, ir::OGE, ir::OGT => {
             let mutable n = assert_as<&ir::BinaryExpr>(n)
             let mutable a = s.expr(n.x)
             let mutable b = s.expr(n.y)
@@ -2966,7 +2966,7 @@ function (mutable s: &State_inner).expr_check_ptr(n: ir::Node, check_ptr_ok: boo
             let b = s.expr(n.y)
             return s.int_divide(n, a, b)
         }
-        ir::OADD | ir::OSUB => {
+        ir::OADD, ir::OSUB => {
             let mutable n = assert_as<&ir::BinaryExpr>(n)
             let a = s.expr(n.x)
             let b = s.expr(n.y)
@@ -2980,7 +2980,7 @@ function (mutable s: &State_inner).expr_check_ptr(n: ir::Node, check_ptr_ok: boo
             }
             return s.new_value2(s.ssa_op(n.op(), n.type()), a.type, a, b)
         }
-        ir::OAND | ir::OOR | ir::OXOR => {
+        ir::OAND, ir::OOR, ir::OXOR => {
             let mutable n = assert_as<&ir::BinaryExpr>(n)
             let a = s.expr(n.x)
             let b = s.expr(n.y)
@@ -2993,7 +2993,7 @@ function (mutable s: &State_inner).expr_check_ptr(n: ir::Node, check_ptr_ok: boo
             b = s.new_value1(s.ssa_op(ir::OBITNOT, b.type), b.type, b)
             return s.new_value2(s.ssa_op(ir::OAND, n.type()), a.type, a, b)
         }
-        ir::OLSH | ir::ORSH => {
+        ir::OLSH, ir::ORSH => {
             let mutable n = assert_as<&ir::BinaryExpr>(n)
             let a = s.expr(n.x)
             let b = s.expr(n.y)
@@ -3005,7 +3005,7 @@ function (mutable s: &State_inner).expr_check_ptr(n: ir::Node, check_ptr_ok: boo
             }
             return s.new_value2(s.ssa_shift_op(n.op(), n.type(), bt), a.type, a, b)
         }
-        ir::OANDAND | ir::OOROR => {
+        ir::OANDAND, ir::OOROR => {
             let mutable n = assert_as<&ir::LogicalExpr>(n)
             let el = s.expr(n.x)
             s.vars[n] = el
@@ -3045,12 +3045,12 @@ function (mutable s: &State_inner).expr_check_ptr(n: ir::Node, check_ptr_ok: boo
             }
             return s.new_value1(s.ssa_op(n.op(), n.type()), a.type, a)
         }
-        ir::ONOT | ir::OBITNOT => {
+        ir::ONOT, ir::OBITNOT => {
             let mutable n = assert_as<&ir::UnaryExpr>(n)
             let a = s.expr(n.x)
             return s.new_value1(s.ssa_op(n.op(), n.type()), a.type, a)
         }
-        ir::OIMAG | ir::OREAL => {
+        ir::OIMAG, ir::OREAL => {
             let mutable n = assert_as<&ir::UnaryExpr>(n)
             let a = s.expr(n.x)
             return s.new_value1(s.ssa_op(n.op(), n.x.type()), n.type(), a)
@@ -3146,7 +3146,7 @@ function (mutable s: &State_inner).expr_check_ptr(n: ir::Node, check_ptr_ok: boo
                 }
             }
         }
-        ir::OLEN | ir::OCAP => {
+        ir::OLEN, ir::OCAP => {
             let mutable n = assert_as<&ir::UnaryExpr>(n)
             let a = s.expr(n.x)
             let mutable t = n.x.type()
@@ -3161,7 +3161,7 @@ function (mutable s: &State_inner).expr_check_ptr(n: ir::Node, check_ptr_ok: boo
                 t.is_string() => {
                     return s.new_value1(ssa::OP_STRING_LEN, types::types[types::TINT], a)
                 }
-                t.is_map() | t.is_chan() => {
+                t.is_map(), t.is_chan() => {
                     return s.reference_type_builtin(n, a)
                 }
                 t.is_array() => {
@@ -3217,7 +3217,7 @@ function (mutable s: &State_inner).expr_check_ptr(n: ir::Node, check_ptr_ok: boo
             let l = s.expr(n.len)
             return s.new_value2(ssa::OP_STRING_MAKE, n.type(), p, l)
         }
-        ir::OSLICE | ir::OSLICEARR | ir::OSLICE3 | ir::OSLICE3_ARR => {
+        ir::OSLICE, ir::OSLICEARR, ir::OSLICE3, ir::OSLICE3_ARR => {
             let mutable n = assert_as<&ir::SliceExpr>(n)
             let check = s.check_ptr_enabled and n.op() == ir::OSLICE3_ARR and n.x.op() == ir::OCONVNOP and (assert_as<&ir::ConvExpr>(n.x)).x.type().is_unsafe_ptr()
             let v = s.expr_check_ptr(n.x, not check)
@@ -3293,10 +3293,10 @@ function (mutable s: &State_inner).expr_check_ptr(n: ir::Node, check_ptr_ok: boo
         ir::OMOVE2_HEAP => {
             return s.move2heap(assert_as<&ir::MoveToHeapExpr>(n))
         }
-        ir::OMIN | ir::OMAX => {
+        ir::OMIN, ir::OMAX => {
             return s.min_max(assert_as<&ir::CallExpr>(n))
         }
-        ir::OSTRUCTLIT | ir::OARRAYLIT => {
+        ir::OSTRUCTLIT, ir::OARRAYLIT => {
             let mutable n = assert_as<&ir::CompLitExpr>(n)
             if not ir::is_zero(n) {
                 s.fatalf("literal with nonzero value in SSA: %v", n)
@@ -3657,11 +3657,11 @@ function (mutable s: &State_inner).min_max(mutable n: &ir::CallExpr) -> &ssa::Va
         if typ.is_float() {
             let mutable has_intrinsic = false
             when arch.link_arch.arch.family is {
-                sys::AMD64 | sys::ARM64 | sys::LOONG64 | sys::RISCV64 => {
+                sys::AMD64, sys::ARM64, sys::LOONG64, sys::RISCV64 => {
                     has_intrinsic = true
                 }
                 sys::PPC64 => {
-                    has_intrinsic = buildcfg::goppc64 >= 9
+                    has_intrinsic = buildcfg::goppc64_inner >= 9
                 }
                 sys::S390_X => {
                 }
@@ -3726,7 +3726,7 @@ function (mutable s: &State_inner).min_max(mutable n: &ir::CallExpr) -> &ssa::Va
         })
     }
     if typ.is_integer() {
-        if arch.link_arch.arch.family == sys::RISCV64 and buildcfg::goriscv64 >= 22 and typ.size() == 8 {
+        if arch.link_arch.arch.family == sys::RISCV64 and buildcfg::goriscv64_inner >= 22 and typ.size() == 8 {
             let mutable op: ssa::Op = 0
             when {
                 typ.is_signed() and n.op() == ir::OMIN => {
@@ -3830,7 +3830,7 @@ function (mutable s: &State_inner).cond_branch(cond: ir::Node, yes: &ssa::Block,
     b.add_edge_to(no)
 }
 
-type SkipMask = uint8
+newtype SkipMask = uint8
 
 const SKIP_PTR: SkipMask = 1
 
@@ -4028,7 +4028,7 @@ function (mutable s: &State_inner).zero_val(mutable t: &types::Type) -> &ssa::Va
     return nil
 }
 
-type CallKind = int8
+newtype CallKind = int8
 
 const CALL_NORMAL: CallKind = 0
 
@@ -4100,10 +4100,10 @@ function (mutable s: &State_inner).sfcall(op: ssa::Op, mutable args: [&ssa::Valu
         let (call_def, ok) = soft_float_ops[op]
         if ok {
             when op is {
-                ssa::OP_LESS32_F | ssa::OP_LESS64_F | ssa::OP_LEQ32_F | ssa::OP_LEQ64_F => {
+                ssa::OP_LESS32_F, ssa::OP_LESS64_F, ssa::OP_LEQ32_F, ssa::OP_LEQ64_F => {
                     (args[0], args[1]) = (args[1], args[0])
                 }
-                ssa::OP_SUB32_F | ssa::OP_SUB64_F => {
+                ssa::OP_SUB32_F, ssa::OP_SUB64_F => {
                     args[1] = s.new_value1(s.ssa_op(ir::ONEG, types::types[call_def.rtype]), args[1].type, args[1])
                 }
             }
@@ -4459,7 +4459,7 @@ function (mutable s: &State_inner).call(mutable n: &ir::CallExpr, k: CallKind, r
             s.fatalf("KeepAlive variable %v must have Addrtaken set", v)
         }
         when v.class is {
-            ir::PAUTO | ir::PPARAM | ir::PPARAMOUT => {
+            ir::PAUTO, ir::PPARAM, ir::PPARAMOUT => {
             }
             _ => {
                 s.fatalf("KeepAlive variable %v must be Auto or Arg", v)
@@ -4525,10 +4525,10 @@ function (mutable s: &State_inner).get_closure_and_rcvr(mutable fn: &ir::Selecto
 // -1 means signed, +1 means unsigned, 0 means non-integer/non-pointer.
 function etypesign(e: types::Kind) -> int8 {
     when e is {
-        types::TINT8 | types::TINT16 | types::TINT32 | types::TINT64 | types::TINT => {
+        types::TINT8, types::TINT16, types::TINT32, types::TINT64, types::TINT => {
             return -1
         }
-        types::TUINT8 | types::TUINT16 | types::TUINT32 | types::TUINT64 | types::TUINT | types::TUINTPTR | types::TUNSAFEPTR => {
+        types::TUINT8, types::TUINT16, types::TUINT32, types::TUINT64, types::TUINT, types::TUINTPTR, types::TUNSAFEPTR => {
             return +1
         }
     }
@@ -4631,11 +4631,11 @@ function (mutable s: &State_inner).addr(n: ir::Node) -> &ssa::Value {
             let addr = s.addr(n.x)
             return s.new_value1(ssa::OP_COPY, t, addr)
         }
-        ir::OCALLFUNC | ir::OCALLINTER => {
+        ir::OCALLFUNC, ir::OCALLINTER => {
             let n = assert_as<&ir::CallExpr>(n)
             return s.call_addr(n, CALL_NORMAL)
         }
-        ir::ODOTTYPE | ir::ODYNAMICDOTTYPE => {
+        ir::ODOTTYPE, ir::ODYNAMICDOTTYPE => {
             let mutable v: &ssa::Value = nil
             if n.op() == ir::ODOTTYPE {
                 (v, _) = s.dottype(assert_as<&ir::TypeAssertExpr>(n), false)
@@ -4838,7 +4838,7 @@ function (mutable s: &State_inner).check(cmp: &ssa::Value, fn: &obj::LSym) {
 function (mutable s: &State_inner).int_divide(n: ir::Node, a: &ssa::Value, b: &ssa::Value) -> &ssa::Value {
     let mutable needcheck = true
     when b.op is {
-        ssa::OP_CONST8 | ssa::OP_CONST16 | ssa::OP_CONST32 | ssa::OP_CONST64 => {
+        ssa::OP_CONST8, ssa::OP_CONST16, ssa::OP_CONST32, ssa::OP_CONST64 => {
             if b.aux_int != 0 {
                 needcheck = false
             }
@@ -5564,7 +5564,7 @@ function (mutable s: &State_inner).dottype1(pos: src::XPos, mutable src: &types:
                 s.vars[mem_var] = s.new_value1(ssa::OP_SELECT1, types::type_mem, atomic_load)
                 let mutable hash: &ssa::Value = nil
                 if src.is_empty_interface() {
-                    hash = s.new_value2(ssa::OP_LOAD, typs.u_int32, s.new_value1_i(ssa::OP_OFF_PTR, typs.u_int32_ptr, rttype::type_val.offset_of("Hash"), typ), s.mem())
+                    hash = s.new_value2(ssa::OP_LOAD, typs.u_int32, s.new_value1_i(ssa::OP_OFF_PTR, typs.u_int32_ptr, rttype::type_.offset_of("Hash"), typ), s.mem())
                 } else {
                     hash = s.new_value2(ssa::OP_LOAD, typs.u_int32, s.new_value1_i(ssa::OP_OFF_PTR, typs.u_int32_ptr, rttype::i_tab.offset_of("Hash"), itab), s.mem())
                 }
@@ -5827,7 +5827,7 @@ export function (mutable s: &State).br(op: obj::As, target: &ssa::Block) -> &obj
 // are examples of instructions that can cause churn.
 export function (mutable s: &State).debug_friendly_set_pos_from(v: &ssa::Value) {
     when v.op is {
-        ssa::OP_PHI | ssa::OP_COPY | ssa::OP_LOAD_REG | ssa::OP_STORE_REG => {
+        ssa::OP_PHI, ssa::OP_COPY, ssa::OP_LOAD_REG, ssa::OP_STORE_REG => {
             s.set_pos(v.pos.with_not_stmt())
         }
         _ => {
@@ -5905,7 +5905,7 @@ export function emit_arg_info(f: &ir::Func, mutable abi_info: &abi::ABIParamResu
             return true
         }
         when {
-            t.is_interface() | t.is_string() => {
+            t.is_interface(), t.is_string() => {
                 _ = visit_type(base_offset, uintptr_typ, depth) and visit_type(base_offset + ptr_size, uintptr_typ, depth)
             }
             t.is_slice() => {
@@ -6037,7 +6037,7 @@ function genssa(mutable f: &ssa::Func, mutable pp: &objw::Progs) {
     let mutable hot_require: int64 = 0
     if base::debug.align_hot > 0 {
         when base::ctxt.arch.arch.name is {
-            "amd64" | "386" => {
+            "amd64", "386" => {
                 hot_align = 64
                 hot_require = 31
             }
@@ -6073,13 +6073,13 @@ function genssa(mutable f: &ssa::Func, mutable pp: &objw::Progs) {
                 }
                 ssa::OP_ARG => {
                 }
-                ssa::OP_SP | ssa::OP_SB => {
+                ssa::OP_SP, ssa::OP_SB => {
                 }
-                ssa::OP_SELECT0 | ssa::OP_SELECT1 | ssa::OP_SELECT_N | ssa::OP_MAKE_RESULT => {
+                ssa::OP_SELECT0, ssa::OP_SELECT1, ssa::OP_SELECT_N, ssa::OP_MAKE_RESULT => {
                 }
                 ssa::OP_GET_G => {
                 }
-                ssa::OP_VAR_DEF | ssa::OP_VAR_LIVE | ssa::OP_KEEP_ALIVE | ssa::OP_W_BEND => {
+                ssa::OP_VAR_DEF, ssa::OP_VAR_LIVE, ssa::OP_KEEP_ALIVE, ssa::OP_W_BEND => {
                 }
                 ssa::OP_PHI => {
                     check_lowered_phi(v)
@@ -6586,7 +6586,7 @@ export function add_aux2(mutable a: &obj::Addr, mutable v: &ssa::Value, offset: 
     if v.aux == nil {
         return
     }
-    when v.aux is {
+    when v.aux is type {
         &ssa::AuxCall as n => {
             a.name = obj::NAME_EXTERN
             a.sym = n.fn
@@ -6753,7 +6753,7 @@ export function check_lowered_get_closure_ptr(v: &ssa::Value) {
             break
         }
         when w.op is {
-            ssa::OP_ARG_INT_REG | ssa::OP_ARG_FLOAT_REG => {
+            ssa::OP_ARG_INT_REG, ssa::OP_ARG_FLOAT_REG => {
             }
             _ => {
                 base::fatalf("in %s, badly placed LoweredGetClosurePtr: %v %v", v.block.func.name, v.block, v)
@@ -6802,10 +6802,10 @@ export function (mutable s: &State).call(mutable v: &ssa::Value) -> &obj::Prog {
             p.to.sym = sym.fn
         } else {
             when arch.link_arch.arch.family is {
-                sys::AMD64 | sys::I386 | sys::PPC64 | sys::RISCV64 | sys::S390_X | sys::WASM => {
+                sys::AMD64, sys::I386, sys::PPC64, sys::RISCV64, sys::S390_X, sys::WASM => {
                     p.to.type = obj::TYPE_REG
                 }
-                sys::ARM | sys::ARM64 | sys::LOONG64 | sys::MIPS | sys::MIPS64 => {
+                sys::ARM, sys::ARM64, sys::LOONG64, sys::MIPS, sys::MIPS64 => {
                     p.to.type = obj::TYPE_MEM
                 }
                 _ => {
@@ -6942,7 +6942,7 @@ export function (e: &Ssafn).warnl(pos: src::XPos, fmt_: string, args: [any]...) 
 }
 
 export function (e: &Ssafn).debug_checknil() -> boolean {
-    return base::debug.nil_val != 0
+    return base::debug.nil != 0
 }
 
 export function (e: &Ssafn).use_write_barrier() -> boolean {

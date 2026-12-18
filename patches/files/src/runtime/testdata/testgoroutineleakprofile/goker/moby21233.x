@@ -29,7 +29,7 @@ export interface Output_moby21233 {
     function write_progress(Progress_moby21233) -> Error
 }
 
-type ChanOutput_moby21233 = Channel<Progress_moby21233>
+newtype ChanOutput_moby21233 = Channel<Progress_moby21233>
 
 export struct TransferManager_moby21233 {
     mu: sync::Mutex,

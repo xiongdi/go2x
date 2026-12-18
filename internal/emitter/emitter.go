@@ -3,14 +3,31 @@ package emitter
 
 import (
 	"fmt"
+	"os"
+	"path"
+	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 
 	"go2x/internal/naming"
 	"go2x/internal/packages"
 	"go2x/internal/xast"
 )
+
+// bootstrapCompositeParens restores parenthesized composite type prefixes
+// ((T)::new(), ([T])::with_length(...)) when GO2X_BOOTSTRAP_PARENS=1 so an
+// older stage0 compiler can build the new parser before the unparenthesized
+// form is used for the final tree.
+var bootstrapCompositeParens = os.Getenv("GO2X_BOOTSTRAP_PARENS") == "1"
+
+func ctorPrefix(tstr string) string {
+	if bootstrapCompositeParens && (strings.HasPrefix(tstr, "[") || strings.HasPrefix(tstr, "{")) {
+		return "(" + tstr + ")"
+	}
+	return tstr
+}
 
 type UnsupportedError struct{ Msg string }
 
@@ -26,6 +43,8 @@ type Binding struct {
 	TypeNode *xast.Node
 	Mutable  bool
 	Kind     string
+	ConstVal int64
+	HasConst bool
 }
 
 func newBinding(goName, xname string, typeNode *xast.Node) *Binding {
@@ -78,6 +97,21 @@ func (s *Scope) LookupType(name string) any {
 	return nil
 }
 
+// LookupKind reports whether the nearest binding for name in scope is a type
+// (isType true) or a value binding (isType false). The second result is false
+// when name is not bound in the local scopes at all.
+func (s *Scope) LookupKind(name string) (isType bool, found bool) {
+	for sc := s; sc != nil; sc = sc.Parent {
+		if _, ok := sc.Types[name]; ok {
+			return true, true
+		}
+		if _, ok := sc.Bindings[name]; ok {
+			return false, true
+		}
+	}
+	return false, false
+}
+
 func (s *Scope) LookupConstraint(name string) *xast.Node {
 	if s == nil {
 		return nil
@@ -99,18 +133,21 @@ type ResultEntry struct {
 }
 
 type LoopInfo struct {
-	Label string
-	Post  *xast.Node
-	Scope *Scope
+	Label     string
+	Post      *xast.Node
+	PostPrep  []string
+	PostSync  []string
+	Scope     *Scope
+	PostScope *Scope
 }
 
 type FuncCtx struct {
-	Parent        *FuncCtx
-	Uniq          *naming.UniqueNames
-	ResultEntries []*ResultEntry
-	ResultTypes   []*xast.Node
-	Loops         []*LoopInfo
-	Mutated       map[string]bool
+	Parent              *FuncCtx
+	Uniq                *naming.UniqueNames
+	ResultEntries       []*ResultEntry
+	ResultTypes         []*xast.Node
+	Loops               []*LoopInfo
+	Mutated             map[string]bool
 	WrappedNamedResults bool
 }
 
@@ -419,16 +456,18 @@ func stringLiteralToX(value string) string {
 			}
 		}
 		out.WriteByte('"')
-		return out.String()
+		return naming.ReplaceCgoIdentInString(out.String())
 	}
-	return value
+	return naming.ReplaceCgoIdentInString(value)
 }
 
 var (
 	reGoDirective     = regexp.MustCompile(`^(\s*)//go:(.*)$`)
 	reLegacyBuild     = regexp.MustCompile(`^(\s*)//\s*\+build\s+(.*)$`)
 	rePackageLine     = regexp.MustCompile(`^\s*package\s+[A-Za-z_]\w*(\s*//.*)?\s*$`)
-	reLinknameComment = regexp.MustCompile(`^(\s*)//x:linkname\s+(\S+)(.*)$`)
+	reLinknameComment = regexp.MustCompile(`^(\s*)//x:(linkname(?:std)?)\s+(\S+)(.*)$`)
+	reGoLinkname      = regexp.MustCompile(`^\s*//(?:go|x):linkname(?:std)?\s+(\S+)(?:\s+(\S+))?\s*$`)
+	reEmbedGoPattern  = regexp.MustCompile(`([^\s"']*)\.go([\s"']|$)`)
 )
 
 func pySplitLines(s string) []string {
@@ -473,14 +512,220 @@ func commentGroupText(doc *xast.Node) []string {
 	return lines
 }
 
+// collectAttachedDocSlash records the source positions of every comment in a
+// comment group referenced as a "doc" field anywhere in the AST, and the
+// source ranges of brace-delimited bodies whose interior comments are not
+// top-level directives. Positions are used because xast conversion creates
+// independent Node wrappers for the same *ast.CommentGroup at different
+// reference sites.
+func collectAttachedDocSlash(n *xast.Node, attached map[int]bool, ranges *[][2]int, seen map[*xast.Node]bool) {
+	if n == nil || seen[n] {
+		return
+	}
+	seen[n] = true
+	if n.Has("lbrace") && n.Has("rbrace") {
+		lb, rb := n.Int("lbrace"), n.Int("rbrace")
+		if lb > 0 && rb > lb {
+			*ranges = append(*ranges, [2]int{lb, rb})
+		}
+	}
+	markDoc := func(doc *xast.Node) {
+		if doc == nil {
+			return
+		}
+		for _, c := range doc.List("list") {
+			if c != nil {
+				attached[c.Int("slash")] = true
+			}
+		}
+	}
+	for k, v := range n.M {
+		if k == "comments" {
+			continue
+		}
+		switch x := v.(type) {
+		case *xast.Node:
+			if k == "doc" {
+				markDoc(x)
+			}
+			collectAttachedDocSlash(x, attached, ranges, seen)
+		case []*xast.Node:
+			for _, c := range x {
+				collectAttachedDocSlash(c, attached, ranges, seen)
+			}
+		}
+	}
+}
+
+// floatingDirectiveGroup is a converted comment group after the package
+// clause that is not attached as a declaration doc comment.
+type floatingDirectiveGroup struct {
+	slash int
+	lines []string
+}
+
+// floatingDirectiveGroups returns converted //x: directive lines from comment
+// groups after the package clause that the Go parser did not attach to a
+// declaration (for example linkname and cgo directives separated from their
+// var block by a blank line, or a standalone //go:noinline before a function's
+// doc comment). Go accepts such directives file-wide or for the following
+// declaration, so they must not be dropped when translating.
+func (e *Emitter) floatingDirectiveGroups() []floatingDirectiveGroup {
+	if e.Fm == nil || e.Fm.Ast == nil {
+		return nil
+	}
+	comments := e.Fm.Ast.List("comments")
+	if len(comments) == 0 {
+		return nil
+	}
+	attached := map[int]bool{}
+	var ranges [][2]int
+	collectAttachedDocSlash(e.Fm.Ast, attached, &ranges, map[*xast.Node]bool{})
+	pkgPos := e.Fm.Ast.Int("package")
+	var groups []floatingDirectiveGroup
+	for _, cg := range comments {
+		if cg == nil {
+			continue
+		}
+		list := cg.List("list")
+		if len(list) == 0 {
+			continue
+		}
+		slash := list[0].Int("slash")
+		if attached[slash] {
+			continue
+		}
+		if pkgPos > 0 && slash <= pkgPos {
+			continue
+		}
+		insideBody := false
+		for _, r := range ranges {
+			if slash > r[0] && slash < r[1] {
+				insideBody = true
+				break
+			}
+		}
+		if insideBody {
+			continue
+		}
+		var lines []string
+		for _, ln := range e.convertCommentLines(commentGroupText(cg)) {
+			if strings.HasPrefix(strings.TrimSpace(ln), "//x:") {
+				lines = append(lines, ln)
+			}
+		}
+		if len(lines) > 0 {
+			groups = append(groups, floatingDirectiveGroup{slash: slash, lines: lines})
+		}
+	}
+	return groups
+}
+
+func isFileWideDirectiveLine(line string) bool {
+	t := strings.TrimSpace(line)
+	t = strings.TrimPrefix(t, "//x:")
+	name := t
+	if i := strings.IndexAny(name, " \t"); i >= 0 {
+		name = name[:i]
+	}
+	switch name {
+	case "linkname", "linknamestd", "cx_export_static", "cx_export_dynamic",
+		"cx_import_static", "cx_import_dynamic", "cx_ldflag", "generate":
+		return true
+	}
+	return false
+}
+
+// floatingFileDirectiveLines returns floating directives that are meaningful
+// anywhere in the file (linkname, cgo export/import, ...). They are emitted at
+// the end of the file.
+func (e *Emitter) floatingFileDirectiveLines() []string {
+	var out []string
+	for _, g := range e.floatingDirectiveGroups() {
+		for _, ln := range g.lines {
+			if isFileWideDirectiveLine(ln) {
+				out = append(out, ln)
+			}
+		}
+	}
+	return out
+}
+
+func declStartPos(d *xast.Node) int {
+	if d == nil {
+		return 0
+	}
+	switch xast.Kind(d) {
+	case "GenDecl":
+		return d.Int("tok_pos")
+	case "FuncDecl":
+		if ft := d.Node("type"); ft != nil && ft.Int("func") > 0 {
+			return ft.Int("func")
+		}
+		if nm := d.Node("name"); nm != nil {
+			return nm.Int("name_pos")
+		}
+	}
+	return 0
+}
+
+// floatingDeclDirectiveMap assigns declaration-scoped floating directives
+// (noinline, nosplit, noescape, ...) to the next top-level declaration so the
+// compiler still sees them in front of that declaration.
+func (e *Emitter) floatingDeclDirectiveMap() map[*xast.Node][]string {
+	out := map[*xast.Node][]string{}
+	if e.Fm == nil || e.Fm.Ast == nil {
+		return out
+	}
+	decls := e.Fm.Ast.List("decls")
+	starts := make([]int, len(decls))
+	for i, d := range decls {
+		starts[i] = declStartPos(d)
+	}
+	for _, g := range e.floatingDirectiveGroups() {
+		var declLines []string
+		for _, ln := range g.lines {
+			if !isFileWideDirectiveLine(ln) {
+				declLines = append(declLines, ln)
+			}
+		}
+		if len(declLines) == 0 {
+			continue
+		}
+		for i, d := range decls {
+			if starts[i] > 0 && starts[i] > g.slash {
+				out[d] = append(out[d], declLines...)
+				break
+			}
+		}
+	}
+	return out
+}
+
 func leadingSourceComments(source string) []string {
 	lines := pySplitLines(source)
 	var pre []string
 	found := false
+	inBlock := false
 	for _, ln := range lines {
-		if rePackageLine.MatchString(ln) {
+		if !inBlock && rePackageLine.MatchString(ln) {
 			found = true
 			break
+		}
+		for i := 0; i < len(ln); i++ {
+			if !inBlock {
+				if i+1 < len(ln) && ln[i] == '/' && ln[i+1] == '/' {
+					break
+				}
+				if i+1 < len(ln) && ln[i] == '/' && ln[i+1] == '*' {
+					inBlock = true
+					i++
+					continue
+				}
+			} else if i+1 < len(ln) && ln[i] == '*' && ln[i+1] == '/' {
+				inBlock = false
+				i++
+			}
 		}
 		pre = append(pre, ln)
 	}
@@ -529,6 +774,33 @@ func leadingSourceComments(source string) []string {
 		copy(out[legacyPos+1:], out[legacyPos:])
 		out[legacyPos] = line
 	}
+	// X's file filter expects build constraints in the leading comment block
+	// without an intervening blank line (matching the established x-lang
+	// layout immediately after the copyright header).
+	var buildLines []string
+	filtered := make([]string, 0, len(out))
+	for _, ln := range out {
+		if strings.HasPrefix(strings.TrimSpace(ln), "//x:build ") {
+			buildLines = append(buildLines, ln)
+			continue
+		}
+		filtered = append(filtered, ln)
+	}
+	if len(buildLines) > 0 {
+		insertAt := 0
+		for insertAt < len(filtered) {
+			t := strings.TrimSpace(filtered[insertAt])
+			if t == "" || (!strings.HasPrefix(t, "//") && !strings.HasPrefix(t, "/*") && !strings.HasPrefix(t, "*") && !strings.HasPrefix(t, "*/")) {
+				break
+			}
+			insertAt++
+		}
+		merged := make([]string, 0, len(filtered)+len(buildLines))
+		merged = append(merged, filtered[:insertAt]...)
+		merged = append(merged, buildLines...)
+		merged = append(merged, filtered[insertAt:]...)
+		out = merged
+	}
 	return out
 }
 
@@ -558,6 +830,14 @@ func convertLegacyBuildExpr(expr string) string {
 	return strings.Join(ors, " || ")
 }
 
+// Type-node metadata is shared across files and per-file Emitters because
+// PackageModel.Decls caches inferred TypeNodes that are reused when emitting
+// other files of the same package.
+var (
+	globalTypeNodeOwner = map[*xast.Node]*packages.PackageModel{}
+	globalTypeNodeStd   = map[*xast.Node]*packages.XPackageSymbols{}
+)
+
 type Emitter struct {
 	Env             *packages.Environment
 	Pkg             *packages.PackageModel
@@ -566,11 +846,22 @@ type Emitter struct {
 	pkgMutated      map[string]bool
 	pkgMutatedReady bool
 	localAnonCount  int
+	blankFuncSeq    int
+	loopIterSeq     int
 	fc              *FuncCtx
 	iotaValue       int
-	typeNodeOwner   map[*xast.Node]*packages.PackageModel
-	typeNodeStd     map[*xast.Node]*packages.XPackageSymbols
+	extTypeCache    map[string]*packages.TypeInfo
+	fileTypes       map[string]*packages.TypeInfo
 	tmpSeq          int
+	wrapperImports  map[string]string
+	linknameClaimed map[string]bool
+	hoisted         []hoistedDecl
+}
+
+type hoistedDecl struct {
+	ti       *packages.TypeInfo
+	tpScope  *Scope
+	tpClause string
 }
 
 func (e *Emitter) freshTemp(prefix string) string {
@@ -586,46 +877,67 @@ func translateJSONTagField(tag, goName string) string {
 		return tag
 	}
 	exported := naming.FirstRuneIsUpper(goName)
-	const marker = `json:"`
-	idx := strings.Index(tag, marker)
-	if idx < 0 {
-		if !exported {
+	if strings.HasPrefix(tag, "`") && strings.HasSuffix(tag, "`") {
+		content := tag[1 : len(tag)-1]
+		updated := fillJSONTagField(content, goName, exported)
+		if updated == content {
 			return tag
 		}
-		if tag == "" {
-			return "`" + marker + goName + "\"`"
-		}
-		if strings.HasSuffix(tag, "`") {
-			return tag[:len(tag)-1] + " " + marker + goName + "\"`"
-		}
-		return tag + " " + marker + goName + "\"`"
+		return "`" + updated + "`"
 	}
-	if !exported && tag == "" {
-		return tag
+	if strings.HasPrefix(tag, "\"") && strings.HasSuffix(tag, "\"") {
+		content, err := strconv.Unquote(tag)
+		if err != nil {
+			return tag
+		}
+		updated := fillJSONTagField(content, goName, exported)
+		if updated == content {
+			return tag
+		}
+		return strconv.Quote(updated)
+	}
+	return tag
+}
+
+// fillJSONTagField inserts goName as the JSON field name in a struct tag's
+// decoded content, adding a json tag when it is missing.
+func fillJSONTagField(content, goName string, exported bool) string {
+	const marker = `json:"`
+	idx := strings.Index(content, marker)
+	if idx < 0 {
+		if !exported {
+			return content
+		}
+		if content == "" {
+			return marker + goName + `"`
+		}
+		return content + " " + marker + goName + `"`
+	}
+	if !exported && content == "" {
+		return content
 	}
 	start := idx + len(marker)
-	end := strings.IndexByte(tag[start:], '"')
+	end := strings.IndexByte(content[start:], '"')
 	if end < 0 {
-		return tag
+		return content
 	}
-	content := tag[start : start+end]
-	name := content
+	raw := content[start : start+end]
+	name := raw
 	rest := ""
-	if comma := strings.IndexByte(content, ','); comma >= 0 {
-		name = content[:comma]
-		rest = content[comma:]
+	if comma := strings.IndexByte(raw, ','); comma >= 0 {
+		name = raw[:comma]
+		rest = raw[comma:]
 	}
-	if name != "" || strings.HasPrefix(content, "-") {
-		return tag
+	if name != "" || strings.HasPrefix(raw, "-") {
+		return content
 	}
-	if goName == "" {
-		return tag
-	}
-	return tag[:start] + goName + rest + tag[start+end:]
+	return content[:start] + goName + rest + content[start+end:]
 }
 
 func New(env *packages.Environment, pkg *packages.PackageModel, fm *packages.FileModel) *Emitter {
-	return &Emitter{Env: env, Pkg: pkg, Fm: fm}
+	e := &Emitter{Env: env, Pkg: pkg, Fm: fm}
+	e.initFileTypes()
+	return e
 }
 
 // EmitFile renders the whole file, converting unsupported construct panics
@@ -657,22 +969,213 @@ func (e *Emitter) emitBlank() {
 	}
 }
 
+func (e *Emitter) linknamePackagePath() string {
+	rel := filepath.ToSlash(e.Fm.RelPath)
+	dir := path.Dir(rel)
+	if dir == "." || dir == "" {
+		return e.Env.ModulePath
+	}
+	if e.Env.ModulePath == "std" {
+		return strings.TrimPrefix(dir, "src/")
+	}
+	if e.Pkg.ImportPath != "" {
+		return e.Pkg.ImportPath
+	}
+	return e.Env.ModulePath + "/" + dir
+}
+
 func (e *Emitter) convertCommentLines(lines []string) []string {
 	out := make([]string, 0, len(lines))
 	for _, ln := range lines {
 		if m := reLinknameComment.FindStringSubmatch(ln); m != nil {
-			local := m[2]
+			local := m[3]
 			xl := ""
 			if d := e.Pkg.Decls[local]; d != nil {
 				xl = d.XName
 			} else {
 				xl = naming.SafeIdent(naming.Snake(local))
 			}
-			ln = m[1] + "//x:linkname " + xl + m[3]
+			rest := m[4]
+			if strings.TrimSpace(rest) == "" {
+				if pkgPath := e.linknamePackagePath(); pkgPath != "" {
+					rest = " " + pkgPath + "." + local
+				}
+			}
+			rest = naming.ReplaceCgoIdent(rest)
+			ln = m[1] + "//x:" + m[2] + " " + xl + rest
 		}
-		out = append(out, ln)
+		trimmed := strings.TrimSpace(ln)
+		if strings.HasPrefix(trimmed, "//x:embed ") || trimmed == "//x:embed" {
+			ln = reEmbedGoPattern.ReplaceAllString(ln, "${1}.x${2}")
+		}
+		out = append(out, naming.ReplaceCgoIdent(ln))
 	}
 	return out
+}
+
+// packageDeclXName returns the emitted X name of a package-level declaration.
+func (e *Emitter) packageDeclXName(goName string) string {
+	if d := e.Pkg.Decls[goName]; d != nil && d.XName != "" {
+		return d.XName
+	}
+	return naming.SafeIdent(naming.Snake(goName))
+}
+
+// explicitLinknameXNames returns the local X names claimed by explicit
+// //go:linkname directives in the package. A synthetic linkname for a
+// declaration with the same local X name would duplicate that directive (for
+// example net/url's method setPath explicitly linknames badSetPath, whose own
+// declaration must not be linknamed a second time).
+func (e *Emitter) explicitLinknameXNames() map[string]bool {
+	if e.linknameClaimed != nil {
+		return e.linknameClaimed
+	}
+	claimed := map[string]bool{}
+	if e.Pkg != nil {
+		for _, fm := range e.Pkg.Files {
+			if fm == nil {
+				continue
+			}
+			for _, ln := range strings.Split(fm.Source, "\n") {
+				m := reGoLinkname.FindStringSubmatch(ln)
+				if m == nil || len(m) < 2 {
+					continue
+				}
+				local := m[1]
+				xname := naming.SafeIdent(naming.Snake(local))
+				if d := e.Pkg.Decls[local]; d != nil && d.XName != "" {
+					xname = d.XName
+				}
+				claimed[xname] = true
+			}
+		}
+	}
+	e.linknameClaimed = claimed
+	return claimed
+}
+
+// syntheticLinknameLine builds a //x:linkname directive preserving the Go
+// symbol name for a package-level declaration whose X name differs from its
+// Go name. The X runtime and assembly code still reference the original Go
+// symbol (for example runtime.Goexit vs assembly runtime.goexit).
+func (e *Emitter) syntheticLinknameLine(goName, xName string, docs ...*xast.Node) string {
+	goSymbol := naming.ReplaceCgoIdent(goName)
+	if goName == "" || goName == "_" || xName == "" || xName == goSymbol {
+		return ""
+	}
+	// A package-level declaration whose X name is init would share its
+	// linkname target with compiler-generated init functions; leave the
+	// exported Go Init declaration on the normal symbol path.
+	if xName == "init" {
+		return ""
+	}
+	if e.Pkg != nil && e.Pkg.Name == "unsafe" {
+		return ""
+	}
+	if e.explicitLinknameXNames()[xName] {
+		return ""
+	}
+	pkgPath := e.linknamePackagePath()
+	if pkgPath == "" {
+		return ""
+	}
+	return "//x:linkname " + xName + " " + naming.ReplaceCgoIdent(pkgPath) + "." + goSymbol
+}
+
+func commentHasLinknameFor(docs []*xast.Node, goName string) bool {
+	for _, doc := range docs {
+		if doc == nil {
+			continue
+		}
+		for _, ln := range commentGroupText(doc) {
+			m := reGoLinkname.FindStringSubmatch(ln)
+			if m == nil {
+				continue
+			}
+			if m[1] == goName {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// funcSyntheticLinknameLine returns a synthetic linkname line for a top-level
+// function declaration (methods have receiver-qualified symbols and are not
+// linknamed).
+func (e *Emitter) funcSyntheticLinknameLine(d *xast.Node) string {
+	if d == nil || d.Node("recv") != nil {
+		return ""
+	}
+	if ft := d.Node("type"); ft != nil && len(ft.Node("type_params").List("list")) > 0 {
+		return ""
+	}
+	goName := d.Node("name").Str("name")
+	if goName == "" || goName == "_" {
+		return ""
+	}
+	docs := []*xast.Node{d.Node("doc")}
+	if commentHasLinknameFor(docs, goName) {
+		return ""
+	}
+	return e.syntheticLinknameLine(goName, e.packageDeclXName(goName), docs...)
+}
+
+func (e *Emitter) varSyntheticLinknameLine(d, sp *xast.Node, goName string) string {
+	if goName == "" || goName == "_" {
+		return ""
+	}
+	docs := []*xast.Node{sp.Node("doc")}
+	if d != nil {
+		specs := d.List("specs")
+		if len(specs) == 1 {
+			docs = append(docs, d.Node("doc"))
+		}
+	}
+	if commentHasLinknameFor(docs, goName) {
+		return ""
+	}
+	return e.syntheticLinknameLine(goName, e.packageDeclXName(goName), docs...)
+}
+
+// fileNeedsUnsafeImport reports whether this file both lacks an unsafe import
+// and will carry a linkname directive (explicit or synthetic). Go requires
+// unsafe for linkname, and the X compiler does too.
+func (e *Emitter) fileNeedsUnsafeImport() bool {
+	if e.Pkg != nil && e.Pkg.Name == "unsafe" {
+		return false
+	}
+	for _, imp := range e.Fm.Imports {
+		if imp.Path == "unsafe" {
+			return false
+		}
+	}
+	if strings.Contains(e.Fm.Source, "//go:linkname") {
+		return true
+	}
+	for _, d := range e.Fm.Ast.List("decls") {
+		switch xast.Kind(d) {
+		case "FuncDecl":
+			if e.funcSyntheticLinknameLine(d) != "" {
+				return true
+			}
+		case "GenDecl":
+			if xast.TokStr(d, "tok") != "var" {
+				continue
+			}
+			for _, sp := range d.List("specs") {
+				if xast.Kind(sp) != "ValueSpec" {
+					continue
+				}
+				for _, nm := range sp.List("names") {
+					if e.varSyntheticLinknameLine(d, sp, nm.Str("name")) != "" {
+						return true
+					}
+				}
+			}
+		}
+	}
+	return false
 }
 
 func (e *Emitter) emitComments(doc *xast.Node, ind int) {
@@ -717,19 +1220,14 @@ func (e *Emitter) functionMutatedNames(recvName string, ft, body *xast.Node) map
 		return ""
 	}
 	markAssignment := func(n *xast.Node) {
-		for n != nil {
-			n = unwrapParen(n)
-			switch xast.Kind(n) {
-			case "Ident":
-				if name := n.Str("name"); name != "" && name != "_" {
-					mutated[name] = true
-				}
-				return
-			case "SelectorExpr", "IndexExpr":
-				n = n.Node("x")
-			default:
-				return
-			}
+		// Only reassigning the binding itself requires "mutable";
+		// assigning to a field, element, or through a pointer does not.
+		n = unwrapParen(n)
+		if xast.Kind(n) != "Ident" {
+			return
+		}
+		if name := n.Str("name"); name != "" && name != "_" {
+			mutated[name] = true
 		}
 	}
 
@@ -1112,6 +1610,15 @@ func (e *Emitter) importBinding(name string, scope *Scope) *packages.ImportSpec 
 }
 
 func (e *Emitter) importAlias(imp *packages.ImportSpec) string {
+	if imp.Path == "C" {
+		if imp.HasXAlias && imp.XAlias != "" && imp.XAlias != "." && imp.XAlias != "_" {
+			return imp.XAlias
+		}
+		if imp.HasAlias && imp.Alias != "" && imp.Alias != "_" {
+			return naming.SafeIdent(naming.Snake(imp.Alias))
+		}
+		return "c"
+	}
 	if imp.HasXAlias && imp.XAlias != "" && imp.XAlias != "." && imp.XAlias != "_" {
 		return imp.XAlias
 	}
@@ -1170,13 +1677,21 @@ func matchXSym(set map[string]bool, want string) (string, bool) {
 }
 
 func (e *Emitter) mapPkgSymbol(imp *packages.ImportSpec, goName, ctx string) string {
+	if imp.Path == "unsafe" && goName == "String" {
+		// The X compiler recognizes the surface name unsafe.string as the
+		// Go unsafe.String pseudo-function; the declaration in unsafe.x is
+		// emitted as string_val to avoid shadowing the builtin string type.
+		return "string"
+	}
 	if imp.Pkg != nil {
 		if d := imp.Pkg.Decls[goName]; d != nil {
 			return d.XName
 		}
 	}
 	if imp.XSyms != nil {
-		ln := imp.XSyms.Linknames[imp.Path+"."+goName]
+		if ln := imp.XSyms.Linknames[imp.Path+"."+goName]; ln != "" {
+			return ln
+		}
 		sn := naming.Snake(goName)
 		pa := naming.Pascal(goName)
 		paRes := pa
@@ -1196,9 +1711,6 @@ func (e *Emitter) mapPkgSymbol(imp *packages.ImportSpec, goName, ctx string) str
 			if imp.XSyms.Types[sn] {
 				return sn
 			}
-			if ln != "" {
-				return ln
-			}
 			return naming.SafeIdent(paRes)
 		}
 		if ctx == "call" {
@@ -1211,14 +1723,17 @@ func (e *Emitter) mapPkgSymbol(imp *packages.ImportSpec, goName, ctx string) str
 			if v, ok := matchXSym(imp.XSyms.Vars, sn); ok {
 				return v
 			}
+			if v, ok := matchXSym(imp.XSyms.Vars, sn+"_val"); ok {
+				return v
+			}
+			if v, ok := matchXSym(imp.XSyms.Vars, naming.SafeIdent(sn)); ok {
+				return v
+			}
 			if imp.XSyms.Types[pa] {
 				return pa
 			}
 			if c, ok := matchXSym(imp.XSyms.Consts, sn); ok {
 				return c
-			}
-			if ln != "" {
-				return ln
 			}
 			return naming.SafeIdent(sn)
 		}
@@ -1232,6 +1747,12 @@ func (e *Emitter) mapPkgSymbol(imp *packages.ImportSpec, goName, ctx string) str
 			}
 		}
 		if v, ok := matchXSym(imp.XSyms.Vars, sn); ok {
+			return v
+		}
+		if v, ok := matchXSym(imp.XSyms.Vars, sn+"_val"); ok {
+			return v
+		}
+		if v, ok := matchXSym(imp.XSyms.Vars, naming.SafeIdent(sn)); ok {
 			return v
 		}
 		if c, ok := matchXSym(imp.XSyms.Consts, sh); ok {
@@ -1248,9 +1769,6 @@ func (e *Emitter) mapPkgSymbol(imp *packages.ImportSpec, goName, ctx string) str
 		}
 		if imp.XSyms.Types[pa] {
 			return pa
-		}
-		if ln != "" {
-			return ln
 		}
 		if naming.PyIsUpper(goName) || strings.Contains(goName, "_") {
 			return naming.SafeIdent(sh)
@@ -1280,7 +1798,9 @@ func (e *Emitter) dotImportSymbol(goName, ctx string) (string, bool) {
 			sn := naming.Snake(goName)
 			pa := naming.Pascal(goName)
 			sh := naming.Shouting(goName)
-			if imp.XSyms.Funcs[sn] || imp.XSyms.Vars[sn] ||
+			if imp.XSyms.Funcs[sn] || imp.XSyms.Funcs[sn+"_val"] ||
+				imp.XSyms.Vars[sn] || imp.XSyms.Vars[sn+"_val"] ||
+				imp.XSyms.Vars[naming.SafeIdent(sn)] ||
 				imp.XSyms.Types[pa] || imp.XSyms.Consts[sh] || imp.XSyms.Consts[sn] {
 				return e.mapPkgSymbol(imp, goName, ctx), true
 			}
@@ -1345,9 +1865,6 @@ func (e *Emitter) markTypeNodeOwner(n *xast.Node, owner *packages.PackageModel) 
 	if n == nil || owner == nil {
 		return
 	}
-	if e.typeNodeOwner == nil {
-		e.typeNodeOwner = map[*xast.Node]*packages.PackageModel{}
-	}
 	seen := map[*xast.Node]bool{}
 	var walk func(*xast.Node)
 	walk = func(nd *xast.Node) {
@@ -1355,8 +1872,8 @@ func (e *Emitter) markTypeNodeOwner(n *xast.Node, owner *packages.PackageModel) 
 			return
 		}
 		seen[nd] = true
-		if _, ok := e.typeNodeOwner[nd]; !ok {
-			e.typeNodeOwner[nd] = owner
+		if _, ok := globalTypeNodeOwner[nd]; !ok {
+			globalTypeNodeOwner[nd] = owner
 		}
 		for _, v := range nd.M {
 			switch t := v.(type) {
@@ -1373,10 +1890,10 @@ func (e *Emitter) markTypeNodeOwner(n *xast.Node, owner *packages.PackageModel) 
 }
 
 func (e *Emitter) typeNodePkg(n *xast.Node) *packages.PackageModel {
-	if e.typeNodeOwner == nil || n == nil {
+	if n == nil {
 		return nil
 	}
-	return e.typeNodeOwner[n]
+	return globalTypeNodeOwner[n]
 }
 
 // markStdTypeNode records that type nodes parsed from an X stdlib signature
@@ -1385,9 +1902,6 @@ func (e *Emitter) markStdTypeNode(n *xast.Node, syms *packages.XPackageSymbols) 
 	if n == nil || syms == nil {
 		return
 	}
-	if e.typeNodeStd == nil {
-		e.typeNodeStd = map[*xast.Node]*packages.XPackageSymbols{}
-	}
 	seen := map[*xast.Node]bool{}
 	var walk func(*xast.Node)
 	walk = func(nd *xast.Node) {
@@ -1395,8 +1909,8 @@ func (e *Emitter) markStdTypeNode(n *xast.Node, syms *packages.XPackageSymbols) 
 			return
 		}
 		seen[nd] = true
-		if _, ok := e.typeNodeStd[nd]; !ok {
-			e.typeNodeStd[nd] = syms
+		if _, ok := globalTypeNodeStd[nd]; !ok {
+			globalTypeNodeStd[nd] = syms
 		}
 		for _, v := range nd.M {
 			switch t := v.(type) {
@@ -1413,10 +1927,10 @@ func (e *Emitter) markStdTypeNode(n *xast.Node, syms *packages.XPackageSymbols) 
 }
 
 func (e *Emitter) stdTypeNodePkg(n *xast.Node) *packages.XPackageSymbols {
-	if e.typeNodeStd == nil || n == nil {
+	if n == nil {
 		return nil
 	}
-	return e.typeNodeStd[n]
+	return globalTypeNodeStd[n]
 }
 
 func (e *Emitter) markStdTypeNodes(nodes []*xast.Node, syms *packages.XPackageSymbols) []*xast.Node {
@@ -1435,23 +1949,26 @@ func (e *Emitter) resolveTypeInfo(tnode *xast.Node, scope *Scope) *packages.Type
 // Point). The defined type keeps its own method set while field access and
 // composite literals follow the underlying struct layout.
 func (e *Emitter) resolveDefinedStruct(v *packages.TypeInfo, scope *Scope, seen map[*packages.TypeInfo]bool) *packages.TypeInfo {
-	if v == nil || v.Kind != "other" || len(v.Methods) == 0 || seen[v] {
+	if v == nil || v.Kind != "other" || seen[v] {
 		return nil
 	}
 	seen[v] = true
 	e.markTypeNodeOwner(v.TypeNode, v.Owner)
 	sub := e.resolveTypeInfoSeen(v.TypeNode, scope, seen)
 	if sub == nil || sub.Kind != "struct" {
+		if len(v.Methods) == 0 {
+			return nil
+		}
 		return v
 	}
 	merged := *v
 	merged.Kind = "struct"
+	merged.DefinedOverNamed = true
 	merged.Fields = sub.Fields
 	merged.FieldByGo = sub.FieldByGo
 	merged.TypeNode = sub.TypeNode
 	return &merged
 }
-
 func (e *Emitter) resolveTypeInfoSeen(tnode *xast.Node, scope *Scope, seen map[*packages.TypeInfo]bool) *packages.TypeInfo {
 	if tnode == nil {
 		return nil
@@ -1463,7 +1980,7 @@ func (e *Emitter) resolveTypeInfoSeen(tnode *xast.Node, scope *Scope, seen map[*
 	case "IndexExpr", "IndexListExpr":
 		return e.resolveTypeInfoSeen(n.Node("x"), scope, seen)
 	case "StructType":
-		return e.inlineStructTypeInfo(n)
+		return e.inlineStructTypeInfo(n, scope)
 	case "Ident":
 		name := n.Str("name")
 		owner := e.typeNodePkg(n)
@@ -1493,7 +2010,13 @@ func (e *Emitter) resolveTypeInfoSeen(tnode *xast.Node, scope *Scope, seen map[*
 		if owner != nil {
 			pkg = owner
 		}
-		if ti := pkg.Types[name]; ti != nil {
+		var pkgTI *packages.TypeInfo
+		if pkg == e.Pkg {
+			pkgTI = e.lookupPkgType(name)
+		} else {
+			pkgTI = pkg.Types[name]
+		}
+		if ti := pkgTI; ti != nil {
 			if merged := e.resolveDefinedStruct(ti, scope, seen); merged != nil {
 				return merged
 			}
@@ -1510,6 +2033,10 @@ func (e *Emitter) resolveTypeInfoSeen(tnode *xast.Node, scope *Scope, seen map[*
 			for _, imp := range e.Fm.DotImports {
 				if imp.Pkg != nil {
 					if ti2 := imp.Pkg.Types[name]; ti2 != nil {
+						return ti2
+					}
+				} else if imp.XSyms != nil {
+					if ti2 := e.externalTypeInfo(imp, "", name); ti2 != nil {
 						return ti2
 					}
 				}
@@ -1547,10 +2074,132 @@ func (e *Emitter) resolveTypeInfoSeen(tnode *xast.Node, scope *Scope, seen map[*
 				}
 				return ti
 			}
+			if imp != nil && imp.Pkg == nil && imp.XSyms != nil {
+				if ti := e.externalTypeInfo(imp, x.Str("name"), sel.Str("name")); ti != nil {
+					if (ti.Kind == "alias" || (ti.Kind == "other" && len(ti.Methods) == 0)) && !seen[ti] {
+						seen[ti] = true
+						if sub := e.resolveTypeInfoSeen(ti.TypeNode, scope, seen); sub != nil && sub.Kind == "struct" {
+							return sub
+						}
+					}
+					return ti
+				}
+			}
 		}
 		return nil
 	}
 	return nil
+}
+
+// externalTypeInfo builds a synthetic TypeInfo for a type from an imported
+// X package whose source is not part of the current translation. The base type
+// text scanned from the package declaration lets composite-literal elements
+// use the element type for elided literals (for example fstest.MapFS values).
+func (e *Emitter) externalTypeInfo(imp *packages.ImportSpec, pkgBinding, goName string) *packages.TypeInfo {
+	xs := imp.XSyms
+	if xs == nil || len(xs.TypeBases) == 0 {
+		return nil
+	}
+	cacheKey := imp.Path + "\x00" + pkgBinding + "\x00" + goName
+	if e.extTypeCache == nil {
+		e.extTypeCache = map[string]*packages.TypeInfo{}
+	}
+	if ti, ok := e.extTypeCache[cacheKey]; ok {
+		return ti
+	}
+	pa := naming.Pascal(goName)
+	candidates := []string{goName, pa}
+	if v, ok := naming.ReservedTypeNames[pa]; ok {
+		candidates = append([]string{v}, candidates...)
+	}
+	for _, xname := range candidates {
+		raw, ok := xs.TypeBases[xname]
+		if !ok {
+			continue
+		}
+		tn := parseXTypeText(raw)
+		if tn == nil {
+			continue
+		}
+		tn = qualifyExternalTypeNode(tn, xs, pkgBinding)
+		ti := &packages.TypeInfo{
+			GoName:   goName,
+			XName:    xname,
+			Exported: true,
+			Kind:     "alias",
+			TypeNode: tn,
+		}
+		e.extTypeCache[cacheKey] = ti
+		return ti
+	}
+	return nil
+}
+
+// qualifyExternalTypeNode prefixes references to types declared in an imported
+// X package with the current file's import binding so the emitted type text is
+// valid in the importing package (for example MapFile -> fstest::MapFile).
+func qualifyExternalTypeNode(n *xast.Node, xs *packages.XPackageSymbols, pkgBinding string) *xast.Node {
+	if n == nil {
+		return nil
+	}
+	if pkgBinding == "" {
+		return n
+	}
+	switch xast.Kind(n) {
+	case "Ident":
+		name := n.Str("name")
+		if xs.Types[name] || xs.Structs[name] {
+			return mkSelector(pkgBinding, name)
+		}
+		return n
+	case "StarExpr":
+		inner := qualifyExternalTypeNode(n.Node("x"), xs, pkgBinding)
+		if inner == nil {
+			return n
+		}
+		return mkPtr(inner)
+	case "ArrayType":
+		elt := qualifyExternalTypeNode(n.Node("elt"), xs, pkgBinding)
+		if elt == nil {
+			return n
+		}
+		if n.Node("len") == nil {
+			return mkSlice(elt)
+		}
+		copyM := make(map[string]any, len(n.M))
+		for k, v := range n.M {
+			copyM[k] = v
+		}
+		copyM["elt"] = elt
+		return xast.New(copyM)
+	case "MapType":
+		key := qualifyExternalTypeNode(n.Node("key"), xs, pkgBinding)
+		val := qualifyExternalTypeNode(n.Node("value"), xs, pkgBinding)
+		if key == nil || val == nil {
+			return n
+		}
+		return mkMap(key, val)
+	case "IndexExpr":
+		base := qualifyExternalTypeNode(n.Node("x"), xs, pkgBinding)
+		idx := qualifyExternalTypeNode(n.Node("index"), xs, pkgBinding)
+		if base == nil || idx == nil {
+			return n
+		}
+		return xast.New(map[string]any{"lbrack": 0, "rbrack": 0, "x": base, "index": idx})
+	case "IndexListExpr":
+		base := qualifyExternalTypeNode(n.Node("x"), xs, pkgBinding)
+		if base == nil {
+			return n
+		}
+		var idxs []*xast.Node
+		for _, a := range n.List("indices") {
+			if q := qualifyExternalTypeNode(a, xs, pkgBinding); q != nil {
+				idxs = append(idxs, q)
+			}
+		}
+		return xast.New(map[string]any{"lbrack": 0, "rbrack": 0, "x": base, "indices": idxs})
+	}
+	return n
 }
 
 func (e *Emitter) resolveStructInfo(tnode *xast.Node, scope *Scope) *packages.TypeInfo {
@@ -1578,8 +2227,7 @@ func (e *Emitter) unwrapPtrRetain(tnode *xast.Node) (*xast.Node, bool) {
 	}
 	n := unwrapParen(tnode)
 	if xast.Kind(n) == "StarExpr" {
-		inner, _ := e.unwrapPtrRetain(n.Node("x"))
-		return inner, true
+		return n.Node("x"), true
 	}
 	return n, false
 }
@@ -1742,11 +2390,14 @@ func (e *Emitter) inferType(n *xast.Node, scope *Scope, seen map[*xast.Node]bool
 					if imp.Pkg != nil {
 						if d := imp.Pkg.Decls[sel.Str("name")]; d != nil {
 							if d.Kind == "var" || d.Kind == "const" {
-								return e.declType(d, scope)
+								t := e.declType(d, scope)
+								e.markTypeNodeOwner(t, imp.Pkg)
+								return t
 							}
 							if d.Kind == "func" {
 								res := e.funcDeclResults(d.Node)
 								if len(res) > 0 {
+									e.markTypeNodeOwner(res[0], imp.Pkg)
 									return res[0]
 								}
 								return nil
@@ -1784,20 +2435,26 @@ func (e *Emitter) inferType(n *xast.Node, scope *Scope, seen map[*xast.Node]bool
 			return nil
 		}
 		if fn != "" {
-			if fi := ti.FieldByGo[fn]; fi != nil {
+			if fi := ti.FieldByGo[fn]; fi != nil && e.memberAccessible(fi.GoName, fi.Owner, ti.Owner) {
 				owner := fi.Owner
 				if owner == nil {
 					owner = ti.Owner
 				}
 				e.markTypeNodeOwner(fi.TypeNode, owner)
+				if res := e.substituteTypeParamsFromRecv(recvT, ti, []*xast.Node{fi.TypeNode}); len(res) > 0 {
+					return res[0]
+				}
 				return fi.TypeNode
 			}
-			if mi := ti.Methods[fn]; mi != nil {
+			if mi := ti.Methods[fn]; mi != nil && e.memberAccessible(mi.GoName, mi.Owner, ti.Owner) {
 				owner := mi.Owner
 				if owner == nil {
 					owner = ti.Owner
 				}
 				e.markTypeNodeOwner(mi.TypeNode, owner)
+				if res := e.substituteTypeParamsFromRecv(recvT, ti, []*xast.Node{mi.TypeNode}); len(res) > 0 {
+					return res[0]
+				}
 				return mi.TypeNode
 			}
 			if fi, mi := e.lookupEmbeddedMemberInfo(ti, fn, scope, map[string]bool{}); fi != nil {
@@ -1821,7 +2478,7 @@ func (e *Emitter) inferType(n *xast.Node, scope *Scope, seen map[*xast.Node]bool
 		x := n.Node("x")
 		if k == "IndexExpr" && xast.Kind(x) == "Ident" {
 			if scope == nil || scope.Lookup(x.Str("name")) == nil {
-				if _, ok := e.Pkg.Types[x.Str("name")]; ok {
+				if e.lookupPkgType(x.Str("name")) != nil {
 					return x
 				}
 			}
@@ -1853,6 +2510,14 @@ func (e *Emitter) inferType(n *xast.Node, scope *Scope, seen map[*xast.Node]bool
 			return nil
 		}
 		b := unwrapParen(baseT)
+		if inner, isptr := e.unwrapPtrRetain(b); isptr {
+			// Slicing a pointer to an array yields a slice of its element type
+			// (for example (*[1 << 20]readState)(p)[:n]).
+			if xast.Kind(inner) == "ArrayType" {
+				return mkSlice(inner.Node("elt"))
+			}
+			return nil
+		}
 		if xast.Kind(b) == "ArrayType" {
 			if b.Node("len") == nil {
 				return b
@@ -1998,9 +2663,21 @@ func (e *Emitter) stdlibMethodResults(recvT *xast.Node, scope *Scope, methodGoNa
 		t = u
 	}
 	t = unwrapParen(e.unwrapPtr(t))
+	var typeArgs []*xast.Node
 	for {
 		k := xast.Kind(t)
-		if k == "IndexExpr" || k == "IndexListExpr" {
+		if k == "IndexExpr" {
+			typeArgs = append([]*xast.Node{unwrapParen(t.Node("index"))}, typeArgs...)
+			t = unwrapParen(t.Node("x"))
+			continue
+		}
+		if k == "IndexListExpr" {
+			idxs := t.List("indices")
+			pre := make([]*xast.Node, 0, len(idxs))
+			for _, a := range idxs {
+				pre = append(pre, unwrapParen(a))
+			}
+			typeArgs = append(pre, typeArgs...)
 			t = unwrapParen(t.Node("x"))
 			continue
 		}
@@ -2014,9 +2691,26 @@ func (e *Emitter) stdlibMethodResults(recvT *xast.Node, scope *Scope, methodGoNa
 		if methods == nil {
 			return nil
 		}
+		finish := func(raw string) []*xast.Node {
+			res := e.markStdTypeNodes(parseXTypeList(raw), syms)
+			if len(typeArgs) > 0 {
+				if params := syms.TypeParams[recvName]; len(params) > 0 {
+					subst := map[string]*xast.Node{}
+					for i, p := range params {
+						if i < len(typeArgs) {
+							subst[p] = typeArgs[i]
+						}
+					}
+					for i, rn := range res {
+						res[i] = substituteTypeParamNode(rn, subst)
+					}
+				}
+			}
+			return res
+		}
 		want := naming.Snake(methodGoName)
 		if raw, ok := methods[want]; ok {
-			return e.markStdTypeNodes(parseXTypeList(raw), syms)
+			return finish(raw)
 		}
 		compact := strings.ReplaceAll(want, "_", "")
 		var matches []string
@@ -2027,7 +2721,7 @@ func (e *Emitter) stdlibMethodResults(recvT *xast.Node, scope *Scope, methodGoNa
 		}
 		if len(matches) > 0 {
 			sort.Strings(matches)
-			return e.markStdTypeNodes(parseXTypeList(methods[matches[0]]), syms)
+			return finish(methods[matches[0]])
 		}
 		return nil
 	}
@@ -2061,6 +2755,120 @@ func (e *Emitter) stdlibMethodResults(recvT *xast.Node, scope *Scope, methodGoNa
 	return lookupMethods(imp.XSyms, sel.Str("name"))
 }
 
+// genericTypeArgs strips generic instantiations from a type node and returns
+// the supplied type arguments in declaration order.
+func genericTypeArgs(n *xast.Node) []*xast.Node {
+	n = unwrapParen(n)
+	for xast.Kind(n) == "StarExpr" {
+		n = unwrapParen(n.Node("x"))
+	}
+	var args []*xast.Node
+	for {
+		k := xast.Kind(n)
+		if k == "IndexExpr" {
+			args = append([]*xast.Node{unwrapParen(n.Node("index"))}, args...)
+			n = unwrapParen(n.Node("x"))
+			continue
+		}
+		if k == "IndexListExpr" {
+			idxs := n.List("indices")
+			pre := make([]*xast.Node, 0, len(idxs))
+			for _, a := range idxs {
+				pre = append(pre, unwrapParen(a))
+			}
+			args = append(pre, args...)
+			n = unwrapParen(n.Node("x"))
+			continue
+		}
+		break
+	}
+	return args
+}
+
+func (e *Emitter) cloneTypeNodeMarks(n *xast.Node) *xast.Node {
+	if n == nil {
+		return nil
+	}
+	m := make(map[string]any, len(n.M))
+	for k, v := range n.M {
+		switch t := v.(type) {
+		case *xast.Node:
+			m[k] = e.cloneTypeNodeMarks(t)
+		case []*xast.Node:
+			if t == nil {
+				m[k] = t
+				continue
+			}
+			out := make([]*xast.Node, len(t))
+			for i, c := range t {
+				out[i] = e.cloneTypeNodeMarks(c)
+			}
+			m[k] = out
+		default:
+			m[k] = v
+		}
+	}
+	c := xast.New(m)
+	if o := globalTypeNodeOwner[n]; o != nil {
+		globalTypeNodeOwner[c] = o
+	}
+	if s := globalTypeNodeStd[n]; s != nil {
+		globalTypeNodeStd[c] = s
+	}
+	return c
+}
+
+// substituteTypeParamsFromRecv replaces type parameters in result nodes of a
+// method/field selected from a generic type with the receiver's type
+// arguments (for example Pointer[PoolChainElt].Load() returning *PoolChainElt).
+func (e *Emitter) substituteTypeParamsFromRecv(recvT *xast.Node, ti *packages.TypeInfo, nodes []*xast.Node) []*xast.Node {
+	if recvT == nil || ti == nil || len(ti.TypeParams) == 0 || len(nodes) == 0 {
+		return nodes
+	}
+	args := genericTypeArgs(recvT)
+	if len(args) == 0 {
+		return nodes
+	}
+	subst := map[string]*xast.Node{}
+	for i, tp := range ti.TypeParams {
+		if i < len(args) && tp.GoName != "" {
+			subst[tp.GoName] = args[i]
+		}
+	}
+	if len(subst) == 0 {
+		return nodes
+	}
+	out := make([]*xast.Node, len(nodes))
+	for i, rn := range nodes {
+		out[i] = substituteTypeParamNode(e.cloneTypeNodeMarks(rn), subst)
+	}
+	return out
+}
+
+// substituteTypeParamNode replaces type parameter identifiers in a parsed X
+// signature type with the supplied concrete type arguments.
+func substituteTypeParamNode(n *xast.Node, subst map[string]*xast.Node) *xast.Node {
+	if n == nil || len(subst) == 0 {
+		return n
+	}
+	if xast.Kind(n) == "Ident" {
+		if repl, ok := subst[n.Str("name")]; ok && repl != nil {
+			return repl
+		}
+	}
+	for k, v := range n.M {
+		switch t := v.(type) {
+		case *xast.Node:
+			n.M[k] = substituteTypeParamNode(t, subst)
+		case []*xast.Node:
+			for i, c := range t {
+				t[i] = substituteTypeParamNode(c, subst)
+			}
+		}
+	}
+	return n
+}
+
 func (e *Emitter) callResultTypes(n *xast.Node, scope *Scope, seen map[*xast.Node]bool) []*xast.Node {
 	if seen == nil {
 		seen = map[*xast.Node]bool{}
@@ -2091,6 +2899,12 @@ func (e *Emitter) callResultTypes(n *xast.Node, scope *Scope, seen map[*xast.Nod
 			if name == "new" {
 				args := n.List("args")
 				if len(args) > 0 {
+					if !e.isTypeExpr(args[0], scope) {
+						if t := e.inferType(args[0], scope, seen); t != nil {
+							return []*xast.Node{mkPtr(t)}
+						}
+						return nil
+					}
 					inner := e.exprToTypeNode(args[0], scope)
 					if inner != nil {
 						return []*xast.Node{mkPtr(inner)}
@@ -2122,7 +2936,11 @@ func (e *Emitter) callResultTypes(n *xast.Node, scope *Scope, seen map[*xast.Nod
 			}
 			if d := e.Pkg.Decls[name]; d != nil {
 				if d.Kind == "func" {
-					return e.funcDeclResults(d.Node)
+					res := e.funcDeclResults(d.Node)
+					for _, rn := range res {
+						e.markTypeNodeOwner(rn, e.Pkg)
+					}
+					return res
 				}
 				if d.Kind == "var" && d.TypeNode != nil {
 					return e.funcTypeResultsResolved(d.TypeNode, scope)
@@ -2136,7 +2954,11 @@ func (e *Emitter) callResultTypes(n *xast.Node, scope *Scope, seen map[*xast.Nod
 					for _, imp := range e.Fm.DotImports {
 						if imp.Pkg != nil {
 							if d2 := imp.Pkg.Decls[name]; d2 != nil && d2.Kind == "func" {
-								return e.funcDeclResults(d2.Node)
+								res := e.funcDeclResults(d2.Node)
+								for _, rn := range res {
+									e.markTypeNodeOwner(rn, imp.Pkg)
+								}
+								return res
 							}
 						}
 					}
@@ -2158,6 +2980,39 @@ func (e *Emitter) callResultTypes(n *xast.Node, scope *Scope, seen map[*xast.Nod
 			if b == nil {
 				imp := e.Fm.ImportByName[x.Str("name")]
 				if imp != nil {
+					if imp.Path == "maps" || imp.Path == "slices" {
+						if sel.Str("name") == "Clone" {
+							args := n.List("args")
+							if len(args) > 0 {
+								return []*xast.Node{e.inferType(args[0], scope, seen)}
+							}
+						}
+					}
+					if imp.Path == "unsafe" {
+						args := n.List("args")
+						switch sel.Str("name") {
+						case "Slice":
+							if len(args) > 0 {
+								if pt := e.inferType(args[0], scope, seen); pt != nil {
+									if base, isptr := e.unwrapPtrRetain(pt); isptr {
+										return []*xast.Node{mkSlice(base)}
+									}
+								}
+							}
+						case "SliceData":
+							if len(args) > 0 {
+								if st := e.inferType(args[0], scope, seen); st != nil {
+									if arr := unwrapParen(st); xast.Kind(arr) == "ArrayType" {
+										return []*xast.Node{mkPtr(arr.Node("elt"))}
+									}
+								}
+							}
+						case "StringData":
+							return []*xast.Node{mkPtr(BYTE_TYPE)}
+						case "String":
+							return []*xast.Node{STRING_TYPE}
+						}
+					}
 					if imp.Pkg != nil {
 						if d := imp.Pkg.Decls[sel.Str("name")]; d != nil && d.Kind == "func" {
 							res := e.funcDeclResults(d.Node)
@@ -2220,17 +3075,17 @@ func (e *Emitter) callResultTypes(n *xast.Node, scope *Scope, seen map[*xast.Nod
 			ti := e.resolveTypeInfo(e.unwrapPtr(recvT), scope)
 			if ti != nil && xast.Kind(sel) == "Ident" {
 				fn := sel.Str("name")
-				if fi := ti.FieldByGo[fn]; fi != nil {
+				if fi := ti.FieldByGo[fn]; fi != nil && e.memberAccessible(fi.GoName, fi.Owner, ti.Owner) {
 					owner := fi.Owner
 					if owner == nil {
 						owner = ti.Owner
 					}
 					e.markTypeNodeOwner(fi.TypeNode, owner)
 					if res := e.funcTypeResultsResolved(fi.TypeNode, scope); len(res) > 0 {
-						return res
+						return e.substituteTypeParamsFromRecv(recvT, ti, res)
 					}
 				}
-				if mi := ti.Methods[fn]; mi != nil {
+				if mi := ti.Methods[fn]; mi != nil && e.memberAccessible(mi.GoName, mi.Owner, ti.Owner) {
 					owner := mi.Owner
 					if owner == nil {
 						owner = ti.Owner
@@ -2245,7 +3100,7 @@ func (e *Emitter) callResultTypes(n *xast.Node, scope *Scope, seen map[*xast.Nod
 					for _, rn := range res {
 						e.markTypeNodeOwner(rn, owner)
 					}
-					return res
+					return e.substituteTypeParamsFromRecv(recvT, ti, res)
 				}
 				if fi, mi := e.lookupEmbeddedMemberInfo(ti, fn, scope, map[string]bool{}); fi != nil || mi != nil {
 					if fi != nil {
@@ -2374,16 +3229,15 @@ func (e *Emitter) isTypeExpr(n *xast.Node, scope *Scope) bool {
 		return e.isTypeExpr(n.Node("x"), scope)
 	case "Ident":
 		name := n.Str("name")
-		if scope != nil && scope.LookupType(name) != nil {
-			return true
-		}
-		if scope != nil && scope.Lookup(name) != nil {
-			return false
+		if scope != nil {
+			if isType, found := scope.LookupKind(name); found {
+				return isType
+			}
 		}
 		if naming.BuiltinTypeNames[name] {
 			return true
 		}
-		if _, ok := e.Pkg.Types[name]; ok {
+		if e.lookupPkgType(name) != nil {
 			return true
 		}
 		if d := e.Pkg.Decls[name]; d != nil {
@@ -2438,7 +3292,7 @@ func (e *Emitter) emitType(n *xast.Node, scope *Scope, constraint bool) string {
 				}
 			}
 		}
-		if ti := e.Pkg.Types[name]; ti != nil {
+		if ti := e.lookupPkgType(name); ti != nil {
 			return ti.XName
 		}
 		for _, imp := range e.Fm.DotImports {
@@ -2452,7 +3306,7 @@ func (e *Emitter) emitType(n *xast.Node, scope *Scope, constraint bool) string {
 			return v
 		}
 		tx := naming.TypeXName(name)
-		if std := e.typeNodeStd[n]; std != nil {
+		if std := globalTypeNodeStd[n]; std != nil {
 			for _, imp := range e.Fm.Imports {
 				if imp.XSyms == std {
 					return e.importAlias(imp) + "::" + tx
@@ -2588,7 +3442,7 @@ func (e *Emitter) emitTypeParamsInline(paramsFieldlist *xast.Node, scope *Scope)
 // inlineStructTypeInfo builds field metadata for an anonymous struct type so
 // selector emission resolves field X names directly instead of falling back
 // to the package-wide collision heuristic.
-func (e *Emitter) inlineStructTypeInfo(st *xast.Node) *packages.TypeInfo {
+func (e *Emitter) inlineStructTypeInfo(st *xast.Node, scope *Scope) *packages.TypeInfo {
 	ti := &packages.TypeInfo{
 		Kind:      "struct",
 		TypeNode:  st,
@@ -2611,8 +3465,12 @@ func (e *Emitter) inlineStructTypeInfo(st *xast.Node) *packages.TypeInfo {
 			if base == "" {
 				base = "Embedded"
 			}
+			xn := naming.Pascal(base)
+			if eti := e.resolveTypeInfo(typ, scope); eti != nil && eti.XName != "" {
+				xn = eti.XName
+			}
 			fi := &packages.FieldInfo{
-				GoName: base, XName: naming.Pascal(base), TypeNode: typ,
+				GoName: base, XName: xn, TypeNode: typ,
 				Embedded: true, Exported: naming.FirstRuneIsUpper(base), Owner: e.Pkg,
 			}
 			ti.Fields = append(ti.Fields, fi)
@@ -2622,7 +3480,7 @@ func (e *Emitter) inlineStructTypeInfo(st *xast.Node) *packages.TypeInfo {
 		for _, nm := range names {
 			goName := nm.Str("name")
 			fi := &packages.FieldInfo{
-				GoName: goName, XName: naming.Snake(goName), TypeNode: typ,
+				GoName: goName, XName: naming.SafeIdent(naming.Snake(goName)), TypeNode: typ,
 				Exported: naming.FirstRuneIsUpper(goName), Owner: e.Pkg,
 			}
 			ti.Fields = append(ti.Fields, fi)
@@ -2669,8 +3527,8 @@ func (e *Emitter) emitInlineStructType(st *xast.Node, scope *Scope) string {
 				if naming.FirstRuneIsUpper(goName) {
 					exp = "export "
 				}
-				xn := naming.Snake(goName)
-				ftag := ""
+				xn := naming.SafeIdent(naming.Snake(goName))
+				ftag := tag
 				if t := translateJSONTagField(tagNode.Str("value"), goName); t != "" {
 					ftag = " " + t
 				}
@@ -2836,7 +3694,7 @@ func (e *Emitter) zeroValue(tnode *xast.Node, scope *Scope) string {
 		}
 		elt := e.emitType(n.Node("elt"), scope, false)
 		ln := e.emitExpr(n.Node("len"), scope, 0)
-		return "([" + elt + "; " + ln + "])::zero()"
+		return ctorPrefix("["+elt+"; "+ln+"]") + "::zero()"
 	case "MapType", "ChanType", "FuncType":
 		return "nil"
 	case "InterfaceType":
@@ -2864,7 +3722,7 @@ func (e *Emitter) zeroValue(tnode *xast.Node, scope *Scope) string {
 		if name == "boolean" || name == "bool" {
 			return "false"
 		}
-		if name == "string" || name == "String" {
+		if name == "string" {
 			return `""`
 		}
 		if name == "integer" || name == "int" || name == "int8" || name == "int16" ||
@@ -2873,7 +3731,7 @@ func (e *Emitter) zeroValue(tnode *xast.Node, scope *Scope) string {
 			name == "byte" || name == "character" || name == "rune" {
 			return "0"
 		}
-		if name == "float" || name == "float32" || name == "float64" || name == "complex32" || name == "complex64" {
+		if name == "float" || name == "float32" || name == "float64" || name == "complex64" || name == "complex128" {
 			return "0.0"
 		}
 		if name == "Error" || name == "error" || name == "any" {
@@ -2889,7 +3747,7 @@ func (e *Emitter) zeroValue(tnode *xast.Node, scope *Scope) string {
 			}
 		}
 		if localTI == nil {
-			localTI = e.Pkg.Types[name]
+			localTI = e.lookupPkgType(name)
 		}
 		if localTI != nil {
 			if localTI.Kind == "struct" {
@@ -2947,7 +3805,7 @@ func (e *Emitter) zeroValue(tnode *xast.Node, scope *Scope) string {
 			}
 			return sub
 		}
-		if ti := e.Pkg.Types[name]; ti != nil {
+		if ti := e.lookupPkgType(name); ti != nil {
 			return e.zeroValue(ti.TypeNode, scope)
 		}
 		return "nil"
@@ -3018,13 +3876,13 @@ func basicIdentZero(name string) (string, bool) {
 	switch name {
 	case "boolean", "bool":
 		return "false", true
-	case "string", "String":
+	case "string":
 		return `""`, true
 	case "integer", "int", "int8", "int16", "int32", "int64",
 		"uint", "uint8", "uint16", "uint32", "uint64", "uintptr",
 		"byte", "character", "rune":
 		return "0", true
-	case "float", "float32", "float64", "complex32", "complex64", "complex128":
+	case "float", "float32", "float64", "complex64", "complex128":
 		return "0.0", true
 	case "Error", "error", "any":
 		return "nil", true

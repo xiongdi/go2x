@@ -133,7 +133,7 @@ extern function clone(flags: int32, stk: unsafe::Pointer, mp: unsafe::Pointer, g
 
 // May run with m.p==nil, so write barriers are not allowed.
 //x:nowritebarrier
-function newosproc(mutable mp: &M_inner) {
+function newosproc(mutable mp: &M) {
     let stk = mp.g0.stack.hi as unsafe::Pointer
     if false {
         print("newosproc stk=", stk, " m=", mp, " g=", mp.g0, " clone=", abi::func_pcabi0(clone), " id=", mp.id, " ostk=", &mp, "\n")
@@ -191,8 +191,7 @@ let mutable proc_auxv = "/proc/self/auxv\x00" as [byte]
 
 let mutable addrspace_vec: [byte; 1]
 
-//x:linkname mincore_inner runtime.mincore
-extern function mincore_inner(addr: unsafe::Pointer, n: uintptr, dst: &byte) -> int32
+extern function mincore(addr: unsafe::Pointer, n: uintptr, dst: &byte) -> int32
 
 let mutable auxvreadbuf: [uintptr; 128]
 
@@ -210,13 +209,13 @@ function sysargs(argc: int32, argv: &&byte) {
             return
         }
     }
-    let fd = open_inner(&proc_auxv[0], 0, 0)
+    let fd = open(&proc_auxv[0], 0, 0)
     if fd < 0 {
         // On Android, /proc/self/auxv might be unreadable (issue 9229), so we fallback to
         // try using mincore to detect the physical page size.
         // mincore should return EINVAL when address is not a multiple of system page size.
         const SIZE = 256 << 10
-        let (p, err) = mmap_inner(nil, SIZE, PROT_READ | PROT_WRITE, MAP_ANON_inner | MAP_PRIVATE_inner, -1, 0)
+        let (p, err) = mmap(nil, SIZE, PROT_READ | PROT_WRITE, MAP_ANON | MAP_PRIVATE, -1, 0)
         if err != 0 {
             return
         }
@@ -224,7 +223,7 @@ function sysargs(argc: int32, argv: &&byte) {
         {
             n = 4 << 10
             while n < SIZE {
-                let err = mincore_inner(((p as uintptr) + n) as unsafe::Pointer, 1, &addrspace_vec[0])
+                let err = mincore(((p as uintptr) + n) as unsafe::Pointer, 1, &addrspace_vec[0])
                 if err == 0 {
                     phys_page_size_inner = n
                     break
@@ -235,10 +234,10 @@ function sysargs(argc: int32, argv: &&byte) {
         if phys_page_size_inner == 0 {
             phys_page_size_inner = SIZE
         }
-        munmap_inner(p, SIZE)
+        munmap(p, SIZE)
         return
     }
-    n = read_inner(fd, noescape((&auxvreadbuf[0]) as unsafe::Pointer), unsafe::sizeof(auxvreadbuf) as int32)
+    n = read(fd, noescape((&auxvreadbuf[0]) as unsafe::Pointer), unsafe::sizeof(auxvreadbuf) as int32)
     closefd(fd)
     if n < 0 {
         return
@@ -281,12 +280,12 @@ let mutable sys_thp_size_path = "/sys/kernel/mm/transparent_hugepage/hpage_pmd_s
 //x:linkname get_huge_page_size runtime.getHugePageSize
 function get_huge_page_size() -> uintptr {
     let mutable numbuf: [byte; 20] = ([byte; 20])::zero()
-    let fd = open_inner(&sys_thp_size_path[0], 0, 0)
+    let fd = open(&sys_thp_size_path[0], 0, 0)
     if fd < 0 {
         return 0
     }
     let ptr = noescape((&numbuf[0]) as unsafe::Pointer)
-    let mutable n = read_inner(fd, ptr, numbuf.length() as int32)
+    let mutable n = read(fd, ptr, numbuf.length() as int32)
     closefd(fd)
     if n <= 0 {
         return 0
@@ -313,8 +312,8 @@ let mutable urandom_dev = "/dev/urandom\x00" as [byte]
 
 //x:linkname read_random runtime.readRandom
 function read_random(mutable r: [byte]) -> integer {
-    let fd = open_inner(&urandom_dev[0], 0, 0)
-    let n = read_inner(fd, (&r[0]) as unsafe::Pointer, r.length() as int32)
+    let fd = open(&urandom_dev[0], 0, 0)
+    let n = read(fd, (&r[0]) as unsafe::Pointer, r.length() as int32)
     closefd(fd)
     return n as integer
 }
@@ -334,7 +333,7 @@ function libpreinit() {
 
 // Called to initialize a new m (including the bootstrap m).
 // Called on the parent thread (main thread in case of bootstrap), can allocate memory.
-function mpreinit(mutable mp: &M_inner) {
+function mpreinit(mutable mp: &M) {
     mp.gsignal = malg(32 * 1024)
     mp.gsignal.m = mp
 }
@@ -359,13 +358,13 @@ function unminit() {
 // resources in minit, semacreate, or elsewhere. Do not take locks after calling this.
 // This always runs without a P, so //go:nowritebarrierrec is required.
 //x:nowritebarrierrec
-function mdestroy(mp: &M_inner) {
+function mdestroy(mp: &M) {
 }
 
 //x:linkname sigreturn_sigaction runtime.sigreturn__sigaction
 extern function sigreturn_sigaction()
 
-extern function sigtramp()
+extern function sigtramp_inner()
 
 //x:linkname cx_sigtramp runtime.cxSigtramp
 extern function cx_sigtramp()
@@ -377,7 +376,7 @@ extern function sigaltstack(new: &Stackt, old: &Stackt)
 extern function setitimer(mode: int32, new: &Itimerval, old: &Itimerval)
 
 //x:noescape
-extern function timer_create(clockid: int32, sevp: &Sigevent_inner, timerid: &int32) -> int32
+extern function timer_create(clockid: int32, sevp: &Sigevent, timerid: &int32) -> int32
 
 //x:noescape
 extern function timer_delete(timerid: int32) -> int32
@@ -408,7 +407,7 @@ function osyield_no_g() {
 extern function pipe2(flags: int32) -> (int32, int32, int32)
 
 //x:nosplit
-function fcntl_inner(fd: int32, cmd: int32, arg: int32) -> (int32, int32) {
+function fcntl(fd: int32, cmd: int32, arg: int32) -> (int32, int32) {
     let (r, _, err) = linux::syscall6(linux::SYS_FCNTL, fd as uintptr, cmd as uintptr, arg as uintptr, 0, 0, 0)
     return (r as int32, err as int32)
 }
@@ -430,7 +429,7 @@ function setsig(i: uint32, mutable fn: uintptr) {
         if iscx {
             fn = abi::func_pcabi0(cx_sigtramp)
         } else {
-            fn = abi::func_pcabi0(sigtramp)
+            fn = abi::func_pcabi0(sigtramp_inner)
         }
     }
     sa.sa_handler = fn
@@ -506,7 +505,7 @@ extern function tgkill(tgid: integer, tid: integer, sig: integer)
 
 //x:linkname signal_m runtime.signalM
 // signal_m sends a signal to mp.
-function signal_m(mp: &M_inner, sig: integer) {
+function signal_m(mp: &M, sig: integer) {
     tgkill(getpid(), mp.procid as integer, sig)
 }
 
@@ -517,7 +516,7 @@ function signal_m(mp: &M_inner, sig: integer) {
 // correspond to the best profiling mechanism available to this thread. Signals
 // from other sources are always considered valid.
 //x:nosplit
-function valid_sigprof(mutable mp: &M_inner, mutable c: &Sigctxt) -> boolean {
+function valid_sigprof(mutable mp: &M, mutable c: &Sigctxt) -> boolean {
     let code = c.sigcode() as int32
     let setitimer = code == SI_KERNEL
     let timer_create = code == SI_TIMER
@@ -559,7 +558,7 @@ function set_thread_cpu_profiler(hz: int32) {
     spec.it_value.set_nsec(1 + (cheaprandn((1e9 / hz) as uint32) as int64))
     spec.it_interval.set_nsec(1e9 / (hz as int64))
     let mutable timerid: int32 = 0
-    let mutable sevp = Sigevent_inner {}
+    let mutable sevp = Sigevent {}
     sevp.sigevent_fields.notify = SIGEV_THREAD_ID
     sevp.sigevent_fields.signo = SIGPROF
     sevp.sigevent_fields.sigev_notify_thread_id = mp.procid as int32
@@ -739,7 +738,7 @@ function get_kernel_version() -> (KernelVersion, boolean) {
         }
     }
     let rel = gostringnocopy(&buf.release[0])
-    let (major, minor, _, _re_2_3) = parse_release_inner(rel)
+    let (major, minor, _, _re_2_3) = parse_release(rel)
     ok = _re_2_3
     if not ok {
         return (KernelVersion {}, false)
@@ -747,13 +746,13 @@ function get_kernel_version() -> (KernelVersion, boolean) {
     return (KernelVersion { major: major, minor: minor }, true)
 }
 
-//x:linkname parse_release_inner runtime.parseRelease
+//x:linkname parse_release runtime.parseRelease
 // parse_release_inner parses a dot-separated version number from the prefix
 // of rel. It returns ok=true only if at least the major and minor
 // components were successfully parsed; the patch component is
 // best-effort. Trailing vendor or build suffixes such as
 // "-generic", "+", "_hi3535", or "-rc1" are ignored.
-function parse_release_inner(mutable rel: string) -> (integer, integer, integer, boolean) {
+function parse_release(mutable rel: string) -> (integer, integer, integer, boolean) {
     let mutable major: integer = 0
     let mutable minor: integer = 0
     let mutable patch: integer = 0

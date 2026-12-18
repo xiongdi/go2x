@@ -95,7 +95,7 @@ function (mutable r: &Replica_cockroach10214).maybe_quiesce_locked() -> boolean 
 function (mutable r: &Replica_cockroach10214).maybe_coalesce_heartbeat() -> boolean {
     let mutable msgtype = ((r as unsafe::Pointer) as uintptr) % 3
     when msgtype is {
-        0 | 1 | 2 => {
+        0, 1, 2 => {
             r.store.coalesced_mu.lock()
         }
         _ => {

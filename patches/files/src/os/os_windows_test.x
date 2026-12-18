@@ -521,7 +521,7 @@ export function test_stat_lx_sym_link(mutable t: &testing::T) {
     }
     (_, err) = os::stat(LINK)
     const ERROR_CANT_ACCESS_FILE = 1920 as syscall::Errno
-    if err == nil or not errors::is(err, ERROR_CANT_ACCESS_FILE) {
+    if err == nil or not errors::is_(err, ERROR_CANT_ACCESS_FILE) {
         t.fatalf("os.Stat(%q): got %v, want ERROR_CANT_ACCESS_FILE", LINK, err)
     }
 }
@@ -1274,7 +1274,7 @@ export function test_open_dir_toctou(mutable t: &testing::T) {
     }
     let newpath = filepath::join(tmpdir, "dir1")
     err = os::rename(dir, newpath)
-    if err == nil or not errors::is(err, windows::ERROR_SHARING_VIOLATION) {
+    if err == nil or not errors::is_(err, windows::ERROR_SHARING_VIOLATION) {
         f.close()
         t.fatalf("Rename(%q, %q) = %v; want windows.ERROR_SHARING_VIOLATION", dir, newpath, err)
     }
@@ -1586,7 +1586,7 @@ function new_file_overlapped(t: testing::TB, name: string, overlapped: boolean) 
     t.cleanup(function() {
         {
             let err = f.close()
-            if err != nil and not errors::is(err, os::err_closed) {
+            if err != nil and not errors::is_(err, os::err_closed) {
                 t.fatal(err)
             }
         }
@@ -1634,7 +1634,7 @@ function new_pipe(t: testing::TB, name: string, buf_size: uint32, message: boole
     t.cleanup(function() {
         {
             let err = f.close()
-            if err != nil and not errors::is(err, os::err_closed) {
+            if err != nil and not errors::is_(err, os::err_closed) {
                 t.fatal(err)
             }
         }
@@ -1812,13 +1812,13 @@ export function test_file_overlapped_seek(mutable t: &testing::T) {
     }
     {
         let (_, err) = f.seek(-1, io::SEEK_START)
-        if not errors::is(err, windows::ERROR_NEGATIVE_SEEK) {
+        if not errors::is_(err, windows::ERROR_NEGATIVE_SEEK) {
             t.errorf("expected ERROR_NEGATIVE_SEEK, got %v", err)
         }
     }
     {
         let (_, err) = f.seek(0, -1)
-        if not errors::is(err, windows::ERROR_INVALID_PARAMETER) {
+        if not errors::is_(err, windows::ERROR_INVALID_PARAMETER) {
             t.errorf("expected ERROR_INVALID_PARAMETER, got %v", err)
         }
     }
@@ -1829,7 +1829,7 @@ export function test_file_overlapped_read_at_seek_volume(mutable t: &testing::T)
     let name = "\\\\.\\" + filepath::volume_name(t.temp_dir())
     let (mutable f, err) = os::open_file(name, os::O_RDWR | os::O_CREATE | windows::O_FILE_FLAG_OVERLAPPED, 0o666)
     if err != nil {
-        if errors::is(err, syscall::ERROR_ACCESS_DENIED) {
+        if errors::is_(err, syscall::ERROR_ACCESS_DENIED) {
             t.skip("skipping test: access denied")
         }
         t.fatal(err)
@@ -1934,7 +1934,7 @@ export function test_pipe_read_timeout(mutable t: &testing::T) {
     }
     let buf: [byte; 10] = ([byte; 10])::zero()
     (_, err) = file.read(buf[..])
-    if not errors::is(err, os::err_deadline_exceeded) {
+    if not errors::is_(err, os::err_deadline_exceeded) {
         t.errorf("expected deadline exceeded, got %v", err)
     }
 }
@@ -1974,10 +1974,10 @@ export function test_pipe_canceled(mutable t: &testing::T) {
     let tmp: [byte; 1] = ([byte; 1])::zero()
     let (_, err) = file.read(tmp[..])
     ch.send(struct {})
-    if errors::is(err, os::err_deadline_exceeded) {
+    if errors::is_(err, os::err_deadline_exceeded) {
         t.skip("took too long to cancel")
     }
-    if not errors::is(err, syscall::ERROR_OPERATION_ABORTED) {
+    if not errors::is_(err, syscall::ERROR_OPERATION_ABORTED) {
         t.errorf("expected ERROR_OPERATION_ABORTED, got %v", err)
     }
 }
@@ -2078,7 +2078,7 @@ export function test_file_write_fd_race(mutable t: &testing::T) {
         let (n, err) = f.write("hi" as [byte])
         if err != nil {
             when {
-                errors::is(err, windows::ERROR_INVALID_HANDLE) => {
+                errors::is_(err, windows::ERROR_INVALID_HANDLE) => {
                 }
                 _ => {
                     t.error(err)
@@ -2230,7 +2230,7 @@ export function test_open_file_delete_on_close(mutable t: &testing::T) {
     }
     {
         let (_, err) = os::stat(name)
-        if not errors::is(err, os::err_not_exist) {
+        if not errors::is_(err, os::err_not_exist) {
             t.errorf("expected file to be deleted, got %v", err)
         }
     }
@@ -2242,7 +2242,7 @@ export function test_open_file_flag_invalid(mutable t: &testing::T) {
     // as it is not defined in the Windows API.
     const INVALID_FILE_FLAG = 0x00400000
     let (mutable f, err) = os::open_file(filepath::join(t.temp_dir(), "test.txt"), syscall::O_RDWR | syscall::O_CREAT | INVALID_FILE_FLAG, 0o666)
-    if not errors::is(err, os::err_invalid) {
+    if not errors::is_(err, os::err_invalid) {
         t.fatalf("expected os.ErrInvalid, got %v", err)
     }
     f.close()

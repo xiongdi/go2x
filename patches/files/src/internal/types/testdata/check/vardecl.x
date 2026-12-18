@@ -104,28 +104,28 @@ function (mutable r: T)._(mutable a: integer, mutable b: integer, mutable c: int
     let mutable t: any
     when t /* ERROR "declared and not used" */ is {}
 
-    when t /* ERROR "declared and not used" */ is {
+    when t /* ERROR "declared and not used" */ is type {
         integer => {
         }
     }
 
-    when t /* ERROR "declared and not used" */ is {
+    when t /* ERROR "declared and not used" */ is type {
         integer => {
         }
-        float32 | complex32 as t => {
+        float32, complex64 as t => {
             t = nil
         }
     }
 
-    when t is {
+    when t is type {
         integer => {
         }
-        float32 | complex32 as t => {
+        float32, complex64 as t => {
             _ = t
         }
     }
 
-    when t is {
+    when t is type {
         integer => {
         }
         float32 => {

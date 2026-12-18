@@ -13,9 +13,9 @@ function init() {
     register("Kubernetes38669", kubernetes38669)
 }
 
-export type Event_kubernetes38669 = integer
+export newtype Event_kubernetes38669 = integer
 
-type WatchCacheEvent_kubernetes38669 = integer
+newtype WatchCacheEvent_kubernetes38669 = integer
 
 struct CacheWatcher_kubernetes38669 {
     export sync::Mutex,

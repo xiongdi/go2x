@@ -402,7 +402,7 @@ export function test_gdb_backtrace(mutable t: &testing::T) {
             bytes::contains(got, "internal-error: wait returned unexpected status 0x0" as [byte]) => {
                 testenv::skip_flaky(t, 43068)
             }
-            no_process_re.match(got) | bytes::contains(got, "Unable to fetch general registers.: No such process." as [byte]) | bytes::contains(got, "reading register pc (#64): No such process." as [byte]) => {
+            no_process_re.match(got), bytes::contains(got, "Unable to fetch general registers.: No such process." as [byte]), bytes::contains(got, "reading register pc (#64): No such process." as [byte]) => {
                 testenv::skip_flaky(t, 50838)
             }
             bytes::contains(got, "waiting for new child: No child processes." as [byte]) => {

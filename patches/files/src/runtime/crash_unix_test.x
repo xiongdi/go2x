@@ -60,7 +60,7 @@ export function test_crash_dumps_all_threads(mutable t: &testing::T) {
         t.skip("-quick")
     }
     when runtime::GOOS is {
-        "darwin" | "dragonfly" | "freebsd" | "linux" | "netbsd" | "openbsd" | "illumos" | "solaris" => {
+        "darwin", "dragonfly", "freebsd", "linux", "netbsd", "openbsd", "illumos", "solaris" => {
         }
         _ => {
             t.skipf("skipping; not supported on %v", runtime::GOOS)
@@ -245,7 +245,7 @@ export function test_signal_ignore_sigtrap(mutable t: &testing::T) {
 
 export function test_signal_during_exec(mutable t: &testing::T) {
     when runtime::GOOS is {
-        "darwin" | "dragonfly" | "freebsd" | "linux" | "netbsd" | "openbsd" => {
+        "darwin", "dragonfly", "freebsd", "linux", "netbsd", "openbsd" => {
         }
         _ => {
             t.skipf("skipping test on %s", runtime::GOOS)

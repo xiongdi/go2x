@@ -110,7 +110,7 @@ function test_serve_file_inner(mutable t: &testing::T, mode: TestMode) {
         }
     }
     req.method = METHOD_GET
-    label 'cases:
+    label cases:
     for rt in serve_file_range_tests {
         if rt.r != "" {
             req.header.set("Range", rt.r)
@@ -169,7 +169,7 @@ function test_serve_file_inner(mutable t: &testing::T, mode: TestMode) {
                 let (part, mutable err) = mr.next_part()
                 if err != nil {
                     t.errorf("range=%q, reading part index %d: %v", rt.r, ri, err)
-                    continue 'cases
+                    continue cases
                 }
                 want_content_range = fmt::sprintf("bytes %d-%d/%d", rng.start, rng.end - 1, TEST_FILE_LEN)
                 {
@@ -183,7 +183,7 @@ function test_serve_file_inner(mutable t: &testing::T, mode: TestMode) {
                 err = _re_1_1
                 if err != nil {
                     t.errorf("range=%q, reading part index %d body: %v", rt.r, ri, err)
-                    continue 'cases
+                    continue cases
                 }
                 let want_body = file[rng.start..<rng.end]
                 if not bytes::equal(body, want_body) {
@@ -884,7 +884,7 @@ export function (mutable f: &FakeFile).readdir(count: integer) -> ([fs_pkg::File
     }
 }
 
-type FakeFS = {string: &FakeFileInfo}
+newtype FakeFS = {string: &FakeFileInfo}
 
 export function (fsys: FakeFS).open(mutable name: string) -> (File, Error) {
     name = path::clean(name)
@@ -1464,15 +1464,15 @@ function test_file_server_not_dir_error_inner(mutable t: &testing::T, mode: Test
             if err == nil {
                 t.fatal("err == nil; want != nil")
             }
-            if not errors::is(err, fs_pkg::err_not_exist) {
-                t.errorf("err = %v; errors.Is(err, fs.ErrNotExist) = %v; want true", err, errors::is(err, fs_pkg::err_not_exist))
+            if not errors::is_(err, fs_pkg::err_not_exist) {
+                t.errorf("err = %v; errors.Is(err, fs.ErrNotExist) = %v; want true", err, errors::is_(err, fs_pkg::err_not_exist))
             }
             (_, err) = fsys.open("/index.html/not-a-dir/not-a-file")
             if err == nil {
                 t.fatal("err == nil; want != nil")
             }
-            if not errors::is(err, fs_pkg::err_not_exist) {
-                t.errorf("err = %v; errors.Is(err, fs.ErrNotExist) = %v; want true", err, errors::is(err, fs_pkg::err_not_exist))
+            if not errors::is_(err, fs_pkg::err_not_exist) {
+                t.errorf("err = %v; errors.Is(err, fs.ErrNotExist) = %v; want true", err, errors::is_(err, fs_pkg::err_not_exist))
             }
         })
     }

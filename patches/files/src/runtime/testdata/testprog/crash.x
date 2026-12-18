@@ -57,7 +57,7 @@ export function crash() {
     test("main-again")
 }
 
-export type P = string
+export newtype P = string
 
 export function (mutable p: P).string() -> string {
     runtime::gc()

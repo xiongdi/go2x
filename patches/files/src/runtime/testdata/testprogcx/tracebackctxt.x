@@ -57,7 +57,7 @@ export function g2() {
     let mutable want = ([struct { function_: string, line: integer }]) { struct { function_: string, line: integer } { function_: "main.G2", line: 0 }, struct { function_: string, line: integer } { function_: "cFunction", line: 0x10200 }, struct { function_: string, line: integer } { function_: "cFunction", line: 0x200 }, struct { function_: string, line: integer } { function_: "cFunction", line: 0x10201 }, struct { function_: string, line: integer } { function_: "cFunction", line: 0x201 }, struct { function_: string, line: integer } { function_: "main.G1", line: 0 }, struct { function_: string, line: integer } { function_: "cFunction", line: 0x10100 }, struct { function_: string, line: integer } { function_: "cFunction", line: 0x100 }, struct { function_: string, line: integer } { function_: "main.TracebackContext", line: 0 } }
     let mutable ok = true
     let mutable i = 0
-    label 'want_loop:
+    label want_loop:
     for w in want {
         while i < frames.length() {
             if w.function == frames[i].function {
@@ -66,7 +66,7 @@ export function g2() {
                     ok = false
                 }
                 i += 1
-                continue 'want_loop
+                continue want_loop
             }
             i += 1
         }

@@ -142,7 +142,7 @@ export function (mutable e: &WithFrameAndMore).format_error(mutable p: xerrors::
     return nil
 }
 
-type Spurious = string
+newtype Spurious = string
 
 export function (mutable e: Spurious).error() -> string {
     return fmt::sprint(e)
@@ -226,7 +226,7 @@ export function (mutable e: Adapted).format_error(mutable p: xerrors::Printer) -
 
 // formatError is an error implementing Format instead of xerrors.Formatter.
 // The implementation mimics the implementation of github.com/pkg/errors.
-type FormatError = string
+newtype FormatError = string
 
 export function (mutable e: FormatError).error() -> string {
     return (e as string)

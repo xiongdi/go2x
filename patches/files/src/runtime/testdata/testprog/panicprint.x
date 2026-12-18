@@ -6,39 +6,39 @@ module main
 
 import sync
 
-export type MyBool = boolean
+export newtype MyBool = boolean
 
-export type MyComplex128 = complex64
+export newtype MyComplex128 = complex128
 
-export type MyComplex64 = complex32
+export newtype MyComplex64 = complex64
 
-export type MyFloat32 = float32
+export newtype MyFloat32 = float32
 
-export type MyFloat64 = float
+export newtype MyFloat64 = float
 
-export type MyInt = integer
+export newtype MyInt = integer
 
-export type MyInt8 = int8
+export newtype MyInt8 = int8
 
-export type MyInt16 = int16
+export newtype MyInt16 = int16
 
-export type MyInt32 = int32
+export newtype MyInt32 = int32
 
-export type MyInt64 = int64
+export newtype MyInt64 = int64
 
-export type MyString = string
+export newtype MyString = string
 
-export type MyUint = uint
+export newtype MyUint = uint
 
-export type MyUint8 = uint8
+export newtype MyUint8 = uint8
 
-export type MyUint16 = uint16
+export newtype MyUint16 = uint16
 
-export type MyUint32 = uint32
+export newtype MyUint32 = uint32
 
-export type MyUint64 = uint64
+export newtype MyUint64 = uint64
 
-export type MyUintptr = uintptr
+export newtype MyUintptr = uintptr
 
 function panic_custom_complex64() {
     panic(((0.11 + 3i) as MyComplex64))

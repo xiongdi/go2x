@@ -152,7 +152,7 @@ let verify_peer = flag::bool_val("verify-peer", false, "")
 
 let wait_for_debugger = flag::bool_val("wait-for-debugger", false, "")
 
-type StringSlice = [string]
+newtype StringSlice = [string]
 
 function flag_string_slice(name: string, usage: string) -> &StringSlice {
     let f = &StringSlice::zero()
@@ -169,7 +169,7 @@ export function (mutable saf: &StringSlice).set(s: string) -> Error {
     return nil
 }
 
-type IntSlice = [int64]
+newtype IntSlice = [int64]
 
 function flag_int_slice(name: string, usage: string) -> &IntSlice {
     let f = &IntSlice::zero()
@@ -190,7 +190,7 @@ export function (mutable sf: &IntSlice).set(s: string) -> Error {
     return nil
 }
 
-type Base64Flag = [byte]
+newtype Base64Flag = [byte]
 
 function flag_base64(name: string, usage: string) -> &Base64Flag {
     let f = &Base64Flag::zero()
@@ -545,7 +545,7 @@ export function test_bogo_suite(mutable t: &testing::T) {
         if c != nil {
             c.close()
         }
-        if probe_err != nil and errors::is(probe_err, os::err_permission) {
+        if probe_err != nil and errors::is_(probe_err, os::err_permission) {
             t.skip("skipping: IPv6 loopback connections are blocked by the environment")
         }
     }
@@ -665,7 +665,7 @@ function ensure_local_bogo(mutable t: &testing::T, local_bogo_dir: string) {
             }
             t.logf("using local bogo checkout from %q", local_bogo_dir)
             return
-        } else if not errors::is(err, os::err_not_exist) {
+        } else if not errors::is_(err, os::err_not_exist) {
             t.fatalf("failed to stat local bogo dir (%q): %v", local_bogo_dir, err)
         }
     }

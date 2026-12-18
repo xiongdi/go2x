@@ -55,7 +55,7 @@ function _() {
     }
 
     let mutable t: any = nil
-    when t is {
+    when t is type {
         integer => {
             fallthrough // ERROR cannot fallthrough in type switch
         }

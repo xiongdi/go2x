@@ -421,7 +421,7 @@ function (mutable v: &HairyVisitor).do_node(n: ir::Node) -> boolean {
     if v.debug {
         fmt::printf("%v: doNode %v budget is %d\n", ir::line(n), n.op(), v.budget)
     }
-    label 'op_switch:
+    label op_switch:
     when n.op() is {
         ir::OCALLFUNC => {
             let n = assert_as<&ir::CallExpr>(n)
@@ -444,7 +444,7 @@ function (mutable v: &HairyVisitor).do_node(n: ir::Node) -> boolean {
                         }
                         "internal/runtime/sys" => {
                             when fn is {
-                                "GetCallerPC" | "GetCallerSP" => {
+                                "GetCallerPC", "GetCallerSP" => {
                                     v.reason = "call to " + fn
                                     return true
                                 }
@@ -454,7 +454,7 @@ function (mutable v: &HairyVisitor).do_node(n: ir::Node) -> boolean {
                             when fn is {
                                 "throw" => {
                                     v.budget -= INLINE_EXTRA_THROW_COST
-                                    break 'op_switch
+                                    break op_switch
                                 }
                                 "panicrangestate" => {
                                     cheap = true
@@ -484,7 +484,7 @@ function (mutable v: &HairyVisitor).do_node(n: ir::Node) -> boolean {
                                 }
                                 if base::ctxt.arch.arch.can_merge_loads and s.pkg.path == "encoding/binary" {
                                     when s.name is {
-                                        "littleEndian.Uint64" | "littleEndian.Uint32" | "littleEndian.Uint16" | "bigEndian.Uint64" | "bigEndian.Uint32" | "bigEndian.Uint16" | "littleEndian.PutUint64" | "littleEndian.PutUint32" | "littleEndian.PutUint16" | "bigEndian.PutUint64" | "bigEndian.PutUint32" | "bigEndian.PutUint16" | "littleEndian.AppendUint64" | "littleEndian.AppendUint32" | "littleEndian.AppendUint16" | "bigEndian.AppendUint64" | "bigEndian.AppendUint32" | "bigEndian.AppendUint16" | "little_endian.uint64" | "little_endian.uint32" | "little_endian.uint16" | "big_endian.uint64" | "big_endian.uint32" | "big_endian.uint16" | "little_endian.put_uint64" | "little_endian.put_uint32" | "little_endian.put_uint16" | "big_endian.put_uint64" | "big_endian.put_uint32" | "big_endian.put_uint16" | "little_endian.append_uint64" | "little_endian.append_uint32" | "little_endian.append_uint16" | "big_endian.append_uint64" | "big_endian.append_uint32" | "big_endian.append_uint16" => {
+                                        "littleEndian.Uint64", "littleEndian.Uint32", "littleEndian.Uint16", "bigEndian.Uint64", "bigEndian.Uint32", "bigEndian.Uint16", "littleEndian.PutUint64", "littleEndian.PutUint32", "littleEndian.PutUint16", "bigEndian.PutUint64", "bigEndian.PutUint32", "bigEndian.PutUint16", "littleEndian.AppendUint64", "littleEndian.AppendUint32", "littleEndian.AppendUint16", "bigEndian.AppendUint64", "bigEndian.AppendUint32", "bigEndian.AppendUint16", "little_endian.uint64", "little_endian.uint32", "little_endian.uint16", "big_endian.uint64", "big_endian.uint32", "big_endian.uint16", "little_endian.put_uint64", "little_endian.put_uint32", "little_endian.put_uint16", "big_endian.put_uint64", "big_endian.put_uint32", "big_endian.put_uint16", "little_endian.append_uint64", "little_endian.append_uint32", "little_endian.append_uint16", "big_endian.append_uint64", "big_endian.append_uint32", "big_endian.append_uint16" => {
                                             cheap = true
                                         }
                                     }
@@ -500,7 +500,7 @@ function (mutable v: &HairyVisitor).do_node(n: ir::Node) -> boolean {
                 if name.class == ir::PFUNC {
                     if base::ctxt.arch.arch.can_merge_loads and name.sym().pkg.path == "internal/byteorder" {
                         when name.sym().name is {
-                            "LEUint64" | "LEUint32" | "LEUint16" | "BEUint64" | "BEUint32" | "BEUint16" | "LEPutUint64" | "LEPutUint32" | "LEPutUint16" | "BEPutUint64" | "BEPutUint32" | "BEPutUint16" | "LEAppendUint64" | "LEAppendUint32" | "LEAppendUint16" | "BEAppendUint64" | "BEAppendUint32" | "BEAppendUint16" | "le_uint64" | "le_uint32" | "le_uint16" | "be_uint64" | "be_uint32" | "be_uint16" | "le_put_uint64" | "le_put_uint32" | "le_put_uint16" | "be_put_uint64" | "be_put_uint32" | "be_put_uint16" | "le_append_uint64" | "le_append_uint32" | "le_append_uint16" | "be_append_uint64" | "be_append_uint32" | "be_append_uint16" => {
+                            "LEUint64", "LEUint32", "LEUint16", "BEUint64", "BEUint32", "BEUint16", "LEPutUint64", "LEPutUint32", "LEPutUint16", "BEPutUint64", "BEPutUint32", "BEPutUint16", "LEAppendUint64", "LEAppendUint32", "LEAppendUint16", "BEAppendUint64", "BEAppendUint32", "BEAppendUint16", "le_uint64", "le_uint32", "le_uint16", "be_uint64", "be_uint32", "be_uint16", "le_put_uint64", "le_put_uint32", "le_put_uint16", "be_put_uint64", "be_put_uint32", "be_put_uint16", "le_append_uint64", "le_append_uint32", "le_append_uint16", "be_append_uint64", "be_append_uint32", "be_append_uint16" => {
                                 cheap = true
                             }
                         }
@@ -544,7 +544,7 @@ function (mutable v: &HairyVisitor).do_node(n: ir::Node) -> boolean {
         ir::OCALLMETH => {
             base::fatalf_at(n.pos(), "OCALLMETH missed by typecheck")
         }
-        ir::OCALL | ir::OCALLINTER => {
+        ir::OCALL, ir::OCALLINTER => {
             if v.debug {
                 fmt::printf("%v: costly OCALL %v\n", ir::line(n), n)
             }
@@ -568,7 +568,7 @@ function (mutable v: &HairyVisitor).do_node(n: ir::Node) -> boolean {
             }
             v.budget -= 15
         }
-        ir::OGO | ir::ODEFER | ir::OTAILCALL => {
+        ir::OGO, ir::ODEFER, ir::OTAILCALL => {
             v.reason = "unhandled op " + n.op().string()
             return true
         }
@@ -602,7 +602,7 @@ function (mutable v: &HairyVisitor).do_node(n: ir::Node) -> boolean {
         ir::OCONVNOP => {
             v.budget += 1
         }
-        ir::OFALL | ir::OTYPE => {
+        ir::OFALL, ir::OTYPE => {
             return false
         }
         ir::OIF => {
@@ -627,7 +627,7 @@ function (mutable v: &HairyVisitor).do_node(n: ir::Node) -> boolean {
         ir::OBLOCK => {
             v.budget += 1
         }
-        ir::OMETHVALUE | ir::OSLICELIT => {
+        ir::OMETHVALUE, ir::OSLICELIT => {
             v.budget -= 1
         }
         ir::OMETHEXPR => {
@@ -655,7 +655,7 @@ function (mutable v: &HairyVisitor).do_node(n: ir::Node) -> boolean {
                 return false
             }
         }
-        ir::OSLICE | ir::OSLICEARR | ir::OSLICESTR | ir::OSLICE3 | ir::OSLICE3_ARR => {
+        ir::OSLICE, ir::OSLICEARR, ir::OSLICESTR, ir::OSLICE3, ir::OSLICE3_ARR => {
             let n = assert_as<&ir::SliceExpr>(n)
             if n.low != nil and n.low.op() == ir::OLITERAL and ir::int64_val(n.low) == 0 {
                 v.budget += 1
@@ -717,7 +717,7 @@ function inline_call_check(callerfn: &ir::Func, mutable call: &ir::CallExpr) -> 
             let mutable method = ir::method_expr_name(call.fun)
             if method != nil {
                 when types::reflect_sym_name(method.sym()) is {
-                    "Value.UnsafeAddr" | "Value.Pointer" | "Value.unsafe_addr" | "Value.pointer" => {
+                    "Value.UnsafeAddr", "Value.Pointer", "Value.unsafe_addr", "Value.pointer" => {
                         return (false, false)
                     }
                 }
@@ -1018,7 +1018,7 @@ export function callee_effects(mutable init: &ir::Nodes, mutable callee: ir::Nod
     loop {
         init.append(ir::take_init(callee)...)
         when callee.op() is {
-            ir::ONAME | ir::OCLOSURE | ir::OMETHEXPR => {
+            ir::ONAME, ir::OCLOSURE, ir::OMETHEXPR => {
                 return
             }
             ir::OCONVNOP => {

@@ -99,7 +99,7 @@ function indexes() {
     _ = m /* ERROR "cannot slice" */ ["foo"..<"bar"]
     _ = m["foo"]
     // ok is of type bool
-    type mybool = boolean
+    newtype mybool = boolean
     let mutable ok: mybool
     (_, ok) = m["bar"]
     _ = ok
@@ -136,7 +136,7 @@ function indexes() {
     _ = s[1<<30] // no compile-time error here
 
     // issue 4913
-    type mystring = string
+    newtype mystring = string
     let mutable ss: string
     let mutable ms: mystring
     let mutable i: integer
@@ -201,7 +201,7 @@ function struct_literals() {
     _ = T0 { 1, "foo" /* ERRORx `cannot use .* in struct literal` */, 3.4  /* ERRORx `cannot use .*\(truncated\)` */}
 
     // invalid type
-    type P = &struct {
+    newtype P = &struct {
         x: integer,
     }
     _ = P /* ERROR "invalid composite literal type" */ {}
@@ -217,12 +217,12 @@ function struct_literals() {
 }
 
 function array_literals() {
-    type A0 = [integer; 0]
+    newtype A0 = [integer; 0]
     _ = A0 {}
     _ = A0 { 0 /* ERRORx `index .* out of bounds` */}
     _ = A0 { 0 /* ERRORx `index .* out of bounds` */ : 0 }
 
-    type A1 = [integer; 10]
+    newtype A1 = [integer; 10]
     _ = A1 {}
     _ = A1 { 0, 1, 2 }
     _ = A1 { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 }
@@ -265,11 +265,11 @@ function array_literals() {
     let mutable a3 = ([integer; 5]) { 0, 1, 2, 0 /* ERROR "duplicate index" */ : 0, 3: 3, 4 }
     assert(a3.length() == 5) // somewhat arbitrary
 
-    let mutable a4 = ([complex64; 1024]) { 0, 1, 2, 1<<10-2: -1i, 1i, 400: 10, 12, 14 }
+    let mutable a4 = ([complex128; 1024]) { 0, 1, 2, 1<<10-2: -1i, 1i, 400: 10, 12, 14 }
     assert(a4.length() == 1024)
 
     // composite literal element types may be elided
-    type T = [integer]
+    newtype T = [integer]
     _ = ([T; 10]) { T::with_length(0), T::with_length(0), 5: T { 1, 2, 3 }, 7: T { 1, 2, 3 } }
     let mutable a6 = ([T; 8]) { T::with_length(0), T::with_length(0), 5: T { 1, 2, 3 }, 7: T { 1, 2, 3 } }
     assert(a6.length() == 8)
@@ -288,7 +288,7 @@ function array_literals() {
 }
 
 function slice_literals() {
-    type S0 = [integer]
+    newtype S0 = [integer]
     _ = S0::with_length(0)
     _ = S0 { 0, 1, 2 }
     _ = S0 { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 }
@@ -321,7 +321,7 @@ function slice_literals() {
     _ = S0 { s /* ERROR "cannot convert" */ : 0 }
 
     // composite literal element types may be elided
-    type T = [integer]
+    newtype T = [integer]
     _ = ([T]) { T::with_length(0), T::with_length(0), 5: T { 1, 2, 3 }, 7: T { 1, 2, 3 } }
     _ = ([[integer]]) { ([integer]) { 1, 2, 3 }, ([integer]) { 4, 5 } }
 
@@ -329,15 +329,15 @@ function slice_literals() {
     _ = ([[T]]) { ([T])::with_length(0), ([T]) { T::with_length(0) }, ([T]) { T { 1, 2, 3 } } }
 
     // issue 17954
-    type T0 = &struct { s: string }
+    newtype T0 = &struct { s: string }
     _ = ([T0]) { T0 {} }
     _ = ([T0]) { T0 { "foo" } }
 
-    type T1 = &struct { private integer }
+    newtype T1 = &struct { private integer }
     _ = ([T1])::with_length(0)
     _ = ([T1]) { T1 { 0 }, T1 { 1 }, T1 { 2 } }
 
-    type T2 = T1
+    newtype T2 = T1
     _ = ([T2])::with_length(0)
     _ = ([T2]) { T2 { 0 }, T2 { 1 }, T2 { 2 } }
 
@@ -347,13 +347,13 @@ function slice_literals() {
 
 const index2: integer = 2
 
-export type N = integer
+export newtype N = integer
 function (N).f() {}
 
 function map_literals() {
-    type M0 = {string: integer}
-    type M1 = {boolean: integer}
-    type M2 = {&integer: integer}
+    newtype M0 = {string: integer}
+    newtype M1 = {boolean: integer}
+    newtype M2 = {&integer: integer}
 
     _ = M0::new()
     _ = M0 { 1 /* ERROR "missing key" */ }
@@ -365,7 +365,7 @@ function map_literals() {
     _ = ({any: integer}) { (2 as integer): 1, (2 as int16): 1 }
     _ = ({any: integer}) { (2 as int16): 1, (2 as int16 /* ERROR "duplicate key" */ ): 1 }
 
-    type S = string
+    newtype S = string
 
     _ = ({any: integer}) { "a": 1, "a" /* ERROR "duplicate key" */ : 1 }
     _ = ({any: integer}) { "a": 1, ("a" as S): 1 }
@@ -393,7 +393,7 @@ function map_literals() {
     _ = M2 { nil: 0, &value: 1 }
 
     // composite literal element types may be elided
-    type T = [integer; 2]
+    newtype T = [integer; 2]
     _ = ({integer: T}) { 0: T { 3, 4 }, 1: T { 5, 6 } }
 
     // recursively so
@@ -418,9 +418,9 @@ function map_literals() {
     _ = ({&Point: string}) { &Point { 0, 0 }: "orig" }
 
     // issue 17954
-    type T0 = &struct { s: string }
-    type T1 = &struct { private integer }
-    type T2 = T1
+    newtype T0 = &struct { s: string }
+    newtype T1 = &struct { private integer }
+    newtype T2 = T1
 
     _ = ({T0: T2})::new()
     _ = ({T0: T2}) { T0 {}: T2 {} }
@@ -441,7 +441,7 @@ export struct T2 {}
 
 function (T2).m(_: integer) {}
 
-type mybool = boolean
+newtype mybool = boolean
 
 function type_asserts() {
     let mutable x: integer
@@ -559,7 +559,7 @@ function _calls() {
 }
 
 function issue6344() {
-    type T = [any]
+    newtype T = [any]
     let mutable x: T
     fi(x...) // ... applies also to named slices
 }

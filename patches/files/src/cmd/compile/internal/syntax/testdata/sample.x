@@ -26,7 +26,7 @@ import math /* ERROR unexpected comma */ ,
 
 // If there are multiple /*-style error comments before
 // the next token, only the last one is considered.
-type x = /* ERROR ignored */ /* ERROR literal 0 in type declaration */ 0
+newtype x = /* ERROR ignored */ /* ERROR literal 0 in type declaration */ 0
 
 // A //-style error comment matches any error position
 // on the same line.

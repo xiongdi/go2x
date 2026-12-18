@@ -14,9 +14,9 @@ function init() {
     register("Grpc3017", grpc3017)
 }
 
-export type Address_grpc3017 = integer
+export newtype Address_grpc3017 = integer
 
-export type SubConn_grpc3017 = integer
+export newtype SubConn_grpc3017 = integer
 
 struct SubConnCacheEntry_grpc3017 {
     sc: SubConn_grpc3017,

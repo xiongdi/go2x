@@ -18,7 +18,7 @@ export function string_list(args: [any]...) -> [string] {
     for arg in args {
         {
             let arg = arg
-            when arg is {
+            when arg is type {
                 [string] as arg => {
                     x = x.extend(arg)
                 }

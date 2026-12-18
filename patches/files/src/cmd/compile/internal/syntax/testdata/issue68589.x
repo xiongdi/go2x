@@ -4,4 +4,4 @@
 
 module p
 
-let mutable _ (/* ERROR unexpected keyword type */ type T)
+let mutable _ (/* ERROR unexpected keyword type */ newtype T)

@@ -170,7 +170,7 @@ function (mutable in: &Input).hash() -> boolean {
     }
     if not in.enabled() {
         when in.stack.text() is {
-            "else" | "endif" | "ifdef" | "ifndef" | "line" => {
+            "else", "endif", "ifdef", "ifndef", "line" => {
             }
             _ => {
                 return false
@@ -246,13 +246,13 @@ function (mutable in: &Input).macro_definition(name: string) -> ([string], [Toke
     if tok == '(' and in.stack.col() == prev_col + 1 {
         let mutable accept_arg = true
         args = ([string])::with_length(0)
-        label 'loop:
+        label loop_:
         loop {
             tok = in.stack.next()
             when tok is {
                 ')' => {
                     tok = in.stack.next()
-                    break 'loop
+                    break loop_
                 }
                 ',' => {
                     if accept_arg {

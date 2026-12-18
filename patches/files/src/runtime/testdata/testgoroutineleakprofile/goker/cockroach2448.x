@@ -83,7 +83,7 @@ function (mutable s: &Store_cockroach2448).process_raft() {
     loop {
         wait race {
             let e = s.multiraft.events.receive() => {
-                when e is {
+                when e is type {
                     &EventMembershipChangeCommitted_cockroach2448 as e_1 => {
                         let mutable callback = e_1.callback
                         runtime::gosched()

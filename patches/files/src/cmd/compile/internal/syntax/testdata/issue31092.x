@@ -9,7 +9,7 @@
 module p
 
 const _ /* ERROR unexpected := */ := 0
-type _ /* ERROR unexpected := */ := integer
+newtype _ /* ERROR unexpected := */ := integer
 let mutable _ /* ERROR unexpected := */ := 0
 
 const _: integer /* ERROR unexpected := */ := 0

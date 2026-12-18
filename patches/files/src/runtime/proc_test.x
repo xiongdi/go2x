@@ -923,7 +923,7 @@ export function benchmark_wakeup_parallel_syscall(mutable b: &testing::B) {
     })
 }
 
-export type Matrix = [[float]]
+export newtype Matrix = [[float]]
 
 export function benchmark_matmult(mutable b: &testing::B) {
     b.stop_timer()
@@ -1192,14 +1192,14 @@ export function test_netpoll_break(mutable t: &testing::T) {
         c.send(true)
     }() }
     c.receive()
-    label 'loop:
+    label loop_:
     loop {
         runtime::usleep(100)
         runtime::netpoll_break()
         runtime::netpoll_break()
         wait race {
             c.receive() => {
-                break 'loop
+                break loop_
             }
             _ => {
             }
@@ -1320,7 +1320,7 @@ function run_test_traces_stw(mutable t: &testing::T, run: integer, name: string,
     }
     let mutable start_log_seen: boolean = false
     let mutable stw_seen: boolean = false
-    label 'find_start:
+    label find_start:
     loop {
         let (ev, err) = br.read_event()
         if err == io::eof {
@@ -1376,7 +1376,7 @@ function run_test_traces_stw(mutable t: &testing::T, run: integer, name: string,
                 if r.name == stw_type {
                     t.logf("Found STW")
                     stw_seen = true
-                    break 'find_start
+                    break find_start
                 }
             }
         }
@@ -1401,7 +1401,7 @@ function run_test_traces_stw(mutable t: &testing::T, run: integer, name: string,
     }
     let mutable p_running: [trace::ProcID] = nil
     let mutable g_running: [trace::GoID] = nil
-    label 'find_end:
+    label find_end:
     loop {
         let (ev, err) = br.read_event()
         if err == io::eof {
@@ -1471,7 +1471,7 @@ function run_test_traces_stw(mutable t: &testing::T, run: integer, name: string,
                     t.fatalf("Log message got %s want end", log.message)
                 }
                 t.logf("Found end message")
-                break 'find_end
+                break find_end
             }
         }
     }

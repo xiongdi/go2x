@@ -16,9 +16,9 @@ var XKeywords = map[string]bool{
 	"extends": true, "extern": true, "false": true, "for": true, "function": true,
 	"if": true, "import": true, "in": true, "interface": true, "is": true,
 	"jump": true, "label": true, "let": true, "loop": true, "module": true,
-	"mutable": true, "nil": true, "not": true, "or": true, "private": true,
-	"public": true, "race": true, "return": true, "struct": true, "true": true,
-	"type": true, "wait": true, "when": true, "while": true,
+	"mutable": true, "newtype": true, "nil": true, "not": true, "or": true, "private": true,
+	"race": true, "return": true, "struct": true, "true": true, "type": true,
+	"wait": true, "when": true, "while": true,
 }
 
 // EscapeKeywords excludes contextual "in", which X accepts in member and
@@ -55,8 +55,8 @@ var BuiltinTypeMap = map[string]string{
 	"int":        "integer",
 	"rune":       "character",
 	"float64":    "float",
-	"complex64":  "complex32",
-	"complex128": "complex64",
+	"complex64":  "complex64",
+	"complex128": "complex128",
 	"error":      "Error",
 	"any":        "any",
 	"byte":       "byte",
@@ -211,25 +211,109 @@ func Snake(name string) string {
 		}
 		out.WriteRune(r)
 	}
-	text := strings.Trim(out.String(), "_")
+	raw := out.String()
+	trailingUnderscore := strings.HasSuffix(name, "_")
+	text := strings.Trim(raw, "_")
 	if text == "" {
 		return strings.ToLower(name)
+	}
+	if trailingUnderscore {
+		text += "_"
 	}
 	return replaceCgoIdent(text)
 }
 
-// replaceCgoIdent applies x-lang's cgo -> cx identifier rename while keeping
+// ReplaceCgoIdent applies x-lang's cgo -> cx identifier rename while keeping
 // the unrelated names gccgo and gcgort intact.
-func replaceCgoIdent(s string) string {
-	if !strings.Contains(s, "cgo") {
+func ReplaceCgoIdent(s string) string {
+	return replaceCgoIdent(s)
+}
+
+// replaceCgoIdent applies x-lang's cgo -> cx identifier rename (case
+// preserving: cgo/Cgo/CGO become cx/Cx/CX) while keeping the unrelated names
+// gccgo and gcgort intact.
+// ReplaceCgoIdentInString applies the cgo -> cx spelling inside string
+// literal contents without corrupting unrelated text where the letters "cgo"
+// span word boundaries (for example the token-name table "...funcgogoto...").
+// An occurrence is rewritten only when it does not follow an identifier
+// letter or digit.
+func ReplaceCgoIdentInString(s string) string {
+	if len(s) < 3 {
 		return s
 	}
-	s = strings.ReplaceAll(s, "gccgo", "\x00GCCGO\x00")
-	s = strings.ReplaceAll(s, "gcgort", "\x00GCGORT\x00")
-	s = strings.ReplaceAll(s, "cgo", "cx")
-	s = strings.ReplaceAll(s, "\x00GCCGO\x00", "gccgo")
-	s = strings.ReplaceAll(s, "\x00GCGORT\x00", "gcgort")
-	return s
+	lower := strings.ToLower(s)
+	if !strings.Contains(lower, "cgo") {
+		return s
+	}
+	var b strings.Builder
+	b.Grow(len(s))
+	for i := 0; i < len(s); {
+		if i+3 <= len(s) && lower[i:i+3] == "cgo" {
+			prevOK := true
+			if i > 0 {
+				r, _ := utf8.DecodeLastRuneInString(s[:i])
+				if unicode.IsLetter(r) || unicode.IsDigit(r) {
+					prevOK = false
+				}
+			}
+			if prevOK {
+				b.WriteByte(s[i])
+				if s[i+1] >= 'A' && s[i+1] <= 'Z' {
+					b.WriteByte('X')
+				} else {
+					b.WriteByte('x')
+				}
+				i += 3
+				continue
+			}
+		}
+		b.WriteByte(s[i])
+		i++
+	}
+	return b.String()
+}
+
+func replaceCgoIdent(s string) string {
+	if len(s) < 3 {
+		return s
+	}
+	lower := strings.ToLower(s)
+	if !strings.Contains(lower, "cgo") {
+		return s
+	}
+	var b strings.Builder
+	b.Grow(len(s))
+	for i := 0; i < len(s); {
+		if i+3 <= len(s) && lower[i:i+3] == "cgo" {
+			// Protect identifiers carrying the gccgo/gcgort names.
+			start := i
+			for start > 0 && isIdentByte(s[start-1]) {
+				start--
+			}
+			end := i + 3
+			for end < len(s) && isIdentByte(s[end]) {
+				end++
+			}
+			word := lower[start:end]
+			if !strings.Contains(word, "gccgo") && !strings.Contains(word, "gcgort") {
+				b.WriteByte(s[i])
+				if s[i+1] >= 'A' && s[i+1] <= 'Z' {
+					b.WriteByte('X')
+				} else {
+					b.WriteByte('x')
+				}
+				i += 3
+				continue
+			}
+		}
+		b.WriteByte(s[i])
+		i++
+	}
+	return b.String()
+}
+
+func isIdentByte(c byte) bool {
+	return c == '_' || c >= '0' && c <= '9' || c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z'
 }
 
 func Shouting(name string) string {
@@ -249,7 +333,7 @@ func Pascal(name string) string {
 }
 
 func TypeXName(goName string) string {
-	p := Pascal(goName)
+	p := replaceCgoIdent(Pascal(goName))
 	if FirstRuneIsUpper(goName) {
 		if v, ok := ReservedTypeNames[p]; ok {
 			p = v
@@ -258,12 +342,27 @@ func TypeXName(goName string) string {
 	return SafeIdent(p)
 }
 
-// SafeDeclIdent renames package-level declarations whose X name would shadow
-// a predeclared X/Go type name (for example Go func Bool -> bool, which makes
-// ``-> boolean`` resolve the function instead of the builtin type). x-lang's
-// convention for these collisions is a "_val" suffix.
-func SafeDeclIdent(name string) string {
+// IsXPredeclaredTypeName reports whether name refers to a predeclared X type
+// (canonical or Go spelling). Package-level declarations whose X name matches
+// one of these shadow the type in declarations such as `-> float`.
+func IsXPredeclaredTypeName(name string) bool {
 	if BuiltinTypeNames[name] || name == "Error" || name == "comparable" || name == "unit" {
+		return true
+	}
+	for _, v := range BuiltinTypeMap {
+		if v == name {
+			return true
+		}
+	}
+	return false
+}
+
+// SafeDeclIdent renames package-level declarations whose X name would shadow
+// a predeclared X/Go type name (for example Go func Bool -> bool, or Go func
+// Float -> float, which makes `-> float` resolve the function instead of the
+// builtin type). x-lang's convention for these collisions is a "_val" suffix.
+func SafeDeclIdent(name string) string {
+	if IsXPredeclaredTypeName(name) {
 		return name + "_val"
 	}
 	return name
@@ -272,7 +371,7 @@ func SafeDeclIdent(name string) string {
 // SafeImportAlias returns an explicit X import alias when the natural Go
 // package name collides with an X keyword or predeclared type name.
 func SafeImportAlias(name string) string {
-	if EscapeKeywords[name] || BuiltinTypeNames[name] || name == "Error" {
+	if EscapeKeywords[name] || IsXPredeclaredTypeName(name) {
 		return name + "_val"
 	}
 	return name
@@ -322,7 +421,14 @@ func SnakeKind(kind, goName string) string {
 	case "const":
 		return SafeIdent(Shouting(goName))
 	case "method", "field":
-		return Snake(goName)
+		n := Snake(goName)
+		if n == "" {
+			return "_"
+		}
+		if n[0] >= '0' && n[0] <= '9' {
+			return "_" + n
+		}
+		return n
 	default:
 		n := SafeIdent(Snake(goName))
 		if kind == "func" || kind == "var" {
@@ -332,7 +438,8 @@ func SnakeKind(kind, goName string) string {
 	}
 }
 
-// UniqueNames allocates unique names in a namespace by appending _1, _2, ...
+// UniqueNames allocates unique names in a namespace using the established
+// x-lang collision suffix: _inner for the first collision, then _inner_2, ...
 type UniqueNames struct {
 	Used map[string]bool
 }
@@ -354,11 +461,16 @@ func (u *UniqueNames) Fresh(desired string) string {
 		u.Used[desired] = true
 		return desired
 	}
-	i := 1
-	for u.Used[fmt.Sprintf("%s_%d", desired, i)] {
+	cand := desired + "_inner"
+	if !u.Used[cand] {
+		u.Used[cand] = true
+		return cand
+	}
+	i := 2
+	for u.Used[fmt.Sprintf("%s_inner_%d", desired, i)] {
 		i++
 	}
-	name := fmt.Sprintf("%s_%d", desired, i)
+	name := fmt.Sprintf("%s_inner_%d", desired, i)
 	u.Used[name] = true
 	return name
 }

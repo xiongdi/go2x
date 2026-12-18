@@ -29,7 +29,7 @@ extern function _<P: B>()
 extern function _<P: B<P>>()
 
 // type instantiations
-type _ = T<integer>
+newtype _ = T<integer>
 
 // in expressions
 let mutable _ = T<integer> {}
@@ -45,7 +45,7 @@ interface _ {
 
 interface _ {
     ~integer | ~float | ~string
-    ~complex64
+    ~complex128
     private function underlying(underlying: underlying) -> underlying
 }
 
@@ -73,7 +73,7 @@ interface _ {
 }
 
 // generic method
-export type List<E: any> = [E]
+export newtype List<E: any> = [E]
 
 export function (l: List<E>).map<F: any>(m: (E) -> F) -> (r: List<F>) {
     for x in l {
@@ -95,7 +95,7 @@ function _<E: any, F: any>(l: List<E>) -> List<F> {
 
 // disallowed type parameters
 
-type _ = function /* ERROR function type must have no type parameters */ <P: any>(P) -> unit
+newtype _ = function /* ERROR function type must have no type parameters */ <P: any>(P) -> unit
 interface _ {
     private function m /* ERROR interface method must have no type parameters */ <P: any>(P)
 }

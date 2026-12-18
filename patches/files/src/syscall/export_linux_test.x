@@ -7,13 +7,13 @@ module syscall
 
 import unsafe
 
-//x:linkname raw_syscall_no_error syscall.RawSyscallNoError
+//x:linkname raw_syscall_no_error_inner syscall.RawSyscallNoError
 export let raw_syscall_no_error = raw_syscall_no_error_inner
 
 //x:linkname force_clone3 syscall.ForceClone3
 export let force_clone3 = &force_clone3_inner
 
-//x:linkname prlimit syscall.Prlimit
+//x:linkname prlimit_inner syscall.Prlimit
 export let prlimit = prlimit_inner
 
 export const SYS_GETEUID_TEST = SYS_GETEUID_inner

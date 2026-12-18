@@ -113,7 +113,7 @@ function run_built_test_prog_err(mutable t: &testing::T, exe: string, name: stri
             let (_, ok) = try_as<&exec::ExitError>(err)
             if ok {
                 t.logf("%v: %v", cmd, err)
-            } else if errors::is(err, exec::err_wait_delay) {
+            } else if errors::is_(err, exec::err_wait_delay) {
                 t.fatalf("%v: %v: output pipes not closed after waiting %v", cmd, err, cmd.wait_delay)
             } else {
                 t.fatalf("%v failed to start: %v", cmd, err)
@@ -704,7 +704,7 @@ export function test_panic_race(mutable t: &testing::T) {
     // So run the program in a loop and only fail the test if we
     // get the wrong output ten times in a row.
     const TRIES = 10
-    label 'retry:
+    label retry:
     let mutable i = 0
     while i < TRIES {
         let (got, err) = testenv::clean_cmd_env(exec::command(exe, "PanicRace")).combined_output()
@@ -722,7 +722,7 @@ export function test_panic_race(mutable t: &testing::T) {
             if not bytes::contains(got, want as [byte]) {
                 t.logf("did not find expected string %q", want)
                 i += 1
-                continue 'retry
+                continue retry
             }
         }
         return
@@ -745,7 +745,7 @@ export function test_bad_traceback(mutable t: &testing::T) {
 
 export function test_time_pprof(mutable t: &testing::T) {
     when runtime::GOOS is {
-        "aix" | "darwin" | "illumos" | "openbsd" | "solaris" => {
+        "aix", "darwin", "illumos", "openbsd", "solaris" => {
             t.skipf("skipping on %s because nanotime calls libc", runtime::GOOS)
         }
     }
@@ -780,7 +780,7 @@ export function test_abort(mutable t: &testing::T) {
     }
     let mutable want = "PC="
     when runtime::GOARCH is {
-        "386" | "amd64" => {
+        "386", "amd64" => {
             when runtime::GOOS is {
                 "plan9" => {
                     want = "sys: breakpoint"
@@ -946,14 +946,14 @@ export function test_crash_while_tracing(mutable t: &testing::T) {
     let mutable seen: boolean = false
     let mutable n_sync = 0
     let mutable i = 1
-    label 'loop:
+    label loop_:
     loop {
         let (ev, err) = r.read_event()
         if err != nil {
             if err != io::eof {
                 t.logf("error at event %d: %v", i, err)
             }
-            break 'loop
+            break loop_
         }
         when ev.kind() is {
             traceparse::EVENT_SYNC => {

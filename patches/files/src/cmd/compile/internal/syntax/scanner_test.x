@@ -74,7 +74,7 @@ export function test_scanner(mutable t: &testing::T) {
             continue
         }
         when s.tok is {
-            NAME | LITERAL => {
+            NAME, LITERAL => {
                 fmt::printf("%s:%d:%d: %s => %s\n", filename, s.line, s.col, s.tok, s.lit)
             }
             OPERATOR => {
@@ -117,14 +117,14 @@ export function test_embedded_tokens(mutable t: &testing::T) {
                     t.errorf("%s: got %s; want semicolon", src, got.lit)
                 }
             }
-            NAME | LITERAL => {
+            NAME, LITERAL => {
                 if got.lit != want.src {
                     t.errorf("%s: got lit %q; want %q", src, got.lit, want.src)
                     continue
                 }
                 nlsemi = true
             }
-            OPERATOR | ASSIGN_OP | INC_OP => {
+            OPERATOR, ASSIGN_OP, INC_OP => {
                 if got.op != want.op {
                     t.errorf("%s: got op %s; want %s", src, got.op, want.op)
                     continue
@@ -135,7 +135,7 @@ export function test_embedded_tokens(mutable t: &testing::T) {
                 }
                 nlsemi = want.tok == INC_OP
             }
-            RPAREN | RBRACK | RBRACE | BREAK_inner | CONTINUE_inner | FALLTHROUGH_inner | RETURN => {
+            RPAREN, RBRACK, RBRACE, BREAK_inner, CONTINUE_inner, FALLTHROUGH_inner, RETURN => {
                 nlsemi = true
             }
         }
@@ -969,7 +969,7 @@ export function test_numbers(mutable t: &testing::T) {
             }
             let mutable lit: string = ""
             when s.tok is {
-                NAME | LITERAL => {
+                NAME, LITERAL => {
                     lit = s.lit
                 }
                 DOT => {

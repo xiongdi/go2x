@@ -60,7 +60,7 @@ func TestTranslateFeatures(t *testing.T) {
 	for _, want := range []string{
 		"module features\n",
 		"export struct Node {",
-		"export function (mutable n: &Node).next() -> &Node {",
+		"export function (n: &Node).next() -> &Node {",
 		"function max_val<T: integer | string>",
 	} {
 		if !strings.Contains(text, want) {
@@ -248,6 +248,266 @@ func TestTranslateImportedScalarZeroAndAltStdlibName(t *testing.T) {
 	}
 }
 
+func TestTranslateImportedValueCollisionNames(t *testing.T) {
+	src := t.TempDir()
+	writeTestFile(t, filepath.Join(src, "go.mod"), "module example.com/app\n\ngo 1.24\n")
+	writeTestFile(t, filepath.Join(src, "app.go"), "package app\n\nimport (\n\t\"flags\"\n\t\"rtty\"\n)\n\nfunc F() bool {\n\t_ = rtty.Type\n\treturn flags.Bool(true)\n}\n")
+	xroot := t.TempDir()
+	writeTestFile(t, filepath.Join(xroot, "src", "rtty", "rtty.x"), "module rtty\n\nexport let mutable type_val: integer\n")
+	writeTestFile(t, filepath.Join(xroot, "src", "flags", "flags.x"), "module flags\n\nexport function bool_val(b: boolean) -> boolean {\n\treturn b\n}\n")
+	dst := t.TempDir()
+	if _, err := TranslateWithOptions(src, dst, Options{XRoot: xroot}); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(dst, "app.x"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	for _, want := range []string{"rtty::type_val", "flags::bool_val(true)"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("app.x missing %q:\n%s", want, text)
+		}
+	}
+}
+
+func TestTranslateBlankTopFuncsAndTypedConstBitClear(t *testing.T) {
+	src := t.TempDir()
+	writeTestFile(t, filepath.Join(src, "go.mod"), "module example.com/app\n\ngo 1.24\n")
+	writeTestFile(t, filepath.Join(src, "app.go"), "package app\n\nconst M uint32 = 0xfeedface\n\nfunc _() {\n\tvar x [1]struct{}\n\t_ = x[0]\n}\n\nfunc _() {\n\tvar x [1]struct{}\n\t_ = x[0]\n}\n\nfunc F() uint32 { return M &^ 1 }\n\ntype Mode uint32\n\nfunc G(m Mode) Mode {\n\tm &^= 0222\n\treturn m\n}\n")
+	dst := t.TempDir()
+	if _, err := Translate(src, dst, "", nil, false); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(dst, "app.x"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	if strings.Count(text, "function unused_") != 2 {
+		t.Errorf("want two unique blank top-level function names:\n%s", text)
+	}
+	if !strings.Contains(text, "M & ~(1 as uint32)") {
+		t.Errorf("typed const bit-clear did not cast mask operand to uint32:\n%s", text)
+	}
+	if !strings.Contains(text, "m &= ~(0222 as Mode)") {
+		t.Errorf("named-type bit-clear assignment did not cast mask operand:\n%s", text)
+	}
+}
+
+func TestTranslateImportedNamedTypeBitClear(t *testing.T) {
+	src := t.TempDir()
+	writeTestFile(t, filepath.Join(src, "go.mod"), "module example.com/app\n\ngo 1.24\n")
+	writeTestFile(t, filepath.Join(src, "stat", "mode.go"), "package stat\n\ntype FileMode uint32\n\nconst ReadOnly FileMode = 0444\n")
+	writeTestFile(t, filepath.Join(src, "app.go"), "package app\n\nimport \"example.com/app/stat\"\n\nfunc Clear(m *stat.FileMode) {\n\t*m &^= 0222\n\t*m &= 0777\n}\n")
+	dst := t.TempDir()
+	if _, err := Translate(src, dst, "", nil, false); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(dst, "app.x"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	if !strings.Contains(text, "~((0222) as stat::FileMode)") && !strings.Contains(text, "~(0222 as stat::FileMode)") {
+		t.Errorf("imported named-type bit-clear did not cast mask operand:\n%s", text)
+	}
+}
+
+func TestTranslateRangeSeqThroughLocalFunctionResultOwner(t *testing.T) {
+	src := t.TempDir()
+	writeTestFile(t, filepath.Join(src, "go.mod"), "module example.com/rangeowner\n\ngo 1.24\n")
+	writeTestFile(t, filepath.Join(src, "inspector", "cursor.go"), "package inspector\n\nimport \"iter\"\n\ntype Cursor struct{}\n\nfunc (Cursor) Preorder() iter.Seq[Cursor] { return nil }\n")
+	writeTestFile(t, filepath.Join(src, "modernize", "next.go"), "package modernize\n\nimport (\n\t\"iter\"\n\t\"example.com/rangeowner/inspector\"\n)\n\nfunc next() iter.Seq[inspector.Cursor] { return nil }\n")
+	writeTestFile(t, filepath.Join(src, "modernize", "use.go"), "package modernize\n\nfunc use() {\n\tfor c := range next() {\n\t\tfor d := range c.Preorder() {\n\t\t\t_ = d\n\t\t}\n\t}\n}\n")
+	dst := t.TempDir()
+	if _, err := Translate(src, dst, "", nil, false); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(dst, "modernize", "use.x"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	if !strings.Contains(text, "for d in c.preorder()") {
+		t.Errorf("range over returned iter.Seq was not lowered as iterator loop:\n%s", text)
+	}
+	if strings.Contains(text, "0..<c.preorder") {
+		t.Errorf("range over returned iter.Seq was lowered to integer index loop:\n%s", text)
+	}
+}
+
+func TestTranslateDefinedTypeOverNamedStructPromotion(t *testing.T) {
+	src := t.TempDir()
+	writeTestFile(t, filepath.Join(src, "go.mod"), "module example.com/app\n\ngo 1.24\n")
+	writeTestFile(t, filepath.Join(src, "bio", "bio.go"), "package bio\n\ntype Inner struct{}\n\nfunc (Inner) Read(p []byte) (int, error) { return 0, nil }\n\ntype Reader struct {\n\t*Inner\n}\n")
+	writeTestFile(t, filepath.Join(src, "load", "load.go"), "package load\n\nimport \"example.com/app/bio\"\n\ntype xBiobuf bio.Reader\n\nfunc (f *xBiobuf) Run(p []byte) (int, error) {\n\treturn f.Read(p)\n}\n")
+	dst := t.TempDir()
+	if _, err := Translate(src, dst, "", nil, false); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(dst, "load", "load.x"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	if !strings.Contains(text, "f.inner.read(p)") {
+		t.Errorf("defined type over named struct did not forward promoted method through embedded field:\n%s", text)
+	}
+}
+
+func TestTranslateCapturedForLoopVariablePerIteration(t *testing.T) {
+	src := t.TempDir()
+	writeTestFile(t, filepath.Join(src, "go.mod"), "module example.com/loopvar\n\ngo 1.24\n")
+	writeTestFile(t, filepath.Join(src, "app.go"), "package app\n\nfunc F() int {\n\tf := func() int { return 0 }\n\tfor i := 0; i < 3; i++ {\n\t\tf = func() int { return i }\n\t}\n\treturn f()\n}\n")
+	dst := t.TempDir()
+	if _, err := Translate(src, dst, "", nil, false); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(dst, "app.x"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	for _, want := range []string{"let mutable i_iter_0 = i", "return i_iter_0", "i_next_0 += 1", "i = i_next_0"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("app.x missing %q for captured loop variable:\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "i_iter_0 += 1") {
+		t.Errorf("loop post mutated closure-captured iteration variable:\n%s", text)
+	}
+}
+
+func TestTranslateAmbiguousEmbeddedMethodsOmitted(t *testing.T) {
+	src := t.TempDir()
+	writeTestFile(t, filepath.Join(src, "go.mod"), "module example.com/ambiguous\n\ngo 1.24\n")
+	writeTestFile(t, filepath.Join(src, "oslike", "file.go"), `package oslike
+
+type file struct{}
+
+func (f *file) Read(p []byte) (int, error) { return 0, nil }
+func (f *file) WriteTo(w any) (int64, error) { return 0, nil }
+
+type noWriteTo struct{}
+
+func (noWriteTo) WriteTo(w any) (int64, error) { return 0, nil }
+
+type fileWithoutWriteTo struct {
+	noWriteTo
+	*file
+}
+`)
+	dst := t.TempDir()
+	if _, err := Translate(src, dst, "", nil, false); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(dst, "oslike", "file.x"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	if strings.Contains(text, "FileWithoutWriteTo).write_to(") {
+		t.Errorf("ambiguous embedded WriteTo wrapper was emitted:\n%s", text)
+	}
+	if !strings.Contains(text, "FileWithoutWriteTo).read(") {
+		t.Errorf("unambiguous embedded Read wrapper missing:\n%s", text)
+	}
+}
+
+func TestTranslateMethodExpressions(t *testing.T) {
+	src := t.TempDir()
+	writeTestFile(t, filepath.Join(src, "go.mod"), "module example.com/methodexpr\n\ngo 1.24\n")
+	writeTestFile(t, filepath.Join(src, "app.go"), `package app
+
+type Limit int
+
+func (l Limit) neg() Limit { return -l }
+
+type pointer struct {
+	value int
+}
+
+func (p *pointer) reset() { p.value = 0 }
+
+var valueMethod = Limit.neg
+var pointerMethod = (*pointer).reset
+`)
+	dst := t.TempDir()
+	if _, err := Translate(src, dst, "", nil, false); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(dst, "app.x"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	if !strings.Contains(text, "Limit::neg") {
+		t.Errorf("value method expression not emitted as static type path:\n%s", text)
+	}
+	if !strings.Contains(text, "(&Pointer)::reset") {
+		t.Errorf("pointer method expression not emitted as static type path:\n%s", text)
+	}
+	if strings.Contains(text, "Limit.neg") || strings.Contains(text, "(*Pointer).reset") {
+		t.Errorf("method expression emitted as value selector:\n%s", text)
+	}
+}
+
+func TestTranslateEmbeddedExternalUnexportedMemberSkipped(t *testing.T) {
+	src := t.TempDir()
+	writeTestFile(t, filepath.Join(src, "go.mod"), "module example.com/embedvis\n\ngo 1.24\n")
+	writeTestFile(t, filepath.Join(src, "ext", "client.go"), `package ext
+
+type Client struct {
+	name string
+}
+
+func (c *Client) hidden() string { return c.name }
+`)
+	writeTestFile(t, filepath.Join(src, "app", "app.go"), `package app
+
+import "example.com/embedvis/ext"
+
+type base struct {
+	name string
+}
+
+func (b *base) hidden() string { return b.name }
+
+type client struct {
+	*ext.Client
+	*base
+}
+
+func (c *client) ReadName() string { return c.name }
+func (c *client) ReadHidden() string { return c.hidden() }
+`)
+	dst := t.TempDir()
+	if _, err := Translate(src, dst, "", nil, false); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(dst, "app", "app.x"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	if !strings.Contains(text, "c.base.name") {
+		t.Errorf("selector did not resolve same-package embedded field:\n%s", text)
+	}
+	if strings.Contains(text, "c.client.name") {
+		t.Errorf("selector resolved inaccessible external embedded field:\n%s", text)
+	}
+	if !strings.Contains(text, "base.hidden()") {
+		t.Errorf("wrapper did not forward same-package embedded method:\n%s", text)
+	}
+	if !strings.Contains(text, "c.hidden()") {
+		t.Errorf("call did not use promoted wrapper for same-package embedded method:\n%s", text)
+	}
+	if strings.Contains(text, "client.hidden()") {
+		t.Errorf("call resolved inaccessible external embedded method:\n%s", text)
+	}
+}
+
 func TestTranslateElidedPointerLiteral(t *testing.T) {
 	src := t.TempDir()
 	writeTestFile(t, filepath.Join(src, "go.mod"), "module example.com/app\n\ngo 1.24\n")
@@ -317,6 +577,313 @@ func TestTranslateTreePaths(t *testing.T) {
 	for _, rel := range []string{"x/helper/helper.x", "xfmt/formatter.x", "app/main.x", "x.mod"} {
 		if _, err := os.Stat(filepath.Join(dst, filepath.FromSlash(rel))); err != nil {
 			t.Errorf("missing %s: %v", rel, err)
+		}
+	}
+}
+
+func TestTranslateReadabilitySyntax(t *testing.T) {
+	src := t.TempDir()
+	writeTestFile(t, filepath.Join(src, "go.mod"), "module example.com/readable\n\ngo 1.24\n")
+	writeTestFile(t, filepath.Join(src, "app.go"), `package readable
+
+type Age int
+
+type Years = Age
+
+const (
+	Zero = iota
+	One
+)
+
+type node struct {
+	next *node
+}
+
+func (n *node) Next() *node {
+	n.next = &node{}
+	return n.next
+}
+
+func (n *node) Reset() {
+	n = nil
+}
+
+func classify(v any) string {
+	switch x := v.(type) {
+	case int:
+		return "int"
+	case string, []byte:
+		return "s"
+	case bool:
+		_ = x
+		return "bool"
+	default:
+		_ = x
+		return "other"
+	}
+}
+
+func values(n int) string {
+	switch n {
+	case 1, 2, 3:
+		return "small"
+	default:
+		return "big"
+	}
+}
+
+func labels() int {
+	total := 0
+outer:
+	for i := 0; i < 3; i++ {
+		for j := 0; j < 3; j++ {
+			if j == 1 {
+				continue outer
+			}
+			if i == 2 {
+				goto done
+			}
+			total += i + j
+		}
+	}
+done:
+	return total
+}
+
+func slices(s []int) []int {
+	return s[1 : len(s)-1]
+}
+
+func containers() ([]int, map[string]int) {
+	a := make([]int, 0)
+	b := []int{1, 2}
+	c := map[string]int{"x": 1}
+	d := make(map[string]int)
+	_ = d
+	return append(a, b...), c
+}
+
+func launch(ch chan int) {
+	go func() {
+		ch <- 1
+	}()
+}
+
+func modify(a int, b int) int {
+	a++
+	return a + b
+}
+
+func complexTypes(x complex64, y complex128) (complex64, complex128) {
+	return x, y
+}
+
+func publicUse() int {
+	public := 1
+	return public
+}
+
+func allocate(u *node) (*node, *node) {
+	return new(node), new(*u)
+}
+
+func bounded(s []int) []int {
+	for i := range 3 {
+		_ = s[i:2:3]
+	}
+	return s
+}
+
+type embedded struct {
+	n int
+}
+
+func (e *embedded) double() int {
+	return e.n * 2
+}
+
+type wrapper struct {
+	embedded
+}
+
+func (w *wrapper) calc() int {
+	return w.double()
+}
+`)
+	dst := t.TempDir()
+	if _, err := Translate(src, dst, "", nil, false); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(dst, "app.x"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := strings.ReplaceAll(string(data), "\r\n", "\n")
+	for _, want := range []string{
+		"export newtype Age = integer",
+		"export alias Years = Age",
+		"when v is type {",
+		"string, [byte] => {",
+		"boolean as x => {",
+		"1, 2, 3 => {",
+		"label outer:",
+		"continue outer",
+		"label done:",
+		"jump done",
+		"s[1..<s.length() - 1]",
+		"[integer]::with_length(0)",
+		"[integer] { 1, 2 }",
+		`{string: integer} { "x": 1 }`,
+		"{string: integer}::new()",
+		"concurrently {\n",
+		"ch.send(1)",
+		"(n: &Node).next()",
+		"(mutable n: &Node).reset()",
+		"modify(mutable a: integer, b: integer)",
+		"complex64",
+		"complex128",
+		"let public = 1",
+		"&Node {}",
+		"new(*u)",
+		"for i in 0..<3",
+		"s[i..<2].with_max_capacity(3)",
+		"const ZERO = 0",
+		"const ONE = 1",
+		"export embedded: Embedded",
+		"w.double()",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("app.x missing %q:\n%s", want, text)
+		}
+	}
+	for _, bad := range []string{
+		"label '",
+		"continue '",
+		"jump '",
+		"when v is {",
+		"complex32",
+		"iota",
+		"w.embedded.double()",
+		"([integer])",
+		"({string: integer})",
+		"concurrently { function()",
+		"(1 | 2)",
+		"&(&u)",
+	} {
+		if strings.Contains(text, bad) {
+			t.Errorf("app.x still contains %q:\n%s", bad, text)
+		}
+	}
+}
+
+func TestTranslateFloatingDirectives(t *testing.T) {
+	src := t.TempDir()
+	writeTestFile(t, filepath.Join(src, "go.mod"), "module example.com/linknames\n\ngo 1.24\n")
+	writeTestFile(t, filepath.Join(src, "app.go"), `package linknames
+
+import "unsafe"
+
+//go:cgo_export_static main
+
+//go:linkname _cgo_init _cgo_init
+//go:linkname _cgo_yield _cgo_yield
+
+var (
+	_cgo_init  unsafe.Pointer
+	_cgo_yield unsafe.Pointer
+)
+
+// doc comment
+//go:linkname iscgo runtime.iscgo
+var iscgo bool
+
+func f() {
+	//go:linkname fake runtime.fake
+}
+`)
+	dst := t.TempDir()
+	if _, err := Translate(src, dst, "", nil, false); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(dst, "app.x"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := strings.ReplaceAll(string(data), "\r\n", "\n")
+	for _, want := range []string{
+		"//x:cx_export_static main",
+		"//x:linkname cx_init _cx_init",
+		"//x:linkname cx_yield _cx_yield",
+		"//x:linkname iscx runtime.iscx",
+	} {
+		if got := strings.Count(text, want); got != 1 {
+			t.Errorf("app.x contains %q %d times, want 1:\n%s", want, got, text)
+		}
+	}
+	if strings.Contains(text, "fake") {
+		t.Errorf("app.x leaked function-body directive:\n%s", text)
+	}
+}
+
+func TestTranslatePromotedMethodFieldCollisionConsistent(t *testing.T) {
+	src := t.TempDir()
+	writeTestFile(t, filepath.Join(src, "go.mod"), "module example.com/promofield\n\ngo 1.24\n")
+	writeTestFile(t, filepath.Join(src, "app.go"), "package app\n\ntype Inner struct{}\n\nfunc (Inner) Elem() int { return 0 }\n\ntype Outer struct {\n\tInner\n\tElem int\n}\n\nfunc Use(o Outer) int {\n\to.Elem = 1\n\treturn o.Elem\n}\n")
+	dst := t.TempDir()
+	if _, err := Translate(src, dst, "", nil, false); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(dst, "app.x"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	for _, want := range []string{"export elem_field: integer", "o.elem_field = 1", "return o.elem_field"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("app.x missing %q:\n%s", want, text)
+		}
+	}
+}
+
+func TestTranslateEmbedDirectiveFilePatterns(t *testing.T) {
+	src := t.TempDir()
+	writeTestFile(t, filepath.Join(src, "go.mod"), "module example.com/assets\n\ngo 1.24\n")
+	writeTestFile(t, filepath.Join(src, "app.go"), "package assets\n\nimport _ \"embed\"\n\n//go:embed doc.go other/*.go plain.txt\nvar assets string\n")
+	dst := t.TempDir()
+	if _, err := Translate(src, dst, "", nil, false); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(dst, "app.x"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	if !strings.Contains(text, "//x:embed doc.x other/*.x plain.txt") {
+		t.Errorf("embed directive did not rewrite .go patterns to .x:\n%s", text)
+	}
+}
+
+func TestTranslateUnderscoreLiteralKeyAndCgoString(t *testing.T) {
+	src := t.TempDir()
+	writeTestFile(t, filepath.Join(src, "go.mod"), "module example.com/keys\n\ngo 1.24\n")
+	writeTestFile(t, filepath.Join(src, "p.go"), "package p\n\nconst pragma = \"go:cgo_unsafe_args\"\nconst table = \"forfuncgogoto\"\n\ntype T struct{ _32bit int }\n\nfunc Use() T {\n\treturn T{_32bit: 1}\n}\n")
+	dst := t.TempDir()
+	if _, err := Translate(src, dst, "", nil, false); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(dst, "p.x"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := strings.ReplaceAll(string(data), "\r\n", "\n")
+	for _, want := range []string{
+		"struct T {\n    _32bit: integer,\n}",
+		"T { _32bit: 1 }",
+		`"go:cx_unsafe_args"`,
+		`"forfuncgogoto"`,
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("p.x missing %q:\n%s", want, text)
 		}
 	}
 }

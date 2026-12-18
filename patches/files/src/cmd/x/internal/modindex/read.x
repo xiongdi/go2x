@@ -103,7 +103,7 @@ export function get_package(mutable modroot: string, mutable pkgdir: string) -> 
     if err == nil {
         return (mi.package(rel_path(pkgdir, modroot)), nil)
     }
-    if not errors::is(err, err_not_from_module_cache) {
+    if not errors::is_(err, err_not_from_module_cache) {
         return (nil, err)
     }
     if cfg::build_context.compiler == "gccgo" and str::has_file_path_prefix(modroot, cfg::goroo_tsrc) {
@@ -343,7 +343,7 @@ export function (rp: &IndexPackage).import(mutable bctxt: build::Context, mode: 
     p.dir = filepath::join(rp.modroot, rp.dir)
     let mutable pkgerr: Error = nil
     when ctxt.compiler is {
-        "gccgo" | "gc" => {
+        "gccgo", "gc" => {
         }
         _ => {
             pkgerr = fmt::errorf("import %q: unknown compiler %q", p.dir, ctxt.compiler)
@@ -394,7 +394,7 @@ export function (rp: &IndexPackage).import(mutable bctxt: build::Context, mode: 
         }
     }
     if rp.error != nil {
-        if errors::is(rp.error, err_cannot_find_package) and ctxt.compiler == "gccgo" and p.goroot {
+        if errors::is_(rp.error, err_cannot_find_package) and ctxt.compiler == "gccgo" and p.goroot {
             return (p, nil)
         }
         return (p, rp.error)
@@ -481,9 +481,9 @@ export function (rp: &IndexPackage).import(mutable bctxt: build::Context, mode: 
             continue
         }
         when ext is {
-            ".go" | ".x" => {
+            ".go", ".x" => {
             }
-            ".S" | ".sx" => {
+            ".S", ".sx" => {
                 sfiles = sfiles.appending(name)
                 continue
             }
@@ -641,7 +641,7 @@ export function is_standard_package(goroot_: string, compiler: string, path: str
         if err == nil {
             let (has_go, err) = pkg.is_go_dir()
             return err == nil and has_go
-        } else if errors::is(err, err_not_indexed) {
+        } else if errors::is_(err, err_not_indexed) {
             return goroot::is_standard_package(fsys::read_dir, goroot_, compiler, path)
         }
     }
@@ -679,7 +679,7 @@ export function (rp: &IndexPackage).scan_dir(tags: {string: boolean}) -> (mutabl
     let imports_ = ({string: boolean})::new()
     let test_imports = ({string: boolean})::new()
     let mutable num_files = 0
-    label 'files:
+    label files:
     for sf in rp.source_files {
         let name = sf.name()
         if strings::has_prefix(name, "_") or strings::has_prefix(name, ".") or (not strings::has_suffix(name, ".go") and not strings::has_suffix(name, ".x")) or not imports::match_file(name, tags) {
@@ -688,7 +688,7 @@ export function (rp: &IndexPackage).scan_dir(tags: {string: boolean}) -> (mutabl
         let imps = sf.imports()
         for imp in imps {
             if imp.path == "C" and not tags["cx"] and not tags["*"] {
-                continue 'files
+                continue files
             }
         }
         if not should_build(sf, tags) {

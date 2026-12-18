@@ -39,7 +39,7 @@ function issue8799b(mutable x: integer, mutable ok: boolean) {
 }
 
 function issue9182() {
-    type Point = C /* ERROR "undefined" */ ::Point
+    newtype Point = C /* ERROR "undefined" */ ::Point
     // no error for composite literal based on unknown type
     _ = Point { x: 1, y: 2 }
 }
@@ -186,7 +186,7 @@ function issue14229() {
 function issue15755() {
     // from issue
     let mutable i: any
-    type b = boolean
+    newtype b = boolean
     let (mutable x, mutable y): b = assert_as<b>(i)
     _ = x == y
 
@@ -202,8 +202,8 @@ function issue20358() {
     let mutable F: C /* ERROR "undefined" */ ::F
     let mutable A: C /* ERROR "undefined" */ ::A
     let mutable S: C /* ERROR "undefined" */ ::S
-    type T = C /* ERROR "undefined" */ ::T
-    type P = C /* ERROR "undefined" */ ::P
+    newtype T = C /* ERROR "undefined" */ ::T
+    newtype P = C /* ERROR "undefined" */ ::P
 
     // these variables must be "used" even though
     // the LHS expressions/types below in which
@@ -248,7 +248,7 @@ function f(_: integer) {} // for issue24026
 // Test that we don't report a "missing return statement" error
 // (due to incorrect context when type-checking interfaces).
 function issue24140(mutable x: any) -> integer {
-    when x is {
+    when x is type {
         any => {
             return 0
         }
@@ -290,17 +290,17 @@ struct notE {}
 // Test that method declarations don't introduce artificial cycles
 // (issue #26124).
 export const CC: TT = 1
-export type TT = integer
+export newtype TT = integer
 export extern function (TT).MM() -> [TT; CC]
 
 // Reduced test case from issue #26124.
 const preloadLimit: LNumber = 128
-export type LNumber = float
+export newtype LNumber = float
 extern function (LNumber).assertFunction() -> &LFunction
 export struct LFunction {
     export GFunction: LGFunction,
 }
-export type LGFunction = (&LState) -> unit
+export newtype LGFunction = (&LState) -> unit
 export struct LState {
     reg: &registry,
 }

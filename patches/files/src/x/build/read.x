@@ -122,7 +122,7 @@ function (mutable r: &ImportReader).peek_byte(skip_space: boolean) -> byte {
     while r.err == nil and not r.eof {
         if skip_space {
             when c is {
-                ' ' | '\f' | '\t' | '\r' | '\n' | ';' => {
+                ' ', '\f', '\t', '\r', '\n', ';' => {
                     c = r.read_byte()
                     continue
                 }

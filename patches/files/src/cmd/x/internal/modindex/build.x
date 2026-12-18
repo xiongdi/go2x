@@ -105,19 +105,19 @@ function file_list_for_ext(mutable p: &build::Package, ext: string) -> &[string]
         ".c" => {
             return &p.c_files
         }
-        ".cc" | ".cpp" | ".cxx" => {
+        ".cc", ".cpp", ".cxx" => {
             return &p.cxx_files
         }
         ".m" => {
             return &p.m_files
         }
-        ".h" | ".hh" | ".hpp" | ".hxx" => {
+        ".h", ".hh", ".hpp", ".hxx" => {
             return &p.h_files
         }
-        ".f" | ".F" | ".for" | ".f90" => {
+        ".f", ".F", ".for", ".f90" => {
             return &p.f_files
         }
-        ".s" | ".S" | ".sx" => {
+        ".s", ".S", ".sx" => {
             return &p.s_files
         }
         ".swig" => {
@@ -301,7 +301,7 @@ function parse_file_header(content: [byte]) -> ([byte], [byte], boolean, Error) 
     let mutable p = content
     let mutable ended = false
     let mutable in_slash_star = false
-    label 'lines:
+    label lines:
     while p.length() > 0 {
         let mutable line = p
         {
@@ -315,7 +315,7 @@ function parse_file_header(content: [byte]) -> ([byte], [byte], boolean, Error) 
         line = bytes::trim_space(line)
         if line.length() == 0 and not ended {
             end = content.length() - p.length()
-            continue 'lines
+            continue lines
         }
         if not bytes::has_prefix(line, b_slash_slash) {
             ended = true
@@ -329,7 +329,7 @@ function parse_file_header(content: [byte]) -> ([byte], [byte], boolean, Error) 
         if not in_slash_star and (bytes::equal(line, binary_only_comment) or bytes::equal(line, x_binary_only_comment)) {
             saw_binary_only = true
         }
-        label 'comments:
+        label comments:
         while line.length() > 0 {
             if in_slash_star {
                 {
@@ -337,20 +337,20 @@ function parse_file_header(content: [byte]) -> ([byte], [byte], boolean, Error) 
                     if i >= 0 {
                         in_slash_star = false
                         line = bytes::trim_space(line[i + b_star_slash.length()..])
-                        continue 'comments
+                        continue comments
                     }
                 }
-                continue 'lines
+                continue lines
             }
             if bytes::has_prefix(line, b_slash_slash) {
-                continue 'lines
+                continue lines
             }
             if bytes::has_prefix(line, b_slash_star) {
                 in_slash_star = true
                 line = bytes::trim_space(line[b_slash_star.length()..])
-                continue 'comments
+                continue comments
             }
-            break 'lines
+            break lines
         }
     }
     return (content[..<end], go_build, saw_binary_only, nil)
@@ -408,7 +408,7 @@ function (mutable ctxt: &Context).save_cx(filename: string, mutable di: &build::
             args[i] = arg
         }
         when verb is {
-            "CFLAGS" | "CPPFLAGS" | "CXXFLAGS" | "FFLAGS" | "LDFLAGS" => {
+            "CFLAGS", "CPPFLAGS", "CXXFLAGS", "FFLAGS", "LDFLAGS" => {
                 ctxt.make_paths_absolute(args, di.dir)
             }
         }

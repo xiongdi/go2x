@@ -113,10 +113,10 @@ const CALLBACK_LAST_VCH = 2
 // Only implemented on windows/386, which is the only
 // arch that loads TLS when calling getg(). Others
 // use a dedicated register.
-extern function sig_fetch_g_safe() -> &G_inner
+extern function sig_fetch_g_safe() -> &G
 
 //x:linkname sig_fetch_g runtime.sigFetchG
-function sig_fetch_g() -> &G_inner {
+function sig_fetch_g() -> &G {
     if GOARCH == "386" {
         return sig_fetch_g_safe()
     }
@@ -137,7 +137,7 @@ function sigtrampgo(mutable ep: &windows::ExceptionPointers, kind: integer) -> i
     if gp != gp.m.g0 and gp.stack.lo != 0 and sys::get_caller_sp() < gp.stack.lo {
         throw("exception dispatched below goroutine stack bottom")
     }
-    let mutable fn: (&windows::ExceptionRecord, &windows::Context, &G_inner) -> int32 = nil
+    let mutable fn: (&windows::ExceptionRecord, &windows::Context, &G) -> int32 = nil
     when kind is {
         CALLBACK_VEH => {
             fn = exceptionhandler
@@ -178,7 +178,7 @@ function sigtrampgo(mutable ep: &windows::ExceptionPointers, kind: integer) -> i
 // This is nosplit to avoid growing the stack until we've checked for
 // _EXCEPTION_BREAKPOINT, which is raised by abort() if we overflow the g0 stack.
 //x:nosplit
-function exceptionhandler(info: &windows::ExceptionRecord, mutable r: &windows::Context, mutable gp: &G_inner) -> int32 {
+function exceptionhandler(info: &windows::ExceptionRecord, mutable r: &windows::Context, mutable gp: &G) -> int32 {
     if not isgoexception(info, r) {
         return windows::EXCEPTION_CONTINUE_SEARCH
     }
@@ -228,7 +228,7 @@ function sehhandler(_: &windows::ExceptionRecord, _: uint64, _: &windows::Contex
 // if exceptionhandler did the same earlier.
 // It is nosplit for the same reason as exceptionhandler.
 //x:nosplit
-function firstcontinuehandler(info: &windows::ExceptionRecord, r: &windows::Context, gp: &G_inner) -> int32 {
+function firstcontinuehandler(info: &windows::ExceptionRecord, r: &windows::Context, gp: &G) -> int32 {
     if not isgoexception(info, r) {
         return windows::EXCEPTION_CONTINUE_SEARCH
     }
@@ -239,7 +239,7 @@ function firstcontinuehandler(info: &windows::ExceptionRecord, r: &windows::Cont
 // current exception. lastcontinuehandler will print crash info and exit.
 // It is nosplit for the same reason as exceptionhandler.
 //x:nosplit
-function lastcontinuehandler(info: &windows::ExceptionRecord, mutable r: &windows::Context, gp: &G_inner) -> int32 {
+function lastcontinuehandler(info: &windows::ExceptionRecord, mutable r: &windows::Context, gp: &G) -> int32 {
     if islibrary or isarchive {
         return windows::EXCEPTION_CONTINUE_SEARCH
     }
@@ -252,7 +252,7 @@ function lastcontinuehandler(info: &windows::ExceptionRecord, mutable r: &window
 
 // Always called on g0. gp is the G where the exception occurred.
 //x:nosplit
-function winthrow(info: &windows::ExceptionRecord, mutable r: &windows::Context, mutable gp: &G_inner) {
+function winthrow(info: &windows::ExceptionRecord, mutable r: &windows::Context, mutable gp: &G) {
     let mutable g0 = getg_inner()
     if panicking.load() != 0 {
         exit(2)
@@ -261,8 +261,8 @@ function winthrow(info: &windows::ExceptionRecord, mutable r: &windows::Context,
     g0.stack.lo = 0
     g0.stackguard0 = g0.stack.lo + STACK_GUARD
     g0.stackguard1 = g0.stackguard0
-    print("Exception ", info.exception_code as hex, " ", info.exception_information[0] as hex, " ", info.exception_information[1] as hex, " ", r.pc_inner() as hex, "\n")
-    print("PC=", r.pc_inner() as hex, "\n")
+    print("Exception ", info.exception_code as Hex, " ", info.exception_information[0] as Hex, " ", info.exception_information[1] as Hex, " ", r.pc_inner() as Hex, "\n")
+    print("PC=", r.pc_inner() as Hex, "\n")
     if g0.m.incx and gp == g0.m.g0 and g0.m.curg != nil {
         if iscx {
             print("signal arrived during external code execution\n")
@@ -290,7 +290,7 @@ function sigpanic() {
         throw("unexpected signal during runtime execution")
     }
     when gp.sig is {
-        windows::EXCEPTION_ACCESS_VIOLATION | windows::EXCEPTION_IN_PAGE_ERROR => {
+        windows::EXCEPTION_ACCESS_VIOLATION, windows::EXCEPTION_IN_PAGE_ERROR => {
             if gp.sigcode1 < 0x1000 {
                 panicmem()
             }
@@ -298,9 +298,9 @@ function sigpanic() {
                 panicmem_addr(gp.sigcode1)
             }
             if in_user_arena_chunk(gp.sigcode1) {
-                print("accessed data from freed user arena ", gp.sigcode1 as hex, "\n")
+                print("accessed data from freed user arena ", gp.sigcode1 as Hex, "\n")
             } else {
-                print("unexpected fault address ", gp.sigcode1 as hex, "\n")
+                print("unexpected fault address ", gp.sigcode1 as Hex, "\n")
             }
             throw("fault")
         }
@@ -310,7 +310,7 @@ function sigpanic() {
         windows::EXCEPTION_INT_OVERFLOW => {
             panicoverflow()
         }
-        windows::EXCEPTION_FLT_DENORMAL_OPERAND | windows::EXCEPTION_FLT_DIVIDE_BY_ZERO | windows::EXCEPTION_FLT_INEXACT_RESULT | windows::EXCEPTION_FLT_OVERFLOW | windows::EXCEPTION_FLT_UNDERFLOW => {
+        windows::EXCEPTION_FLT_DENORMAL_OPERAND, windows::EXCEPTION_FLT_DIVIDE_BY_ZERO, windows::EXCEPTION_FLT_INEXACT_RESULT, windows::EXCEPTION_FLT_OVERFLOW, windows::EXCEPTION_FLT_UNDERFLOW => {
             panicfloat()
         }
     }

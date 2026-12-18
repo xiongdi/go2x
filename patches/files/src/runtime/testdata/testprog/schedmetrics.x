@@ -165,7 +165,7 @@ export function sched_metrics() {
         let (mutable pr, mutable pw, mutable err) = pipe()
         if err != nil {
             when runtime::GOOS is {
-                "js" | "wasip1" => {
+                "js", "wasip1" => {
                     logf("creating pipe: %v", err)
                     return
                 }

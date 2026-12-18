@@ -15,7 +15,7 @@ module p
 // crash 1
 interface Nt1<_> extends G /* ERROR "undefined" */ {}
 
-type Ph1<E: Nt1<E>, G: (D /* ERROR "undefined" */)> = S /* ERROR "undefined" */
+newtype Ph1<E: Nt1<E>, G: (D /* ERROR "undefined" */)> = S /* ERROR "undefined" */
 
 extern function (mutable self_recv: &Ph1<E, E /* ERROR "redeclared" */>).h(_: D /* ERROR "undefined" */)
 
@@ -25,7 +25,7 @@ extern function (mutable self_recv: &Ph1<E, E /* ERROR "redeclared" */>).h(_: D 
 // func t2[T Numeric2](s[]T){0 /* ERROR "not a type */ []{s /* ERROR cannot index" */ [0][0]}}
 
 // crash 3
-type T3 /* ERROR "invalid recursive type" */ = &interface { T3::p }
+newtype T3 /* ERROR "invalid recursive type" */ = &interface { T3::p }
 
 // crash 4
 export interface Numeric4 extends T4 /* ERROR "not a type" */ {}
@@ -71,12 +71,12 @@ function y15() {
     let mutable a /* ERROR "declared and not used" */: interface { private function p() } = G15<string> {}
 }
 
-export type G15<X> = S /* ERROR "undefined" */
+export newtype G15<X> = S /* ERROR "undefined" */
 
 extern function (mutable self_recv: G15 /* ERRORx `generic type .* without instantiation` */).p()
 
 // crash 16
-export type Foo16<T> = R16 /* ERROR "not a type" */
+export newtype Foo16<T> = R16 /* ERROR "not a type" */
 
 function r16<T>() -> Foo16<Foo16<T>> {
     panic(0)
@@ -96,10 +96,10 @@ export function f17<T: Z17>(_: T) {
 }
 
 // crash 18
-type O18<T> = [(_: O18<[_ /* ERROR "cannot use _" */]>) -> unit]
+newtype O18<T> = [(_: O18<[_ /* ERROR "cannot use _" */]>) -> unit]
 
 // crash 19
-export type Z19 /* ERROR "invalid recursive type: Z19 refers to itself" */ = [[integer; ([Z19])::with_length(0)[0][0]]]
+export newtype Z19 /* ERROR "invalid recursive type: Z19 refers to itself" */ = [[integer; ([Z19])::with_length(0)[0][0]]]
 
 // crash 20
 export interface Z20 /* ERROR "invalid recursive type" */ extends Z20 {}
@@ -116,14 +116,14 @@ export function f21<T: Z21>() {
 }
 
 // crash 24
-export type T24<P> = P // ERROR "cannot use a type parameter as RHS in type declaration"
+export newtype T24<P> = P // ERROR "cannot use a type parameter as RHS in type declaration"
 
 function (mutable r: T24<P>).m() {
     T24 /* ERROR "without instantiation" */ .m()
 }
 
 // crash 25
-export type T25<A> = integer
+export newtype T25<A> = integer
 
 function (mutable t: T25<A>).m1() {
 }

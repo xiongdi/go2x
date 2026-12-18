@@ -2,6 +2,7 @@ package emitter
 
 import (
 	"fmt"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -41,7 +42,13 @@ func (e *Emitter) emitStmt(st *xast.Node, scope *Scope, fc *FuncCtx, ind int) {
 	case "EmptyStmt":
 		return
 	case "BlockStmt":
-		sc := NewScope(scope)
+		parent := scope
+		if st.Get("x_fallthrough") == true && scope != nil && scope.Parent != nil {
+			// A fallthrough clause body runs in the next case clause's own
+			// scope; it must not see declarations from the preceding clause.
+			parent = scope.Parent
+		}
+		sc := NewScope(parent)
 		lines := e.emitBlock(st, sc, fc, ind+1, false)
 		e.emitLine(ind, "{")
 		e.out = append(e.out, lines...)
@@ -126,10 +133,10 @@ func (e *Emitter) emitStmt(st *xast.Node, scope *Scope, fc *FuncCtx, ind int) {
 						childFC.Mutated = e.functionMutatedNames("", ft, body)
 					}
 					childScope := NewScope(scope)
-					e.emitLine(ind, "concurrently { function() {")
+					e.emitLine(ind, "concurrently {")
 					lines := e.emitBlock(body, childScope, childFC, ind+1, false)
 					e.out = append(e.out, lines...)
-					e.emitLine(ind, "}() }")
+					e.emitLine(ind, "}")
 					return
 				}
 			}
@@ -142,7 +149,7 @@ func (e *Emitter) emitStmt(st *xast.Node, scope *Scope, fc *FuncCtx, ind int) {
 		label := st.Node("label")
 		lbl := ""
 		if label != nil && xast.Kind(label) == "Ident" {
-			lbl = " '" + naming.SafeIdent(naming.Snake(label.Str("name")))
+			lbl = " " + naming.SafeIdent(naming.Snake(label.Str("name")))
 		}
 		if tok == "break" {
 			e.emitLine(ind, "break"+lbl)
@@ -163,8 +170,20 @@ func (e *Emitter) emitStmt(st *xast.Node, scope *Scope, fc *FuncCtx, ind int) {
 			} else if len(fc.Loops) > 0 {
 				targetLoop = fc.Loops[len(fc.Loops)-1]
 			}
-			if targetLoop != nil && targetLoop.Post != nil {
-				e.emitSimpleStmt(targetLoop.Post, targetLoop.Scope, fc, ind)
+			if targetLoop != nil {
+				for _, prep := range targetLoop.PostPrep {
+					e.emitLine(ind, prep)
+				}
+				if targetLoop.Post != nil {
+					postScope := targetLoop.PostScope
+					if postScope == nil {
+						postScope = targetLoop.Scope
+					}
+					e.emitSimpleStmt(targetLoop.Post, postScope, fc, ind)
+				}
+				for _, syn := range targetLoop.PostSync {
+					e.emitLine(ind, syn)
+				}
 			}
 			e.emitLine(ind, "continue"+lbl)
 		} else if tok == "goto" {
@@ -187,7 +206,7 @@ func (e *Emitter) emitStmt(st *xast.Node, scope *Scope, fc *FuncCtx, ind int) {
 			e.emitRange(target, scope, fc, ind, nm)
 			return
 		}
-		e.emitLine(ind, "label '"+nm+":")
+		e.emitLine(ind, "label "+nm+":")
 		e.emitStmt(target, scope, fc, ind)
 		return
 	}
@@ -311,7 +330,7 @@ func (e *Emitter) emitFor(st *xast.Node, scope *Scope, fc *FuncCtx, ind int, lab
 	post := st.Node("post")
 	body := st.Node("body")
 	if label != "" && init == nil {
-		e.emitLine(ind, "label '"+label+":")
+		e.emitLine(ind, "label "+label+":")
 	}
 	if init == nil && cond == nil && post == nil {
 		e.emitLine(ind, "loop {")
@@ -324,11 +343,12 @@ func (e *Emitter) emitFor(st *xast.Node, scope *Scope, fc *FuncCtx, ind int, lab
 		return
 	}
 	if init == nil {
-		condS := "true"
-		if cond != nil {
-			condS = e.emitExpr(cond, scope, ind)
+		if cond == nil {
+			e.emitLine(ind, "loop {")
+		} else {
+			condS := e.emitExpr(cond, scope, ind)
+			e.emitLine(ind, "while "+condS+" {")
 		}
-		e.emitLine(ind, "while "+condS+" {")
 		sc := NewScope(scope)
 		lp := &LoopInfo{Label: label, Post: post, Scope: sc}
 		fc.Loops = append(fc.Loops, lp)
@@ -345,43 +365,183 @@ func (e *Emitter) emitFor(st *xast.Node, scope *Scope, fc *FuncCtx, ind int, lab
 		e.emitLine(ind, "}")
 		return
 	}
-	e.emitLine(ind, "{")
+	// A labeled for loop with an init statement is emitted in the flattened
+	// form `label x: <init>; while ...` so the X parser re-attaches the init
+	// statement to the loop as its init (the label then labels the ForStmt
+	// directly, making `continue x` and jumps to x valid). Unlabeled loops use
+	// an ordinary scoping block.
 	sc := NewScope(scope)
-	e.emitSimpleStmt(init, sc, fc, ind+1)
-	if label != "" {
-		e.emitLine(ind+1, "label '"+label+":")
+	capturedLoopVars := e.loopCapturedInitVars(init, cond, post, body)
+	for _, goName := range capturedLoopVars {
+		if fc.Mutated != nil {
+			fc.Mutated[goName] = true
+		}
 	}
-	lp := &LoopInfo{Label: label, Post: post, Scope: sc}
+	loopInd := ind
+	wrapBlock := label == ""
+	if wrapBlock {
+		e.emitLine(ind, "{")
+		loopInd = ind + 1
+		e.emitSimpleStmt(init, sc, fc, loopInd)
+	} else {
+		e.emitLine(ind, "label "+label+":")
+		e.emitSimpleStmt(init, sc, fc, ind)
+	}
+	bodySc := sc
+	postSc := sc
+	var copyLines []string
+	var postPrep []string
+	var syncLines []string
+	for _, goName := range capturedLoopVars {
+		b := sc.Lookup(goName)
+		if b == nil {
+			continue
+		}
+		outerX := b.XName
+		innerX := fc.Uniq.Fresh(fmt.Sprintf("%s_iter_%d", outerX, e.loopIterSeq))
+		nextX := fc.Uniq.Fresh(fmt.Sprintf("%s_next_%d", outerX, e.loopIterSeq))
+		e.loopIterSeq++
+		if bodySc == sc {
+			bodySc = NewScope(sc)
+		}
+		if postSc == sc {
+			postSc = NewScope(bodySc)
+		}
+		ib := newBinding(b.GoName, innerX, b.TypeNode)
+		ib.Mutable = true
+		bodySc.Define(ib)
+		nb := newBinding(b.GoName, nextX, b.TypeNode)
+		nb.Mutable = true
+		postSc.Define(nb)
+		copyLines = append(copyLines, "let mutable "+innerX+" = "+outerX)
+		postPrep = append(postPrep, "let mutable "+nextX+" = "+innerX)
+		syncLines = append(syncLines, outerX+" = "+nextX)
+	}
+	lp := &LoopInfo{Label: label, Post: post, PostPrep: postPrep, PostSync: syncLines, Scope: bodySc, PostScope: postSc}
 	fc.Loops = append(fc.Loops, lp)
 	if cond != nil {
-		condS := e.emitExpr(cond, sc, ind+1)
-		e.emitLine(ind+1, "while "+condS+" {")
-		localSc := NewScope(sc)
+		condS := e.emitExpr(cond, sc, loopInd)
+		e.emitLine(loopInd, "while "+condS+" {")
+		localSc := NewScope(bodySc)
 		saved := e.out
 		e.out = nil
-		e.emitBlockList(body, localSc, fc, ind+2)
+		for _, cl := range copyLines {
+			e.emitLine(loopInd+1, cl)
+		}
+		e.emitBlockList(body, localSc, fc, loopInd+1)
+		for _, prep := range postPrep {
+			e.emitLine(loopInd+1, prep)
+		}
 		if post != nil {
-			e.emitSimpleStmt(post, sc, fc, ind+2)
+			e.emitSimpleStmt(post, postSc, fc, loopInd+1)
+		}
+		for _, syn := range syncLines {
+			e.emitLine(loopInd+1, syn)
 		}
 		lines := e.out
 		e.out = saved
 		e.out = append(e.out, lines...)
-		e.emitLine(ind+1, "}")
+		e.emitLine(loopInd, "}")
 	} else {
-		e.emitLine(ind+1, "loop {")
+		e.emitLine(loopInd, "loop {")
 		saved := e.out
 		e.out = nil
-		e.emitBlockList(body, sc, fc, ind+2)
+		for _, cl := range copyLines {
+			e.emitLine(loopInd+1, cl)
+		}
+		localSc := NewScope(bodySc)
+		e.emitBlockList(body, localSc, fc, loopInd+1)
+		for _, prep := range postPrep {
+			e.emitLine(loopInd+1, prep)
+		}
 		if post != nil {
-			e.emitSimpleStmt(post, sc, fc, ind+2)
+			e.emitSimpleStmt(post, postSc, fc, loopInd+1)
+		}
+		for _, syn := range syncLines {
+			e.emitLine(loopInd+1, syn)
 		}
 		lines := e.out
 		e.out = saved
 		e.out = append(e.out, lines...)
-		e.emitLine(ind+1, "}")
+		e.emitLine(loopInd, "}")
 	}
 	fc.Loops = fc.Loops[:len(fc.Loops)-1]
-	e.emitLine(ind, "}")
+	if wrapBlock {
+		e.emitLine(ind, "}")
+	}
+}
+
+// loopCapturedInitVars returns loop variables declared by a classic for
+// init statement that are referenced inside a function literal in the loop.
+// Go 1.22 gives each iteration a fresh loop variable; when closures capture
+// one, the emitter must copy the outer loop state into a per-iteration inner
+// binding to preserve those semantics.
+func (e *Emitter) loopCapturedInitVars(init, cond, post, body *xast.Node) []string {
+	var names []string
+	seen := map[string]bool{}
+	add := func(n string) {
+		if n != "" && n != "_" && !seen[n] {
+			seen[n] = true
+			names = append(names, n)
+		}
+	}
+	if init != nil {
+		switch xast.Kind(init) {
+		case "AssignStmt":
+			if xast.TokStr(init, "tok") == ":=" {
+				for _, lhs := range init.List("lhs") {
+					lhs = unwrapParen(lhs)
+					if xast.Kind(lhs) == "Ident" {
+						add(lhs.Str("name"))
+					}
+				}
+			}
+		case "DeclStmt":
+			if d := init.Node("decl"); d != nil {
+				for _, sp := range d.List("specs") {
+					if xast.Kind(sp) == "ValueSpec" {
+						for _, nm := range sp.List("names") {
+							add(nm.Str("name"))
+						}
+					}
+				}
+			}
+		}
+	}
+	var out []string
+	for _, name := range names {
+		if identUsedUnderFuncLit(cond, name, false) || identUsedUnderFuncLit(post, name, false) || identUsedUnderFuncLit(body, name, false) {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
+func identUsedUnderFuncLit(n *xast.Node, name string, inLit bool) bool {
+	if n == nil {
+		return false
+	}
+	if xast.Kind(n) == "FuncLit" {
+		inLit = true
+	}
+	if inLit && xast.Kind(n) == "Ident" && n.Str("name") == name {
+		return true
+	}
+	for _, v := range n.M {
+		switch t := v.(type) {
+		case *xast.Node:
+			if identUsedUnderFuncLit(t, name, inLit) {
+				return true
+			}
+		case []*xast.Node:
+			for _, it := range t {
+				if identUsedUnderFuncLit(it, name, inLit) {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }
 
 func (e *Emitter) emitBlockList(body *xast.Node, scope *Scope, fc *FuncCtx, ind int) {
@@ -412,7 +572,7 @@ func (e *Emitter) emitSimpleStmt(st *xast.Node, scope *Scope, fc *FuncCtx, ind i
 
 func (e *Emitter) emitRange(st *xast.Node, scope *Scope, fc *FuncCtx, ind int, label string) {
 	if label != "" {
-		e.emitLine(ind, "label '"+label+":")
+		e.emitLine(ind, "label "+label+":")
 	}
 	key := st.Node("key")
 	val := st.Node("value")
@@ -558,19 +718,30 @@ func (e *Emitter) emitRange(st *xast.Node, scope *Scope, fc *FuncCtx, ind int, l
 		}
 	} else if kindClass == "map" {
 		mapS := e.emitReceiver(x, scope, ind)
+		valuesCollide := e.rangeTypeHasMember(tx, scope, "values")
+		keysCollide := e.rangeTypeHasMember(tx, scope, "keys")
 		if val != nil && vgo != "_" {
 			if key != nil && kgo != "_" {
 				kname = bindRangeVar(key, keyType)
 				vname = bindRangeVar(val, elemType)
 				header = fmt.Sprintf("for (%s, %s) in %s", kname, vname, mapS)
+			} else if valuesCollide {
+				vname = bindRangeVar(val, elemType)
+				header = fmt.Sprintf("for (_, %s) in %s", vname, mapS)
 			} else {
 				vname = bindRangeVar(val, elemType)
 				header = "for " + vname + " in " + mapS + ".values()"
 			}
 		} else {
-			if key != nil {
+			if key != nil && kgo != "_" {
 				kname = bindRangeVar(key, keyType)
-				header = "for " + kname + " in " + mapS + ".keys()"
+				if keysCollide {
+					header = fmt.Sprintf("for (%s, _) in %s", kname, mapS)
+				} else {
+					header = "for " + kname + " in " + mapS + ".keys()"
+				}
+			} else if keysCollide {
+				header = "for (_, _) in " + mapS
 			} else {
 				header = "for _ in " + mapS + ".keys()"
 			}
@@ -742,6 +913,42 @@ func (e *Emitter) iterSeqType(tx *xast.Node, scope *Scope) (string, *xast.Node, 
 		if e.isIterSeqSelector(n, "Seq2") {
 			return "seq2", nil, nil, true
 		}
+	case "FuncType":
+		// Go 1.23 range-over-func: func(yield func() bool),
+		// func(yield func(T) bool) or func(yield func(K, V) bool).
+		paramsField := n.Node("params")
+		if paramsField == nil {
+			return "", nil, nil, false
+		}
+		pl := paramsField.List("list")
+		if len(pl) != 1 {
+			return "", nil, nil, false
+		}
+		cb := unwrapParen(pl[0].Node("type"))
+		if xast.Kind(cb) != "FuncType" {
+			return "", nil, nil, false
+		}
+		var elems []*xast.Node
+		if cpf := cb.Node("params"); cpf != nil {
+			for _, f := range cpf.List("list") {
+				typ := f.Node("type")
+				n := len(f.List("names"))
+				if n == 0 {
+					n = 1
+				}
+				for i := 0; i < n; i++ {
+					elems = append(elems, typ)
+				}
+			}
+		}
+		switch len(elems) {
+		case 0:
+			return "seq", nil, nil, true
+		case 1:
+			return "seq", elems[0], nil, true
+		case 2:
+			return "seq2", elems[1], elems[0], true
+		}
 	case "Ident":
 		if ti := e.resolveTypeInfo(n, scope); ti != nil && (ti.Kind == "alias" || ti.Kind == "other") && ti.TypeNode != nil && ti.TypeNode != n {
 			e.markTypeNodeOwner(ti.TypeNode, ti.Owner)
@@ -874,6 +1081,41 @@ func unwrapRangeConstraint(c *xast.Node) *xast.Node {
 	return n
 }
 
+// rangeTypeHasMember reports whether the map expression's named type declares
+// (or promotes) a user method with the given X name. In that case emitting
+// the builtin .values()/.keys() pseudo-method would call the user method
+// instead, so the emitter falls back to tuple range syntax.
+func (e *Emitter) rangeTypeHasMember(tx *xast.Node, scope *Scope, xname string) bool {
+	if tx == nil || xname == "" {
+		return false
+	}
+	seen := map[*packages.TypeInfo]bool{}
+	var check func(ti *packages.TypeInfo) bool
+	check = func(ti *packages.TypeInfo) bool {
+		if ti == nil || seen[ti] {
+			return false
+		}
+		seen[ti] = true
+		for _, mi := range ti.Methods {
+			if mi != nil && mi.XName == xname {
+				return true
+			}
+		}
+		return false
+	}
+	if ti := e.resolveTypeInfo(tx, scope); check(ti) {
+		return true
+	}
+	n := unwrapParen(tx)
+	for xast.Kind(n) == "StarExpr" {
+		n = unwrapParen(n.Node("x"))
+	}
+	if ti := e.resolveTypeInfo(n, scope); check(ti) {
+		return true
+	}
+	return false
+}
+
 func (e *Emitter) classifyRangeType(x, tx *xast.Node, scope *Scope) (string, *xast.Node, *xast.Node) {
 	if tx != nil {
 		if kind, elem, key, ok := e.iterSeqType(tx, scope); ok {
@@ -945,6 +1187,14 @@ func (e *Emitter) classifyRangeType(x, tx *xast.Node, scope *Scope) (string, *xa
 		}
 		return "integer", nil, INT_TYPE
 	}
+	if xast.Kind(x) == "Ident" {
+		nm := x.Str("name")
+		if scope == nil || scope.Lookup(nm) == nil {
+			if _, ok := packages.ComputePackageConstInts(e.Pkg)[nm]; ok {
+				return "integer", nil, INT_TYPE
+			}
+		}
+	}
 	if xast.Kind(x) == "SelectorExpr" {
 		xid := x.Node("x")
 		sel := x.Node("sel")
@@ -990,7 +1240,7 @@ func (e *Emitter) switchClauseBodies(clauses []*xast.Node) [][]*xast.Node {
 			tail := b[:len(b)-1]
 			if i+1 < len(clauses) {
 				nxt := resolved[i+1]
-				block := xast.New(map[string]any{"lbrace": 0, "list": append([]*xast.Node{}, nxt...), "rbrace": 0})
+				block := xast.New(map[string]any{"lbrace": 0, "list": append([]*xast.Node{}, nxt...), "rbrace": 0, "x_fallthrough": true})
 				res := append([]*xast.Node{}, tail...)
 				res = append(res, block)
 				resolved[i] = res
@@ -1036,7 +1286,7 @@ func (e *Emitter) emitWhen(tag, body *xast.Node, scope *Scope, fc *FuncCtx, ind 
 				}
 				ps[i] = pat
 			}
-			patS = strings.Join(ps, " | ")
+			patS = strings.Join(ps, ", ")
 		}
 		e.emitLine(ind+1, patS+" => {")
 		saved := e.out
@@ -1093,7 +1343,7 @@ func (e *Emitter) emitTypeSwitchInner(assign, body *xast.Node, scope *Scope, fc 
 		unsupported("cannot parse type switch guard")
 	}
 	xS := e.emitExpr(xExpr, scope, ind)
-	e.emitLine(ind, "when "+xS+" is {")
+	e.emitLine(ind, "when "+xS+" is type {")
 	bindXName := ""
 	if bindGo != "" && bindGo != "_" {
 		bindXName = fc.Uniq.Fresh(naming.SafeIdent(naming.Snake(bindGo)))
@@ -1138,7 +1388,7 @@ func (e *Emitter) emitTypeSwitchInner(assign, body *xast.Node, scope *Scope, fc 
 					}
 				}
 			}
-			patS := strings.Join(patStrs, " | ")
+			patS := strings.Join(patStrs, ", ")
 			armUsesBind := false
 			if bindGo != "" && bindGo != "_" {
 				armUsesBind = e.nodeUsesIdent(cl.Get("body"), bindGo)
@@ -1193,6 +1443,18 @@ func (e *Emitter) emitSelect(st *xast.Node, scope *Scope, fc *FuncCtx, ind int) 
 	e.emitLine(ind, "}")
 }
 
+func (e *Emitter) inferChanElemType(chanExpr *xast.Node, scope *Scope) *xast.Node {
+	t := e.inferType(chanExpr, scope, nil)
+	if t == nil {
+		return nil
+	}
+	u, _ := e.resolveUnderlyingTypeNode(t, scope)
+	if u == nil || xast.Kind(u) != "ChanType" {
+		return nil
+	}
+	return u.Node("value")
+}
+
 func (e *Emitter) selectCommHead(comm *xast.Node, scope *Scope, fc *FuncCtx, ind int) string {
 	k := xast.Kind(comm)
 	if k == "SendStmt" {
@@ -1223,8 +1485,9 @@ func (e *Emitter) selectCommHead(comm *xast.Node, scope *Scope, fc *FuncCtx, ind
 		}
 		if recvChan != "" {
 			tok := xast.TokStr(comm, "tok")
+			elemType := e.inferChanElemType(rhs[0].Node("x"), scope)
 			parts := make([]string, 0, len(lhs))
-			for _, el := range lhs {
+			for i, el := range lhs {
 				if xast.Kind(el) != "Ident" {
 					parts = append(parts, e.emitExpr(el, scope, ind))
 					continue
@@ -1234,7 +1497,13 @@ func (e *Emitter) selectCommHead(comm *xast.Node, scope *Scope, fc *FuncCtx, ind
 					parts = append(parts, "_")
 				} else if tok == ":=" {
 					xn := fc.Uniq.Fresh(naming.SafeIdent(naming.Snake(goName)))
-					b := newBinding(goName, xn, nil)
+					var bt *xast.Node
+					if i == 0 {
+						bt = elemType
+					} else if i == 1 {
+						bt = BOOL_TYPE
+					}
+					b := newBinding(goName, xn, bt)
 					b.Mutable = e.isMutated(fc, goName)
 					scope.Define(b)
 					parts = append(parts, e.mutablePrefix(fc, goName)+xn)
@@ -1290,6 +1559,7 @@ func (e *Emitter) emitLocalTypeInfo(sp *xast.Node, scope *Scope, fc *FuncCtx) *p
 		GoName:     goName,
 		XName:      xname,
 		Exported:   false,
+		Local:      true,
 		Spec:       sp,
 		TypeNode:   tnode,
 		TypeParams: packages.TypeParamsList(sp),
@@ -1308,7 +1578,19 @@ func (e *Emitter) emitLocalTypeInfo(sp *xast.Node, scope *Scope, fc *FuncCtx) *p
 				fields = fl.List("list")
 			}
 		}
-		funiq := naming.NewUniqueNames(nil)
+		conflicts := map[string]bool{}
+		if e.Pkg != nil {
+			for k := range e.Pkg.FieldConflictNames(goName) {
+				conflicts[k] = true
+			}
+			for k := range e.Pkg.PromotedEmbeddedMethodNames(ti) {
+				conflicts[k] = true
+			}
+		}
+		for _, m := range ti.MethodList {
+			conflicts[m.XName] = true
+		}
+		funiq := naming.NewUniqueNames(conflicts)
 		for _, f := range fields {
 			names := f.List("names")
 			typ := f.Node("type")
@@ -1322,17 +1604,22 @@ func (e *Emitter) emitLocalTypeInfo(sp *xast.Node, scope *Scope, fc *FuncCtx) *p
 				if base == "" {
 					base = "Embedded"
 				}
-				xn := naming.Pascal(base)
-				if sti, ok := scope.Types[base].(*packages.TypeInfo); ok && sti != nil && sti.XName != "" {
-					xn = sti.XName
+				xn := naming.SnakeKind("field", base)
+				if conflicts[xn] {
+					xn += "_field"
 				}
+				xn = funiq.Fresh(xn)
 				fi := &packages.FieldInfo{GoName: base, XName: xn, TypeNode: typ, Embedded: true, Tag: tag, Exported: naming.FirstRuneIsUpper(base), Owner: e.Pkg}
 				ti.Fields = append(ti.Fields, fi)
 				ti.FieldByGo[base] = fi
 			} else {
 				for _, nm := range names {
 					goName := nm.Str("name")
-					xn := funiq.Fresh(naming.SnakeKind("field", goName))
+					desired := naming.SnakeKind("field", goName)
+					if conflicts[desired] {
+						desired += "_field"
+					}
+					xn := funiq.Fresh(desired)
 					fi := &packages.FieldInfo{GoName: goName, XName: xn, TypeNode: typ, Tag: tag, Exported: naming.FirstRuneIsUpper(goName), Owner: e.Pkg}
 					ti.Fields = append(ti.Fields, fi)
 					ti.FieldByGo[goName] = fi
@@ -1399,13 +1686,125 @@ func (e *Emitter) emitLocalTypeInfo(sp *xast.Node, scope *Scope, fc *FuncCtx) *p
 	return ti
 }
 
+func hasEmbeddedField(ti *packages.TypeInfo) bool {
+	if ti == nil {
+		return false
+	}
+	for _, fi := range ti.Fields {
+		if fi != nil && fi.Embedded {
+			return true
+		}
+	}
+	return false
+}
+
+func (e *Emitter) emitStructTypeDecl(ti *packages.TypeInfo, tpScope *Scope, tpClause string, ind int, exported bool, emitWrappers bool) {
+	prefix := ""
+	if exported {
+		prefix = "export "
+	}
+	e.emitLine(ind, prefix+"struct "+ti.XName+tpClause+" {")
+	for _, fi := range ti.Fields {
+		if fi.Embedded {
+			ts := e.emitType(fi.TypeNode, tpScope, false)
+			// Embedded fields are emitted as named fields so promoted
+			// members can be forwarded explicitly. They must be accessible
+			// from other packages even when the Go embedded type is
+			// unexported, because Go permits accessing promoted exported
+			// members of an unexported embedded type.
+			kw := "private "
+			if fi.Exported || ind == 0 {
+				kw = "export "
+			}
+			tag := ""
+			if fi.Tag != "" {
+				tag = " " + fi.Tag
+			}
+			if e.embeddedFieldNeedsNamed(ti, fi, tpScope) {
+				e.emitLine(ind+1, kw+fi.XName+": "+ts+tag+",")
+			} else {
+				e.emitLine(ind+1, kw+ts+tag+",")
+			}
+		} else {
+			ts := e.emitType(fi.TypeNode, tpScope, false)
+			exp := ""
+			if fi.Exported {
+				exp = "export "
+			}
+			tag := ""
+			if t := translateJSONTagField(fi.Tag, fi.GoName); t != "" {
+				tag = " " + t
+			}
+			e.emitLine(ind+1, exp+fi.XName+": "+ts+tag+",")
+		}
+	}
+	e.emitLine(ind, "}")
+	if emitWrappers {
+		e.emitEmbeddedWrappers(ti, tpScope, ind)
+	}
+}
+
+// hoistedLocalTypeName returns a package-scope unique X name for a local type
+// declaration that must be hoisted (for example a function-local struct with
+// embedded interfaces whose forwarding methods must be top-level).
+func (e *Emitter) hoistedLocalTypeName(goName string) string {
+	base := "local"
+	if e.Fm != nil && e.Fm.RelPath != "" {
+		b := filepath.Base(e.Fm.RelPath)
+		if ext := filepath.Ext(b); ext != "" {
+			b = strings.TrimSuffix(b, ext)
+		}
+		var sb strings.Builder
+		for _, r := range strings.ToLower(b) {
+			if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '_' {
+				sb.WriteRune(r)
+			} else {
+				sb.WriteByte('_')
+			}
+		}
+		if s := strings.Trim(sb.String(), "_"); s != "" {
+			base = s
+		}
+	}
+	prefix := naming.SafeIdent(naming.SnakeKind("type", goName)) + "_" + base
+	for {
+		e.tmpSeq++
+		cand := naming.SafeIdent(fmt.Sprintf("%s_%d", prefix, e.tmpSeq))
+		if e.Pkg != nil {
+			if e.Pkg.Types[cand] != nil {
+				continue
+			}
+			if e.Pkg.Decls[cand] != nil {
+				continue
+			}
+		}
+		return cand
+	}
+}
+
+func (e *Emitter) emitHoistedDecls() {
+	for _, hd := range e.hoisted {
+		e.emitBlank()
+		e.emitStructTypeDecl(hd.ti, hd.tpScope, hd.tpClause, 0, false, true)
+		e.emitBlank()
+	}
+}
+
 func (e *Emitter) emitTypeSpec(sp *xast.Node, scope *Scope, ind int, local bool, fc *FuncCtx, pkgExport *bool) {
 	goName := sp.Node("name").Str("name")
+	if goName == "_" {
+		// Go blank type declarations such as `type _ [N]byte` are
+		// compile-time assertions; keep them as blank newtype declarations.
+		if tnode := sp.Node("type"); tnode != nil {
+			e.emitLine(ind, "newtype _ = "+e.emitType(tnode, scope, false))
+		}
+		return
+	}
 	var ti *packages.TypeInfo
 	if local {
 		ti = e.emitLocalTypeInfo(sp, scope, fc)
 	} else {
-		ti = e.Pkg.Types[goName]
+		ti = e.lookupPkgType(goName)
 	}
 	if ti == nil {
 		unsupported("unknown type spec %s", goName)
@@ -1441,37 +1840,16 @@ func (e *Emitter) emitTypeSpec(sp *xast.Node, scope *Scope, ind int, local bool,
 	tpClause := e.emitConstraintClause(convertTypeParams(tparams), tpScope)
 	tk := xast.Kind(tnode)
 	if tk == "StructType" && ti.Kind != "alias" {
-		e.emitLine(ind, prefix+"struct "+ti.XName+tpClause+" {")
-		for _, fi := range ti.Fields {
-			if fi.Embedded {
-				ts := e.emitType(fi.TypeNode, tpScope, false)
-				kw := "private "
-				if fi.Exported {
-					kw = "export "
-				}
-				tag := ""
-				if fi.Tag != "" {
-					tag = " " + fi.Tag
-				}
-				if e.embeddedFieldNeedsNamed(ti, fi, tpScope) {
-					e.emitLine(ind+1, kw+fi.XName+": "+ts+tag+",")
-				} else {
-					e.emitLine(ind+1, kw+ts+tag+",")
-				}
-			} else {
-				ts := e.emitType(fi.TypeNode, tpScope, false)
-				exp := ""
-				if fi.Exported {
-					exp = "export "
-				}
-				tag := ""
-				if t := translateJSONTagField(fi.Tag, fi.GoName); t != "" {
-					tag = " " + t
-				}
-				e.emitLine(ind+1, exp+fi.XName+": "+ts+tag+",")
-			}
+		if local && ti != nil && len(ti.Fields) > 0 && hasEmbeddedField(ti) {
+			// Local structs with embedded fields need forwarding wrappers,
+			// which can only be declared at package scope. Hoist the type
+			// (and its wrappers) to the end of the file, mirroring the old
+			// generator's WriterOnly_formdata_1 convention.
+			ti.XName = e.hoistedLocalTypeName(goName)
+			e.hoisted = append(e.hoisted, hoistedDecl{ti: ti, tpScope: tpScope, tpClause: tpClause})
+			return
 		}
-		e.emitLine(ind, "}")
+		e.emitStructTypeDecl(ti, tpScope, tpClause, ind, exported && !local, !local)
 		return
 	}
 	if tk == "InterfaceType" && ti.Kind != "alias" {
@@ -1511,7 +1889,7 @@ func (e *Emitter) emitTypeSpec(sp *xast.Node, scope *Scope, ind int, local bool,
 		return
 	}
 	rhs := e.emitType(tnode, tpScope, false)
-	typeKw := "type "
+	typeKw := "newtype "
 	if ti.Kind == "alias" {
 		typeKw = "alias "
 	}
@@ -1596,7 +1974,6 @@ func (e *Emitter) emitConstGen(d *xast.Node, scope *Scope, ind int, local bool, 
 				valNode = exprList[0]
 			}
 			var xn string
-			var localBinding *Binding
 			if local {
 				desired := naming.SafeIdent(naming.Shouting(goName))
 				if goName == "_" || fc == nil {
@@ -1604,12 +1981,34 @@ func (e *Emitter) emitConstGen(d *xast.Node, scope *Scope, ind int, local bool, 
 				} else {
 					xn = fc.Uniq.Fresh(desired)
 				}
-				bt := specType
-				if bt == nil && valNode != nil {
+				var bt *xast.Node
+				if specType != nil {
+					bt = specType
+				} else if valNode != nil {
 					bt = e.inferType(valNode, scope, nil)
 				}
-				localBinding = newBinding(goName, xn, bt)
-				localBinding.Kind = "const"
+				b := newBinding(goName, xn, bt)
+				b.Kind = "const"
+				if valNode != nil {
+					lookup := func(nm string) (int64, bool) {
+						if scope != nil {
+							if sb := scope.Lookup(nm); sb != nil && sb.HasConst {
+								return sb.ConstVal, true
+							}
+						}
+						if e.Pkg != nil {
+							if v, ok := packages.ComputePackageConstInts(e.Pkg)[nm]; ok {
+								return v, true
+							}
+						}
+						return 0, false
+					}
+					if cv, ok := packages.EvalIntConstExpr(valNode, lookup, iotaVal); ok {
+						b.ConstVal = cv
+						b.HasConst = true
+					}
+				}
+				scope.Define(b)
 			} else {
 				if d := e.Pkg.Decls[goName]; d != nil {
 					xn = d.XName
@@ -1624,9 +2023,6 @@ func (e *Emitter) emitConstGen(d *xast.Node, scope *Scope, ind int, local bool, 
 			tstr := ""
 			if specType != nil {
 				tstr = ": " + e.emitType(specType, scope, false)
-			}
-			if localBinding != nil {
-				scope.Define(localBinding)
 			}
 			if local {
 				e.emitLine(ind, "const "+xn+tstr+" = "+valS)
@@ -1708,6 +2104,20 @@ func (e *Emitter) emitConstExpr(n *xast.Node, scope *Scope, ind int) string {
 	if k == "BinaryExpr" {
 		return e.emitConstBinary(n, scope, ind, 0)
 	}
+	if k == "CallExpr" {
+		if fun := n.Node("fun"); fun != nil && e.isTypeExpr(fun, scope) {
+			if args := n.List("args"); len(args) == 1 {
+				argNode := args[0]
+				arg := e.emitConstExpr(argNode, scope, ind)
+				switch xast.Kind(argNode) {
+				case "BinaryExpr", "UnaryExpr", "StarExpr":
+					arg = "(" + arg + ")"
+				}
+				tstr := e.emitType(fun, scope, false)
+				return "(" + arg + " as " + tstr + ")"
+			}
+		}
+	}
 	return e.emitExpr(n, scope, ind)
 }
 
@@ -1747,9 +2157,17 @@ func (e *Emitter) emitVarGen(d *xast.Node, scope *Scope, ind int, local bool, fc
 	if !local {
 		mutatedVars = e.packageMutatedVars()
 	}
+	groupedVar := len(d.List("specs")) > 1
 	for _, sp := range d.List("specs") {
 		if xast.Kind(sp) != "ValueSpec" {
 			continue
+		}
+		if !local && groupedVar {
+			if names := sp.List("names"); len(names) == 1 {
+				if ln := e.varSyntheticLinknameLine(d, sp, names[0].Str("name")); ln != "" {
+					e.emitLine(ind, ln)
+				}
+			}
 		}
 		if doc := sp.Node("doc"); doc != nil {
 			e.emitComments(doc, ind)
@@ -1835,8 +2253,19 @@ func (e *Emitter) emitVarGen(d *xast.Node, scope *Scope, ind int, local bool, fc
 						comps = append(comps, mut+xn)
 					}
 				}
+				exportTuple := false
+				for _, nm := range names {
+					if naming.FirstRuneIsUpper(nm.Str("name")) {
+						exportTuple = true
+						break
+					}
+				}
+				exp := ""
+				if exportTuple {
+					exp = "export "
+				}
 				val := e.emitExpr(values[0], scope, ind)
-				e.emitLine(ind, "let ("+strings.Join(comps, ", ")+") = "+val)
+				e.emitLine(ind, exp+"let ("+strings.Join(comps, ", ")+") = "+val)
 			} else {
 				for _, nm := range names {
 					goName := nm.Str("name")
@@ -2213,11 +2642,23 @@ func (e *Emitter) emitDefine(st *xast.Node, lhs, rhs []*xast.Node, scope *Scope,
 	}
 }
 
-func (e *Emitter) emitPackageGenDecl(d *xast.Node, scope *Scope) {
+func (e *Emitter) emitPackageGenDecl(d *xast.Node, scope *Scope, extraDir []string) {
+	tok := xast.TokStr(d, "tok")
+	if tok == "var" && len(d.List("specs")) == 1 {
+		if sp := d.List("specs")[0]; xast.Kind(sp) == "ValueSpec" {
+			if names := sp.List("names"); len(names) == 1 {
+				if ln := e.varSyntheticLinknameLine(d, sp, names[0].Str("name")); ln != "" {
+					e.emitLine(0, ln)
+				}
+			}
+		}
+	}
 	if doc := d.Node("doc"); doc != nil {
 		e.emitComments(doc, 0)
 	}
-	tok := xast.TokStr(d, "tok")
+	for _, ln := range extraDir {
+		e.emitLine(0, ln)
+	}
 	if tok == "type" {
 		for i, sp := range d.List("specs") {
 			if xast.Kind(sp) == "TypeSpec" {
@@ -2253,7 +2694,8 @@ func (e *Emitter) emitFile() string {
 	moduleName := e.Pkg.Name
 	e.emitLine(0, "module "+moduleName)
 	e.out = append(e.out, "")
-	if len(e.Fm.Imports) > 0 {
+	needUnsafeImport := e.fileNeedsUnsafeImport()
+	if len(e.Fm.Imports) > 0 || needUnsafeImport {
 		for _, imp := range e.Fm.Imports {
 			if imp.Path == "C" {
 				target := `"C"`
@@ -2276,20 +2718,31 @@ func (e *Emitter) emitFile() string {
 			}
 			e.emitLine(0, line)
 		}
+		if needUnsafeImport {
+			e.emitLine(0, "import unsafe as _")
+		}
 		e.out = append(e.out, "")
 	}
 	pkgScope := NewScope(nil)
+	floatingDecls := e.floatingDeclDirectiveMap()
 	for _, d := range e.Fm.Ast.List("decls") {
 		dk := xast.Kind(d)
 		if dk == "GenDecl" && xast.TokStr(d, "tok") == "import" {
 			continue
 		}
+		extraDir := floatingDecls[d]
 		if dk == "GenDecl" {
-			e.emitPackageGenDecl(d, pkgScope)
+			e.emitPackageGenDecl(d, pkgScope, extraDir)
 			e.out = append(e.out, "")
 		} else if dk == "FuncDecl" {
+			if ln := e.funcSyntheticLinknameLine(d); ln != "" {
+				e.emitLine(0, ln)
+			}
 			if doc := d.Node("doc"); doc != nil {
 				e.emitComments(doc, 0)
+			}
+			for _, ln := range extraDir {
+				e.emitLine(0, ln)
 			}
 			e.fc = nil
 			text := e.renderFunctionDecl(d, pkgScope, nil)
@@ -2299,6 +2752,16 @@ func (e *Emitter) emitFile() string {
 			unsupported("file decl %s", dk)
 		}
 	}
+	if dl := e.floatingFileDirectiveLines(); len(dl) > 0 {
+		if len(e.out) > 0 && e.out[len(e.out)-1] != "" {
+			e.out = append(e.out, "")
+		}
+		for _, ln := range dl {
+			e.emitLine(0, ln)
+		}
+		e.out = append(e.out, "")
+	}
+	e.emitHoistedDecls()
 	for len(e.out) > 0 && e.out[len(e.out)-1] == "" {
 		e.out = e.out[:len(e.out)-1]
 	}

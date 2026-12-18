@@ -28,7 +28,7 @@ import cmd.internal.par
 import cmd.internal.pkgpattern
 import "golang.org/x/mod/module" as module_val
 
-type StdFilter = int8
+newtype StdFilter = int8
 
 const OMIT_STD = 0
 
@@ -62,7 +62,7 @@ function match_packages(mutable ld: &Loader, mutable ctx: context::Context, muta
     if not cfg::build_context.cx_enabled {
         have["runtime/cx"] = true
     }
-    type Pruning = int8
+    newtype Pruning = int8
     const PRUNE_VENDOR = 1
     const PRUNE_GO_MOD = 2
     let mutable q = par::new_queue(runtime::gomaxprocs(0))
@@ -195,7 +195,7 @@ function match_packages(mutable ld: &Loader, mutable ctx: context::Context, muta
             if err == nil {
                 walk_from_index(mi, mod_prefix, is_match, tree_can_match, tags, have, add_pkg, ignore_patterns_map[root], root)
                 continue
-            } else if not errors::is(err, modindex::err_not_indexed) {
+            } else if not errors::is_(err, modindex::err_not_indexed) {
                 m.add_error(err)
             }
         }

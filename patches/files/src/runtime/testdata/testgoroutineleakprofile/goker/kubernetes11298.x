@@ -13,7 +13,7 @@ function init() {
     register("Kubernetes11298", kubernetes11298)
 }
 
-export type Signal_kubernetes11298 = Channel<struct {}>
+export newtype Signal_kubernetes11298 = Channel<struct {}>
 
 export function after_kubernetes11298(mutable f: () -> unit) -> Signal_kubernetes11298 {
     let mutable ch = Channel<struct {}>::new()

@@ -4,12 +4,12 @@
 
 module p
 
-export type G<P> = integer
+export newtype G<P> = integer
 
-type _ = G<integer>
-type _ = G<G /* ERRORx `cannot use.*without instantiation` */>
-type _ = boolean /* ERROR "invalid operation: bool[int] (bool is not a generic type)" */ <integer>
-type _ = boolean /* ERROR "invalid operation: bool[G] (bool is not a generic type)" */ <G>
+newtype _ = G<integer>
+newtype _ = G<G /* ERRORx `cannot use.*without instantiation` */>
+newtype _ = boolean /* ERROR "invalid operation: bool[int] (bool is not a generic type)" */ <integer>
+newtype _ = boolean /* ERROR "invalid operation: bool[G] (bool is not a generic type)" */ <G>
 
 // The example from the issue.
 function _() {

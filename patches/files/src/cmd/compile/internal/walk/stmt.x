@@ -18,7 +18,7 @@ function walk_stmt(mutable n: ir::Node) -> ir::Node {
     ir::set_pos(n)
     walk_stmt_list(n.init())
     when n.op() is {
-        ir::OAS | ir::OASOP | ir::OAS2 | ir::OAS2_DOTTYPE | ir::OAS2_RECV | ir::OAS2_FUNC | ir::OAS2_MAPR | ir::OCLEAR | ir::OCLOSE | ir::OCOPY | ir::OCALLINTER | ir::OCALL | ir::OCALLFUNC | ir::ODELETE | ir::OSEND | ir::OPRINT | ir::OPRINTLN | ir::OPANIC | ir::ORECOVER | ir::OGETG => {
+        ir::OAS, ir::OASOP, ir::OAS2, ir::OAS2_DOTTYPE, ir::OAS2_RECV, ir::OAS2_FUNC, ir::OAS2_MAPR, ir::OCLEAR, ir::OCLOSE, ir::OCOPY, ir::OCALLINTER, ir::OCALL, ir::OCALLFUNC, ir::ODELETE, ir::OSEND, ir::OPRINT, ir::OPRINTLN, ir::OPANIC, ir::ORECOVER, ir::OGETG => {
             if n.typecheck() == 0 {
                 base::fatalf("missing typecheck: %+v", n)
             }
@@ -30,7 +30,7 @@ function walk_stmt(mutable n: ir::Node) -> ir::Node {
             }
             if init.length() > 0 {
                 when n.op() is {
-                    ir::OAS | ir::OAS2 | ir::OBLOCK => {
+                    ir::OAS, ir::OAS2, ir::OBLOCK => {
                         (assert_as<ir::InitNode>(n)).ptr_init().prepend(init...)
                     }
                     _ => {
@@ -45,7 +45,7 @@ function walk_stmt(mutable n: ir::Node) -> ir::Node {
             let n = assert_as<&ir::UnaryExpr>(n)
             return walk_recv(n)
         }
-        ir::OBREAK | ir::OCONTINUE | ir::OFALL | ir::OGOTO | ir::OLABEL | ir::OJUMPTABLE | ir::OINTERFACESWITCH | ir::ODCL | ir::OCHECKNIL => {
+        ir::OBREAK, ir::OCONTINUE, ir::OFALL, ir::OGOTO, ir::OLABEL, ir::OJUMPTABLE, ir::OINTERFACESWITCH, ir::ODCL, ir::OCHECKNIL => {
             return n
         }
         ir::OBLOCK => {

@@ -74,14 +74,14 @@ export function lock_os_thread_alt() {
                 return
             }
             if not supported or not exists {
-                jump 'ok
+                jump ok
             }
             i += 1
         }
     }
     println("sub thread", sub_tid, "still running")
     return
-    label 'ok:
+    label ok:
     println("OK")
 }
 

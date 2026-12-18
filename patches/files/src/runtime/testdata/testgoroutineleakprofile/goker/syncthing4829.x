@@ -13,7 +13,7 @@ function init() {
     register("Syncthing4829", syncthing4829)
 }
 
-export type Address_syncthing4829 = integer
+export newtype Address_syncthing4829 = integer
 
 export struct Mapping_syncthing4829 {
     mut: sync::RWMutex,

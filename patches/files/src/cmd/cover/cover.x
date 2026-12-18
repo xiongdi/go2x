@@ -403,10 +403,10 @@ function (mutable f: &File).find_text(pos: token::Pos, text: string) -> integer 
 
 // File.visit implements the ast.Visitor interface.
 export function (mutable f: &File).visit(node: ast::Node) -> ast::Visitor {
-    when node is {
+    when node is type {
         &ast::BlockStmt as n => {
             if n.list.length() > 0 {
-                when n.list[0] is {
+                when n.list[0] is type {
                     &ast::CaseClause => {
                         for n in n.list {
                             let mutable clause = assert_as<&ast::CaseClause>(n)
@@ -441,7 +441,7 @@ export function (mutable f: &File).visit(node: ast::Node) -> ast::Visitor {
             f.edit.insert(else_offset + 4, "{")
             f.edit.insert(f.offset(n.else.end()), "}")
             let pos = f.fset.file(n.body.end()).pos(else_offset + 4)
-            when n.else is {
+            when n.else is type {
                 &ast::IfStmt as stmt => {
                     let block = &ast::BlockStmt { lbrace: pos, list: [stmt], rbrace: stmt.end() }
                     n.else = block
@@ -835,7 +835,7 @@ function has_func_literal(n: ast::Node) -> (boolean, token::Pos) {
 // File.statement_boundary finds the location in s that terminates the current basic
 // block in the source.
 function (mutable f: &File).statement_boundary(s: ast::Stmt) -> token::Pos {
-    when s is {
+    when s is type {
         &ast::BlockStmt as s => {
             return s.lbrace
         }
@@ -908,7 +908,7 @@ function (mutable f: &File).statement_boundary(s: ast::Stmt) -> token::Pos {
 // or if it's just problematic, for instance contains a function literal, which will complicate
 // accounting due to the block-within-an expression.
 function (f: &File).ends_basic_source_block(s: ast::Stmt) -> boolean {
-    when s is {
+    when s is type {
         &ast::BlockStmt => {
             return true
         }
@@ -957,8 +957,8 @@ function (f: &File).ends_basic_source_block(s: ast::Stmt) -> boolean {
 // File.is_control reports whether s is a control statement that, if labeled, cannot be
 // separated from its label.
 function (f: &File).is_control(s: ast::Stmt) -> boolean {
-    when s is {
-        &ast::ForStmt | &ast::RangeStmt | &ast::SwitchStmt | &ast::SelectStmt | &ast::TypeSwitchStmt => {
+    when s is type {
+        &ast::ForStmt, &ast::RangeStmt, &ast::SwitchStmt, &ast::SelectStmt, &ast::TypeSwitchStmt => {
             return true
         }
     }
@@ -967,13 +967,13 @@ function (f: &File).is_control(s: ast::Stmt) -> boolean {
 
 // FuncLitFinder implements the ast.Visitor pattern to find the location of any
 // function literal in a subtree.
-type FuncLitFinder = token::Pos
+newtype FuncLitFinder = token::Pos
 
 export function (mutable f: &FuncLitFinder).visit(node: ast::Node) -> ast::Visitor {
     if f.found() {
         return nil
     }
-    when node is {
+    when node is type {
         &ast::FuncLit as n => {
             *f = n.body.lbrace as FuncLitFinder
             return nil
@@ -1183,7 +1183,7 @@ function (mutable p: &Package).emit_meta_file(outpath: string) {
 // license that can be found in the LICENSE file.
 
 
-type XTokKind = integer
+newtype XTokKind = integer
 
 const XTOK_EOF: XTokKind = 0
 const XTOK_IDENT: XTokKind = 1

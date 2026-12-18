@@ -273,7 +273,7 @@ export function test_race_case_type(mutable t: &testing::T) {
     let mutable i: any = x
     let mutable c = Channel<integer>::new(1)
     concurrently { function() {
-            when i is {
+            when i is type {
                 nil => {
                 }
                 integer => {
@@ -291,7 +291,7 @@ export function test_race_case_type_body(mutable t: &testing::T) {
     let mutable i: any = &x
     let mutable c = Channel<integer>::new(1)
     concurrently { function() {
-            when i is {
+            when i is type {
                 nil => {
                 }
                 &integer as i_1 => {
@@ -313,7 +313,7 @@ export function test_race_case_type_issue5890(mutable t: &testing::T) {
     m[0] = ({integer: any})::new()
     let mutable c = Channel<integer>::new(1)
     concurrently { function() {
-            when m[0][1] is {
+            when m[0][1] is type {
                 nil => {
                 }
                 &integer as i => {
@@ -727,10 +727,10 @@ export function test_race_array_copy(mutable t: &testing::T) {
 // Blows up a naive compiler.
 export function test_race_nested_array_copy(mutable t: &testing::T) {
     let mutable ch = Channel<boolean>::new(1)
-    type Point32 = [[[[[Point; 2]; 2]; 2]; 2]; 2]
-    type Point1024 = [[[[[Point32; 2]; 2]; 2]; 2]; 2]
-    type Point32k = [[[[[Point1024; 2]; 2]; 2]; 2]; 2]
-    type Point1M = [[[[[Point32k; 2]; 2]; 2]; 2]; 2]
+    newtype Point32 = [[[[[Point; 2]; 2]; 2]; 2]; 2]
+    newtype Point1024 = [[[[[Point32; 2]; 2]; 2]; 2]; 2]
+    newtype Point32k = [[[[[Point1024; 2]; 2]; 2]; 2]; 2]
+    newtype Point1M = [[[[[Point32k; 2]; 2]; 2]; 2]; 2]
     let mutable a: Point1M = ([[[[[Point32k; 2]; 2]; 2]; 2]; 2])::zero()
     let mutable b: Point1M = ([[[[[Point32k; 2]; 2]; 2]; 2]; 2])::zero()
     concurrently { function() {
@@ -965,8 +965,8 @@ export function test_race_float64_ww(mutable t: &testing::T) {
 }
 
 export function test_race_complex128_ww(mutable t: &testing::T) {
-    let mutable x: complex64 = nil
-    let mutable y: complex64 = nil
+    let mutable x: complex128 = nil
+    let mutable y: complex128 = nil
     let mutable ch = Channel<boolean>::new(1)
     concurrently { function() {
             x = 2 + 2i
@@ -1462,7 +1462,7 @@ export struct InterImpl {
 export function (mutable p: InterImpl).foo(mutable x: integer) {
 }
 
-export type InterImpl2 = InterImpl
+export newtype InterImpl2 = InterImpl
 
 export function (mutable p: &InterImpl2).foo(mutable x: integer) {
     if p == nil {
@@ -1610,7 +1610,7 @@ export function test_race_defer_arg(mutable t: &testing::T) {
     c.receive()
 }
 
-export type DeferT = integer
+export newtype DeferT = integer
 
 export function (mutable d: DeferT).foo() {
 }
@@ -2070,7 +2070,7 @@ export function test_race_issue5654(mutable t: &testing::T) {
     _ = res
 }
 
-export type Base = integer
+export newtype Base = integer
 
 export function (mutable b: &Base).foo() -> integer {
     return 42

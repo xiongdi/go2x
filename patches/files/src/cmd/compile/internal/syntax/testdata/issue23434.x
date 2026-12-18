@@ -8,9 +8,9 @@
 
 module p
 
-type T /* ERROR unexpected newline */
+newtype T /* ERROR unexpected newline */
 
-type Map = {integer: /* ERROR unexpected newline */ }
+newtype Map = {integer: /* ERROR unexpected newline */ }
 
 // Examples from go.dev/issue/23434:
 

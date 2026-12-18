@@ -243,7 +243,7 @@ export function test_defer_ptrs(mutable t: &testing::T) {
     grow_stack(nil)
 }
 
-type BigBuf = [byte; 4 * 1024]
+newtype BigBuf = [byte; 4 * 1024]
 
 // test_defer_ptrs_goexit is like TestDeferPtrs but exercises the possibility that the
 // stack grows as part of starting the deferred function. It calls Goexit at various
@@ -1038,7 +1038,7 @@ let escape_me = function(x: any) {
 
 export function test_frame_pointer_adjust(mutable t: &testing::T) {
     when GOARCH is {
-        "amd64" | "arm64" => {
+        "amd64", "arm64" => {
         }
         _ => {
             t.skipf("frame pointer is not supported on %s", GOARCH)

@@ -145,7 +145,7 @@ export function parse_args(s: [byte]) -> [string] {
             continue
         }
         when c is {
-            ' ' | '\t' | '\n' | '\r' => {
+            ' ', '\t', '\n', '\r' => {
                 if arg.len() > 0 or has_arg {
                     args = args.appending(arg.string())
                     arg.reset()
@@ -236,7 +236,7 @@ export function (VersionFlag).set(s: string) -> Error {
 // Count is a flag.Value that is like a flag.Bool and a flag.Int.
 // If used as -name, it increments the count, but -name=x sets the count.
 // Used for verbose flag -v.
-type Count = integer
+newtype Count = integer
 
 export function (c: &Count).string() -> string {
     return fmt::sprint((*c) as integer)
@@ -273,7 +273,7 @@ export function (c: &Count).is_count_flag() -> boolean {
     return true
 }
 
-type Fn1 = (string) -> unit
+newtype Fn1 = (string) -> unit
 
 export function (f: Fn1).set(s: string) -> Error {
     f(s)
@@ -301,7 +301,7 @@ export struct DebugFlag {
 // If nil, those options are reported as invalid options.
 // If DebugSSA returns a non-empty string, that text is reported as a compiler error.
 // If phase is "help", it should print usage information and terminate the process.
-export type DebugSSA = (string, string, integer, string) -> string
+export newtype DebugSSA = (string, string, integer, string) -> string
 
 // new_debug_flag constructs a DebugFlag for the fields of debug, which
 // must be a pointer to a struct.
@@ -338,7 +338,7 @@ export function new_debug_flag(debug: any, debug_ssa: DebugSSA) -> &DebugFlag {
             let f = t.field(i)
             let ptr = v.field(i).addr().interface()
             if f.name == "ConcurrentOk" or f.name == "concurrent_ok" {
-                when ptr is {
+                when ptr is type {
                     _ => {
                         panic("debug.ConcurrentOk must have type bool")
                     }
@@ -355,11 +355,11 @@ export function new_debug_flag(debug: any, debug_ssa: DebugSSA) -> &DebugFlag {
                 panic(fmt::sprintf("debug.%s is missing help text", f.name))
             }
             let concurrent = f.tag.get("concurrent")
-            when ptr is {
+            when ptr is type {
                 _ => {
                     panic(fmt::sprintf("debug.%s has invalid type %v (must be int, string, or *bisect.Matcher)", f.name, f.type))
                 }
-                &integer | &string | &&bisect::Matcher => {
+                &integer, &string, &&bisect::Matcher => {
                 }
             }
             flag.tab[name] = DebugField { name: name, help: help, concurrent_ok: concurrent == "ok", val: ptr }
@@ -418,7 +418,7 @@ export function (mutable f: &DebugFlag).set(debugstr: string) -> Error {
         {
             let (t, ok) = f.tab[name]
             if ok {
-                when t.val is {
+                when t.val is type {
                     nil => {
                     }
                     &string as vp => {

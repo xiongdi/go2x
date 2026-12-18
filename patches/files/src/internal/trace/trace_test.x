@@ -56,11 +56,11 @@ export function test_trace_annotations(t: &testing::T) {
                 }
                 let mutable match = false
                 when ev.kind() is {
-                    trace::EVENT_TASK_BEGIN | trace::EVENT_TASK_END => {
+                    trace::EVENT_TASK_BEGIN, trace::EVENT_TASK_END => {
                         let task = ev.task()
                         match = task.id == want_ev.task and task.type == want_ev.args[0]
                     }
-                    trace::EVENT_REGION_BEGIN | trace::EVENT_REGION_END => {
+                    trace::EVENT_REGION_BEGIN, trace::EVENT_REGION_END => {
                         let reg = ev.region()
                         match = reg.task == want_ev.task and reg.type == want_ev.args[0]
                     }
@@ -91,7 +91,7 @@ export function test_trace_annotations_stress(t: &testing::T) {
 export function test_trace_cx_callback(mutable t: &testing::T) {
     testenv::must_have_cx(t)
     when runtime::GOOS is {
-        "plan9" | "windows" => {
+        "plan9", "windows" => {
             t.skipf("cx callback test requires pthreads and is not supported on %s", runtime::GOOS)
         }
     }
@@ -416,7 +416,7 @@ export function test_trace_stacks(t: &testing::T) {
 
 export function test_trace_stress(mutable t: &testing::T) {
     when runtime::GOOS is {
-        "js" | "wasip1" => {
+        "js", "wasip1" => {
             t.skip("no os.Pipe on " + runtime::GOOS)
         }
     }
@@ -425,7 +425,7 @@ export function test_trace_stress(mutable t: &testing::T) {
 
 export function test_trace_stress_start_stop(mutable t: &testing::T) {
     when runtime::GOOS is {
-        "js" | "wasip1" => {
+        "js", "wasip1" => {
             t.skip("no os.Pipe on " + runtime::GOOS)
         }
     }
@@ -438,7 +438,7 @@ export function test_trace_many_start_stop(t: &testing::T) {
 
 export function test_trace_wait_on_pipe(mutable t: &testing::T) {
     when runtime::GOOS is {
-        "dragonfly" | "freebsd" | "linux" | "netbsd" | "openbsd" | "solaris" => {
+        "dragonfly", "freebsd", "linux", "netbsd", "openbsd", "solaris" => {
             test_trace_prog(t, "wait-on-pipe.x", nil)
             return
         }

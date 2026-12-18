@@ -199,7 +199,7 @@ function test_test_dir(mutable t: &testing::T, path: string, ignore: [string]...
                 }
                 let fields = strings::fields(comment)
                 when fields[0] is {
-                    "skip" | "compiledir" => {
+                    "skip", "compiledir" => {
                         continue
                     }
                     "errorcheck" => {

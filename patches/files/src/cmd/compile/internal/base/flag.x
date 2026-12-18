@@ -34,7 +34,7 @@ export let mutable flag: CmdFlags
 // A CountFlag is a counting integer flag.
 // It accepts -name=value to set the value directly,
 // but it also accepts -name with no =value to increment the count.
-export type CountFlag = integer
+export newtype CountFlag = integer
 
 // CmdFlags defines the command-line flags (see var Flag).
 // Each struct field is a different flag, by default named for the lower-case of the field name.

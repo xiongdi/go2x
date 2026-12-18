@@ -2,16 +2,17 @@
 // Use of this source code is governed by a BSD-style
 // license that can be found in the LICENSE file.
 
-// X 0.0.3 — src/cmd/compile/internal/types/type.x
 module types
 
 import cmd.compile.internal.base
 import cmd.internal.objabi
 import cmd.internal.src
 import fmt
+import x.constant
 import internal.types.errors
 import strings
 import sync
+import unsafe as _
 
 // Object represents an ir.Node, but without needing to import cmd/compile/internal/ir,
 // which would cause an import cycle. The uses in other packages must type assert
@@ -23,155 +24,122 @@ export interface Object {
 }
 
 // Kind describes a kind of type.
-export type Kind = uint8
+export newtype Kind = uint8
 
 export const TXXX: Kind = 0
-
 export const TINT8: Kind = 1
-
 export const TUINT8: Kind = 2
-
 export const TINT16: Kind = 3
-
 export const TUINT16: Kind = 4
-
 export const TINT32: Kind = 5
-
 export const TUINT32: Kind = 6
-
 export const TINT64: Kind = 7
-
 export const TUINT64: Kind = 8
-
 export const TINT: Kind = 9
-
 export const TUINT: Kind = 10
-
 export const TUINTPTR: Kind = 11
-
 export const TCOMPLEX64: Kind = 12
-
 export const TCOMPLEX128: Kind = 13
-
 export const TFLOAT32: Kind = 14
-
 export const TFLOAT64: Kind = 15
-
 export const TBOOL: Kind = 16
-
 export const TPTR: Kind = 17
-
 export const TFUNC: Kind = 18
-
 export const TSLICE: Kind = 19
-
 export const TARRAY: Kind = 20
-
 export const TSTRUCT: Kind = 21
-
 export const TCHAN: Kind = 22
-
 export const TMAP: Kind = 23
-
 export const TINTER: Kind = 24
-
 export const TFORW: Kind = 25
-
 export const TANY: Kind = 26
-
 export const TSTRING: Kind = 27
-
 export const TUNSAFEPTR: Kind = 28
-
 // pseudo-types for literals
 export const TIDEAL: Kind = 29
-
 export const TNIL: Kind = 30
-
 export const TBLANK: Kind = 31
-
 // pseudo-types used temporarily only during frame layout (CalcSize())
 export const TFUNCARGS: Kind = 32
-
 export const TCHANARGS: Kind = 33
-
 // SSA backend types
 export const TSSA: Kind = 34
-
 export const TTUPLE: Kind = 35
-
 export const TRESULTS: Kind = 36
-
 export const NTYPE: Kind = 37
 
 // ChanDir is whether a channel can send, receive, or both.
-export type ChanDir = uint8
+export newtype ChanDir = uint8
 
 export function (c: ChanDir).can_recv() -> boolean {
-    return c & CRECV != 0
+    return (c & CRECV) != 0
 }
 
 export function (c: ChanDir).can_send() -> boolean {
-    return c & CSEND != 0
+    return (c & CSEND) != 0
 }
 
 // types of channel
 // must match ../../../../reflect/type.go:/ChanDir
 export const CRECV: ChanDir = 1 << 0
-
 export const CSEND: ChanDir = 1 << 1
-
 export const CBOTH: ChanDir = CRECV | CSEND
 
-// types stores pointers to predeclared named types.
+//x:linkname types cmd/compile/internal/types.Types
+// Types stores pointers to predeclared named types.
+//
 // It also stores pointers to several special types:
-// - Types`TANY` is the placeholder "any" type recognized by SubstArgTypes.
-// - Types`TBLANK` represents the blank variable's type.
-// - Types`TINTER` is the canonical "interface{}" type.
-// - Types`TNIL` represents the predeclared "nil" value's type.
-// - Types`TUNSAFEPTR` is package unsafe's Pointer type.
+//   - Types[TANY] is the placeholder "any" type recognized by SubstArgTypes.
+//   - Types[TBLANK] represents the blank variable's type.
+//   - Types[TINTER] is the canonical "interface{}" type.
+//   - Types[TNIL] represents the predeclared "nil" value's type.
+//   - Types[TUNSAFEPTR] is package unsafe's Pointer type.
 export let mutable types: [&Type; NTYPE]
 
+//x:linkname any_type cmd/compile/internal/types.AnyType
 // Predeclared alias types. These are actually created as distinct
 // defined types for better error messages, but are then specially
 // treated as identical to their respective underlying types.
 export let mutable any_type: &Type
-
+//x:linkname byte_type cmd/compile/internal/types.ByteType
 export let mutable byte_type: &Type
-
+//x:linkname rune_type cmd/compile/internal/types.RuneType
 export let mutable rune_type: &Type
-
+//x:linkname error_type cmd/compile/internal/types.ErrorType
 // Predeclared error interface type.
 export let mutable error_type: &Type
 
 // Predeclared X Error interface type.
 export let mutable x_error_type: &Type
-
+//x:linkname comparable_type cmd/compile/internal/types.ComparableType
 // Predeclared comparable interface type.
 export let mutable comparable_type: &Type
-
+//x:linkname untyped_string cmd/compile/internal/types.UntypedString
 // Types to represent untyped string and boolean constants.
 export let untyped_string = new_type(TSTRING)
-
+//x:linkname untyped_bool cmd/compile/internal/types.UntypedBool
 export let untyped_bool = new_type(TBOOL)
-
+//x:linkname untyped_int cmd/compile/internal/types.UntypedInt
 // Types to represent untyped numeric constants.
 export let untyped_int = new_type(TIDEAL)
-
+//x:linkname untyped_rune cmd/compile/internal/types.UntypedRune
 export let untyped_rune = new_type(TIDEAL)
-
+//x:linkname untyped_float cmd/compile/internal/types.UntypedFloat
 export let untyped_float = new_type(TIDEAL)
-
+//x:linkname untyped_complex cmd/compile/internal/types.UntypedComplex
 export let untyped_complex = new_type(TIDEAL)
 
-// untyped_types maps from a constant.Kind to its untyped Type
+//x:linkname untyped_types cmd/compile/internal/types.UntypedTypes
+// UntypedTypes maps from a constant.Kind to its untyped Type
 // representation.
-export let untyped_types = ([&Type; 6]) { nil, untyped_bool, untyped_string, untyped_int, untyped_float, untyped_complex }
+export let untyped_types = ([&Type; 6]) { constant::BOOL: untyped_bool, constant::STRING: untyped_string, constant::INT: untyped_int, constant::FLOAT: untyped_float, constant::COMPLEX: untyped_complex }
 
-// default_kinds maps from a constant.Kind to its default Kind.
-export let default_kinds = ([Kind; 6]) { 0, TBOOL, TSTRING, TINT, TFLOAT64, TCOMPLEX128 }
+//x:linkname default_kinds cmd/compile/internal/types.DefaultKinds
+// DefaultKinds maps from a constant.Kind to its default Kind.
+export let default_kinds = ([Kind; 6]) { constant::BOOL: TBOOL, constant::STRING: TSTRING, constant::INT: TINT, constant::FLOAT: TFLOAT64, constant::COMPLEX: TCOMPLEX128 }
 
 // A Type represents a Go type.
+//
 // There may be multiple unnamed types with identical structure. However, there must
 // be a unique Type object for each unique named (defined) type. After noding, a
 // package-level type can be looked up by building its unique symbol sym (sym =
@@ -198,9 +166,10 @@ export struct Type {
     ptr_bytes: int64,
 }
 
-// Type.registers returns the number of integer and floating-point
+// Registers returns the number of integer and floating-point
 // registers required to represent a parameter of this type under the
 // ABIInternal calling conventions.
+//
 // If t must be passed by memory, Registers returns (math.MaxUint8,
 // math.MaxUint8).
 export function (t: &Type).registers() -> (uint8, uint8) {
@@ -208,88 +177,82 @@ export function (t: &Type).registers() -> (uint8, uint8) {
     return (t.int_regs, t.float_regs)
 }
 
-export function (&Type).can_be_an_ssa_aux() {
+export function (self_recv: &Type).can_be_an_ssa_aux() {
 }
 
-const TYPE_NOT_IN_HEAP = 1
-
-const TYPE_NOALG = 2
-
-const TYPE_DEFERWIDTH = 4
-
-const TYPE_RECUR = 8
-
-const TYPE_IS_SHAPE = 16
-
-const TYPE_HAS_SHAPE = 32
-
-// TYPE_IS_FULLY_INSTANTIATED reports whether a type is fully instantiated generic type; i.e.
+const TYPE_NOT_IN_HEAP = 1 << 0
+const TYPE_NOALG = 1 << 1
+const TYPE_DEFERWIDTH = 1 << 2
+const TYPE_RECUR = 1 << 3
+const TYPE_IS_SHAPE = 1 << 4
+const TYPE_HAS_SHAPE = 1 << 5
+// typeIsFullyInstantiated reports whether a type is fully instantiated generic type; i.e.
 // an instantiated generic type where all type arguments are non-generic or fully instantiated generic types.
-const TYPE_IS_FULLY_INSTANTIATED = 64
+const TYPE_IS_FULLY_INSTANTIATED = 1 << 6
 
 export function (t: &Type).not_in_heap() -> boolean {
-    return t.flags & TYPE_NOT_IN_HEAP != 0
+    return (t.flags & TYPE_NOT_IN_HEAP) != 0
 }
 
 export function (t: &Type).noalg() -> boolean {
-    return t.flags & TYPE_NOALG != 0
+    return (t.flags & TYPE_NOALG) != 0
 }
 
 export function (t: &Type).deferwidth() -> boolean {
-    return t.flags & TYPE_DEFERWIDTH != 0
+    return (t.flags & TYPE_DEFERWIDTH) != 0
 }
 
 export function (t: &Type).recur() -> boolean {
-    return t.flags & TYPE_RECUR != 0
+    return (t.flags & TYPE_RECUR) != 0
 }
 
 export function (t: &Type).is_shape() -> boolean {
-    return t.flags & TYPE_IS_SHAPE != 0
+    return (t.flags & TYPE_IS_SHAPE) != 0
 }
 
 export function (t: &Type).has_shape() -> boolean {
-    return t.flags & TYPE_HAS_SHAPE != 0
+    return (t.flags & TYPE_HAS_SHAPE) != 0
 }
 
 export function (t: &Type).is_fully_instantiated() -> boolean {
-    return t.flags & TYPE_IS_FULLY_INSTANTIATED != 0
+    return (t.flags & TYPE_IS_FULLY_INSTANTIATED) != 0
 }
 
-export function (mutable t: &Type).set_not_in_heap(b: boolean) {
+export function (t: &Type).set_not_in_heap(b: boolean) {
     t.flags.set(TYPE_NOT_IN_HEAP, b)
 }
 
-export function (mutable t: &Type).set_noalg(b: boolean) {
+export function (t: &Type).set_noalg(b: boolean) {
     t.flags.set(TYPE_NOALG, b)
 }
 
-export function (mutable t: &Type).set_deferwidth(b: boolean) {
+export function (t: &Type).set_deferwidth(b: boolean) {
     t.flags.set(TYPE_DEFERWIDTH, b)
 }
 
-export function (mutable t: &Type).set_recur(b: boolean) {
+export function (t: &Type).set_recur(b: boolean) {
     t.flags.set(TYPE_RECUR, b)
 }
 
-export function (mutable t: &Type).set_is_fully_instantiated(b: boolean) {
+export function (t: &Type).set_is_fully_instantiated(b: boolean) {
     t.flags.set(TYPE_IS_FULLY_INSTANTIATED, b)
 }
 
 // Should always do SetHasShape(true) when doing SetIsShape(true).
-export function (mutable t: &Type).set_is_shape(b: boolean) {
+export function (t: &Type).set_is_shape(b: boolean) {
     t.flags.set(TYPE_IS_SHAPE, b)
 }
 
-export function (mutable t: &Type).set_has_shape(b: boolean) {
+export function (t: &Type).set_has_shape(b: boolean) {
     t.flags.set(TYPE_HAS_SHAPE, b)
 }
 
-// Type.kind returns the kind of type t.
+// Kind returns the kind of type t.
 export function (t: &Type).kind() -> Kind {
     return t.kind_field
 }
 
-// Type.sym returns the name of type t.
+// Sym returns the name of type t.
 export function (t: &Type).sym() -> &Sym {
     if t.obj_field != nil {
         return t.obj_field.sym()
@@ -297,12 +260,12 @@ export function (t: &Type).sym() -> &Sym {
     return nil
 }
 
-// Type.underlying returns the underlying type of type t.
+// Underlying returns the underlying type of type t.
 export function (t: &Type).underlying() -> &Type {
     return t.underlying_field
 }
 
-// Type.pos returns a position associated with t, if any.
+// Pos returns a position associated with t, if any.
 // This should only be used for diagnostics.
 export function (t: &Type).pos() -> src::XPos {
     if t.obj_field != nil {
@@ -313,25 +276,25 @@ export function (t: &Type).pos() -> src::XPos {
 
 // Map contains Type fields specific to maps.
 export struct Map {
-    export key: &Type,
-    export elem: &Type,
-    export group: &Type,
+    export key: &Type `json:"Key"`,
+    export elem: &Type `json:"Elem"`,
+    export group: &Type `json:"Group"`,
 }
 
-// Type.map_type returns t's extra map-specific fields.
-export function (mutable t: &Type).map_type() -> &Map {
+// MapType returns t's extra map-specific fields.
+export function (t: &Type).map_type() -> &Map {
     t.want_etype(TMAP)
     return assert_as<&Map>(t.extra)
 }
 
 // Forward contains Type fields specific to forward types.
 export struct Forward {
-    export copyto: [&Type],
-    export embedlineno: src::XPos,
+    export copyto: [&Type] `json:"Copyto"`,
+    export embedlineno: src::XPos `json:"Embedlineno"`,
 }
 
-// Type.forward_type returns t's extra forward-type-specific fields.
-function (mutable t: &Type).forward_type() -> &Forward {
+// forwardType returns t's extra forward-type-specific fields.
+function (t: &Type).forward_type() -> &Forward {
     t.want_etype(TFORW)
     return assert_as<&Forward>(t.extra)
 }
@@ -342,7 +305,7 @@ export struct Func {
     start_params: integer,
     start_results: integer,
     results_tuple: &Type,
-    export argwid: int64,
+    export argwid: int64 `json:"Argwid"`,
 }
 
 function (ft: &Func).recvs() -> [&Field] {
@@ -365,8 +328,8 @@ function (ft: &Func).params_results() -> [&Field] {
     return ft.all_params[ft.start_params..]
 }
 
-// Type.func_type returns t's extra func-specific fields.
-function (mutable t: &Type).func_type() -> &Func {
+// funcType returns t's extra func-specific fields.
+function (t: &Type).func_type() -> &Func {
     t.want_etype(TFUNC)
     return assert_as<&Func>(t.extra)
 }
@@ -374,42 +337,43 @@ function (mutable t: &Type).func_type() -> &Func {
 // Struct contains Type fields specific to struct types.
 export struct Struct {
     fields: Fields,
-    export map: &Type,
-    export param_tuple: boolean,
+    export map: &Type `json:"Map"`,
+    export param_tuple: boolean `json:"ParamTuple"`,
 }
 
-// Type.struct_type returns t's extra struct-specific fields.
-export function (mutable t: &Type).struct_type() -> &Struct {
+// StructType returns t's extra struct-specific fields.
+export function (t: &Type).struct_type() -> &Struct {
     t.want_etype(TSTRUCT)
     return assert_as<&Struct>(t.extra)
 }
 
 // Interface contains Type fields specific to interface types.
-export struct Interface {}
+export struct Interface {
+}
 
 // Ptr contains Type fields specific to pointer types.
 export struct Ptr {
-    export elem: &Type,
+    export elem: &Type `json:"Elem"`,
 }
 
 // ChanArgs contains Type fields specific to TCHANARGS types.
 export struct ChanArgs {
-    export t: &Type,
+    export t: &Type `json:"T"`,
 }
 
 // FuncArgs contains Type fields specific to TFUNCARGS types.
 export struct FuncArgs {
-    export t: &Type,
+    export t: &Type `json:"T"`,
 }
 
 // Chan contains Type fields specific to channel types.
 export struct Chan {
-    export elem: &Type,
-    export dir: ChanDir,
+    export elem: &Type `json:"Elem"`,
+    export dir: ChanDir `json:"Dir"`,
 }
 
-// Type.chan_type returns t's extra channel-specific fields.
-function (mutable t: &Type).chan_type() -> &Chan {
+// chanType returns t's extra channel-specific fields.
+function (t: &Type).chan_type() -> &Chan {
     t.want_etype(TCHAN)
     return assert_as<&Chan>(t.extra)
 }
@@ -421,79 +385,79 @@ export struct Tuple {
 
 // Results are the output from calls that will be late-expanded.
 export struct Results {
-    export types: [&Type],
+    export types: [&Type] `json:"Types"`,
 }
 
 // Array contains Type fields specific to array types.
 export struct Array {
-    export elem: &Type,
-    export bound: int64,
+    export elem: &Type `json:"Elem"`,
+    export bound: int64 `json:"Bound"`,
 }
 
 // Slice contains Type fields specific to slice types.
 export struct Slice {
-    export elem: &Type,
+    export elem: &Type `json:"Elem"`,
 }
 
 // A Field is a (Sym, Type) pairing along with some other information, and,
 // depending on the context, is used to represent:
-// - a field in a struct
-// - a method in an interface or associated with a named type
-// - a function parameter
+//   - a field in a struct
+//   - a method in an interface or associated with a named type
+//   - a function parameter
 export struct Field {
     flags: Bitset8,
-    export embedded: uint8,
-    export pos: src::XPos,
-    export sym: &Sym,
-    export type: &Type,
-    export note: string,
-    export nname: Object,
-    export offset: int64,
+    export embedded: uint8 `json:"Embedded"`,
+    export pos: src::XPos `json:"Pos"`,
+    export sym: &Sym `json:"Sym"`,
+    export type: &Type `json:"Type"`,
+    export note: string `json:"Note"`,
+    export nname: Object `json:"Nname"`,
+    export offset: int64 `json:"Offset"`,
 }
 
-const FIELD_IS_DDD = 1
-
-const FIELD_NOINTERFACE = 2
+const FIELD_IS_DDD = 1 << 0
+const FIELD_NOINTERFACE = 1 << 1
 
 export function (f: &Field).is_ddd() -> boolean {
-    return f.flags & FIELD_IS_DDD != 0
+    return (f.flags & FIELD_IS_DDD) != 0
 }
 
 export function (f: &Field).nointerface() -> boolean {
-    return f.flags & FIELD_NOINTERFACE != 0
+    return (f.flags & FIELD_NOINTERFACE) != 0
 }
 
-export function (mutable f: &Field).set_is_ddd(b: boolean) {
+export function (f: &Field).set_is_ddd(b: boolean) {
     f.flags.set(FIELD_IS_DDD, b)
 }
 
-export function (mutable f: &Field).set_nointerface(b: boolean) {
+export function (f: &Field).set_nointerface(b: boolean) {
     f.flags.set(FIELD_NOINTERFACE, b)
 }
 
-// Field.end returns the offset of the first byte immediately after this field.
+// End returns the offset of the first byte immediately after this field.
 export function (f: &Field).end() -> int64 {
     return f.offset + f.type.width
 }
 
-// Field.is_method reports whether f represents a method rather than a struct field.
-export function (mutable f: &Field).is_method() -> boolean {
-    return f.type.kind_field == TFUNC and f.type.recv() != nil
+// IsMethod reports whether f represents a method rather than a struct field.
+export function (f: &Field).is_method() -> boolean {
+    return (f.type.kind_field == TFUNC) and (f.type.recv() != nil)
 }
 
-// compare_fields compares two Field values by name.
+//x:linkname compare_fields cmd/compile/internal/types.CompareFields
+// CompareFields compares two Field values by name.
 export function compare_fields(a: &Field, b: &Field) -> integer {
     return compare_syms(a.sym, b.sym)
 }
 
-// Fields is a pointer to a slice of *Field.
+// fields is a pointer to a slice of *Field.
 // This saves space in Types that do not have fields or methods
 // compared to a simple slice of *Field.
 struct Fields {
     s: &[&Field],
 }
 
-// Fields.slice returns the entries in f as a slice.
+// Slice returns the entries in f as a slice.
 // Changes to the slice entries will be reflected in f.
 export function (f: &Fields).slice() -> [&Field] {
     if f.s == nil {
@@ -502,20 +466,21 @@ export function (f: &Fields).slice() -> [&Field] {
     return *f.s
 }
 
-// Fields.set sets f to a slice.
+// Set sets f to a slice.
 // This takes ownership of the slice.
-export function (mutable f: &Fields).set(s: [&Field]) {
+export function (f: &Fields).set(s: [&Field]) {
     if s.length() == 0 {
         f.s = nil
     } else {
-        let mutable t = s
+        let t = s
         f.s = &t
     }
 }
 
-// new_type returns a new Type of the specified kind.
+//x:linkname new_type cmd/compile/internal/types.newType
+// newType returns a new Type of the specified kind.
 function new_type(et: Kind) -> &Type {
-    let mutable t = &Type { kind_field: et, width: BADWIDTH }
+    let t = &Type { kind_field: et, width: BADWIDTH }
     t.underlying_field = t
     when t.kind_field is {
         TMAP => {
@@ -555,12 +520,13 @@ function new_type(et: Kind) -> &Type {
     return t
 }
 
-// new_array returns a new fixed-length array Type.
-export function new_array(mutable elem: &Type, bound: int64) -> &Type {
+//x:linkname new_array cmd/compile/internal/types.NewArray
+// NewArray returns a new fixed-length array Type.
+export function new_array(elem: &Type, bound: int64) -> &Type {
     if bound < 0 {
         base::fatalf("NewArray: invalid bound %v", bound)
     }
-    let mutable t = new_type(TARRAY)
+    let t = new_type(TARRAY)
     t.extra = &Array { elem: elem, bound: bound }
     if elem.has_shape() {
         t.set_has_shape(true)
@@ -571,10 +537,11 @@ export function new_array(mutable elem: &Type, bound: int64) -> &Type {
     return t
 }
 
-// new_slice returns the slice Type with element type elem.
-export function new_slice(mutable elem: &Type) -> &Type {
+//x:linkname new_slice cmd/compile/internal/types.NewSlice
+// NewSlice returns the slice Type with element type elem.
+export function new_slice(elem: &Type) -> &Type {
     {
-        let mutable t = elem.cache.slice
+        let t = elem.cache.slice
         if t != nil {
             if t.elem() != elem {
                 base::fatalf("elem mismatch")
@@ -585,19 +552,20 @@ export function new_slice(mutable elem: &Type) -> &Type {
             return t
         }
     }
-    let mutable t = new_type(TSLICE)
-    t.extra = Slice { elem: elem }
-    elem.cache.slice = t
+    let t_inner = new_type(TSLICE)
+    t_inner.extra = Slice { elem: elem }
+    elem.cache.slice = t_inner
     if elem.has_shape() {
-        t.set_has_shape(true)
+        t_inner.set_has_shape(true)
     }
-    return t
+    return t_inner
 }
 
-// new_chan returns a new chan Type with direction dir.
-export function new_chan(mutable elem: &Type, dir: ChanDir) -> &Type {
-    let mutable t = new_type(TCHAN)
-    let mutable ct = t.chan_type()
+//x:linkname new_chan cmd/compile/internal/types.NewChan
+// NewChan returns a new chan Type with direction dir.
+export function new_chan(elem: &Type, dir: ChanDir) -> &Type {
+    let t = new_type(TCHAN)
+    let ct = t.chan_type()
     ct.elem = elem
     ct.dir = dir
     if elem.has_shape() {
@@ -606,45 +574,51 @@ export function new_chan(mutable elem: &Type, dir: ChanDir) -> &Type {
     return t
 }
 
-export function new_tuple(mutable t1: &Type, mutable t2: &Type) -> &Type {
-    let mutable t = new_type(TTUPLE)
-    (assert_as<&Tuple>(t.extra)).first = t1
-    (assert_as<&Tuple>(t.extra)).second = t2
+//x:linkname new_tuple cmd/compile/internal/types.NewTuple
+export function new_tuple(t1: &Type, t2: &Type) -> &Type {
+    let t = new_type(TTUPLE)
+    assert_as<&Tuple>(t.extra).first = t1
+    assert_as<&Tuple>(t.extra).second = t2
     if t1.has_shape() or t2.has_shape() {
         t.set_has_shape(true)
     }
     return t
 }
 
-function new_results_inner(types: [&Type]) -> &Type {
+//x:linkname new_results_inner cmd/compile/internal/types.newResults
+function new_results_inner(types_inner: [&Type]) -> &Type {
     let t = new_type(TRESULTS)
-    (assert_as<&Results>(t.extra)).types = types
+    assert_as<&Results>(t.extra).types = types_inner
     return t
 }
 
-export function new_results(types: [&Type]) -> &Type {
-    if types.length() == 1 and types[0] == type_mem {
+//x:linkname new_results cmd/compile/internal/types.NewResults
+export function new_results(types_inner: [&Type]) -> &Type {
+    if (types_inner.length() == 1) and (types_inner[0] == type_mem) {
         return type_result_mem
     }
-    return new_results_inner(types)
+    return new_results_inner(types_inner)
 }
 
+//x:linkname new_ssa cmd/compile/internal/types.newSSA
 function new_ssa(name: string) -> &Type {
-    let mutable t = new_type(TSSA)
+    let t = new_type(TSSA)
     t.extra = name
     return t
 }
 
+//x:linkname new_simd cmd/compile/internal/types.newSIMD
 function new_simd(name: string) -> &Type {
-    let mutable t = new_ssa(name)
+    let t = new_ssa(name)
     t.is_simd_field = true
     return t
 }
 
-// new_map returns a new map Type with key type k and element (aka value) type v.
-export function new_map(mutable k: &Type, mutable v: &Type) -> &Type {
-    let mutable t = new_type(TMAP)
-    let mutable mt = t.map_type()
+//x:linkname new_map cmd/compile/internal/types.NewMap
+// NewMap returns a new map Type with key type k and element (aka value) type v.
+export function new_map(k: &Type, v: &Type) -> &Type {
+    let t = new_type(TMAP)
+    let mt = t.map_type()
     mt.key = k
     mt.elem = v
     if k.has_shape() or v.has_shape() {
@@ -653,18 +627,20 @@ export function new_map(mutable k: &Type, mutable v: &Type) -> &Type {
     return t
 }
 
-// new_ptr_cache_enabled controls whether *T Types are cached in T.
+//x:linkname new_ptr_cache_enabled cmd/compile/internal/types.NewPtrCacheEnabled
+// NewPtrCacheEnabled controls whether *T Types are cached in T.
 // Caching is disabled just before starting the backend.
 // This allows the backend to run concurrently.
 export let new_ptr_cache_enabled = true
 
-// new_ptr returns the pointer type pointing to t.
-export function new_ptr(mutable elem: &Type) -> &Type {
+//x:linkname new_ptr cmd/compile/internal/types.NewPtr
+// NewPtr returns the pointer type pointing to t.
+export function new_ptr(elem: &Type) -> &Type {
     if elem == nil {
         base::fatalf("NewPtr: pointer to elem Type is nil")
     }
     {
-        let mutable t = elem.cache.ptr
+        let t = elem.cache.ptr
         if t != nil {
             if t.elem() != elem {
                 base::fatalf("NewPtr: elem mismatch")
@@ -675,40 +651,43 @@ export function new_ptr(mutable elem: &Type) -> &Type {
             return t
         }
     }
-    let mutable t = new_type(TPTR)
-    t.extra = Ptr { elem: elem }
-    t.width = ptr_size as int64
-    t.align = ptr_size as uint8
-    t.int_regs = 1
+    let t_inner = new_type(TPTR)
+    t_inner.extra = Ptr { elem: elem }
+    t_inner.width = (ptr_size as int64)
+    t_inner.align = (ptr_size as uint8)
+    t_inner.int_regs = 1
     if new_ptr_cache_enabled {
-        elem.cache.ptr = t
+        elem.cache.ptr = t_inner
     }
     if elem.has_shape() {
-        t.set_has_shape(true)
+        t_inner.set_has_shape(true)
     }
-    t.alg = AMEM
+    t_inner.alg = AMEM
     if elem.noalg() {
-        t.set_noalg(true)
-        t.alg = ANOALG
+        t_inner.set_noalg(true)
+        t_inner.alg = ANOALG
     }
-    t.ptr_bytes = ptr_size as int64
-    return t
+    t_inner.ptr_bytes = (ptr_size as int64)
+    return t_inner
 }
 
-// new_chan_args returns a new TCHANARGS type for channel type c.
+//x:linkname new_chan_args cmd/compile/internal/types.NewChanArgs
+// NewChanArgs returns a new TCHANARGS type for channel type c.
 export function new_chan_args(c: &Type) -> &Type {
-    let mutable t = new_type(TCHANARGS)
+    let t = new_type(TCHANARGS)
     t.extra = ChanArgs { t: c }
     return t
 }
 
-// new_func_args returns a new TFUNCARGS type for func type f.
+//x:linkname new_func_args cmd/compile/internal/types.NewFuncArgs
+// NewFuncArgs returns a new TFUNCARGS type for func type f.
 export function new_func_args(f: &Type) -> &Type {
-    let mutable t = new_type(TFUNCARGS)
+    let t = new_type(TFUNCARGS)
     t.extra = FuncArgs { t: f }
     return t
 }
 
+//x:linkname new_field cmd/compile/internal/types.NewField
 export function new_field(pos: src::XPos, sym: &Sym, typ: &Type) -> &Field {
     let f = &Field { pos: pos, sym: sym, type: typ, offset: BADWIDTH }
     if typ == nil {
@@ -717,60 +696,63 @@ export function new_field(pos: src::XPos, sym: &Sym, typ: &Type) -> &Field {
     return f
 }
 
-// subst_any walks t, replacing instances of "any" with successive
+//x:linkname subst_any cmd/compile/internal/types.SubstAny
+// SubstAny walks t, replacing instances of "any" with successive
 // elements removed from types.  It returns the substituted type.
-export function subst_any(mutable t: &Type, mutable types: &[&Type]) -> &Type {
+export function subst_any(mutable t: &Type, types_inner: &[&Type]) -> &Type {
     if t == nil {
         return nil
     }
     when t.kind_field is {
+        _ => {
+        }
         TANY => {
-            if (*types).length() == 0 {
+            if (*types_inner).length() == 0 {
                 base::fatalf("SubstArgTypes: not enough argument types")
             }
-            t = (*types)[0]
-            *types = (*types)[1..]
+            t = (*types_inner)[0]
+            *types_inner = (*types_inner)[1..]
         }
         TPTR => {
-            let elem = subst_any(t.elem(), types)
+            let elem = subst_any(t.elem(), types_inner)
             if elem != t.elem() {
                 t = t.copy()
                 t.extra = Ptr { elem: elem }
             }
         }
         TARRAY => {
-            let elem = subst_any(t.elem(), types)
-            if elem != t.elem() {
+            let elem_inner = subst_any(t.elem(), types_inner)
+            if elem_inner != t.elem() {
                 t = t.copy()
-                (assert_as<&Array>(t.extra)).elem = elem
+                assert_as<&Array>(t.extra).elem = elem_inner
             }
         }
         TSLICE => {
-            let elem = subst_any(t.elem(), types)
-            if elem != t.elem() {
+            let elem_inner_2 = subst_any(t.elem(), types_inner)
+            if elem_inner_2 != t.elem() {
                 t = t.copy()
-                t.extra = Slice { elem: elem }
+                t.extra = Slice { elem: elem_inner_2 }
             }
         }
         TCHAN => {
-            let elem = subst_any(t.elem(), types)
-            if elem != t.elem() {
+            let elem_inner_3 = subst_any(t.elem(), types_inner)
+            if elem_inner_3 != t.elem() {
                 t = t.copy()
-                (assert_as<&Chan>(t.extra)).elem = elem
+                assert_as<&Chan>(t.extra).elem = elem_inner_3
             }
         }
         TMAP => {
-            let key = subst_any(t.key(), types)
-            let elem = subst_any(t.elem(), types)
-            if key != t.key() or elem != t.elem() {
+            let key = subst_any(t.key(), types_inner)
+            let elem_inner_4 = subst_any(t.elem(), types_inner)
+            if (key != t.key()) or (elem_inner_4 != t.elem()) {
                 t = t.copy()
-                (assert_as<&Map>(t.extra)).key = key
-                (assert_as<&Map>(t.extra)).elem = elem
+                assert_as<&Map>(t.extra).key = key
+                assert_as<&Map>(t.extra).elem = elem_inner_4
             }
         }
         TFUNC => {
             let mutable ft = t.func_type()
-            let all_params = subst_fields(ft.all_params, types)
+            let all_params = subst_fields(ft.all_params, types_inner)
             t = t.copy()
             ft = t.func_type()
             ft.all_params = all_params
@@ -780,62 +762,61 @@ export function subst_any(mutable t: &Type, mutable types: &[&Type]) -> &Type {
             rt.set_fields(t.results())
         }
         TSTRUCT => {
-            let nfs = subst_fields(t.fields(), types)
+            let nfs = subst_fields(t.fields(), types_inner)
             t = t.copy()
             t.set_fields(nfs)
-        }
-        _ => {
         }
     }
     return t
 }
 
-function subst_fields(fields: [&Field], types: &[&Type]) -> [&Field] {
-    let mutable nfs = ([&Field])::with_length(fields.length())
+//x:linkname subst_fields cmd/compile/internal/types.substFields
+function subst_fields(fields: [&Field], types_inner: &[&Type]) -> [&Field] {
+    let nfs = ([&Field])::with_length(fields.length())
     for (i, f) in fields {
-        let nft = subst_any(f.type, types)
+        let nft = subst_any(f.type, types_inner)
         nfs[i] = f.copy()
         nfs[i].type = nft
     }
     return nfs
 }
 
-// Type.copy returns a shallow copy of the Type.
+// copy returns a shallow copy of the Type.
 function (t: &Type).copy() -> &Type {
     if t == nil {
         return nil
     }
-    let mutable nt = *t
+    let nt = *t
     when t.kind_field is {
         TMAP => {
-            let mutable x = *assert_as<&Map>(t.extra)
+            let x = *assert_as<&Map>(t.extra)
             nt.extra = &x
         }
         TFORW => {
-            let mutable x = *assert_as<&Forward>(t.extra)
-            nt.extra = &x
+            let x_inner = *assert_as<&Forward>(t.extra)
+            nt.extra = &x_inner
         }
         TFUNC => {
-            let mutable x = *assert_as<&Func>(t.extra)
-            nt.extra = &x
+            let x_inner_2 = *assert_as<&Func>(t.extra)
+            nt.extra = &x_inner_2
         }
         TSTRUCT => {
-            let mutable x = *assert_as<&Struct>(t.extra)
-            nt.extra = &x
+            let x_inner_3 = *assert_as<&Struct>(t.extra)
+            nt.extra = &x_inner_3
         }
         TINTER => {
-            let mutable x = *assert_as<&Interface>(t.extra)
-            nt.extra = &x
+            let x_inner_4 = *assert_as<&Interface>(t.extra)
+            nt.extra = &x_inner_4
         }
         TCHAN => {
-            let mutable x = *assert_as<&Chan>(t.extra)
-            nt.extra = &x
+            let x_inner_5 = *assert_as<&Chan>(t.extra)
+            nt.extra = &x_inner_5
         }
         TARRAY => {
-            let mutable x = *assert_as<&Array>(t.extra)
-            nt.extra = &x
+            let x_inner_6 = *assert_as<&Array>(t.extra)
+            nt.extra = &x_inner_6
         }
-        TTUPLE | TSSA | TRESULTS => {
+        TTUPLE, TSSA, TRESULTS => {
             base::fatalf("ssa types cannot be copied")
         }
     }
@@ -846,7 +827,7 @@ function (t: &Type).copy() -> &Type {
 }
 
 export function (f: &Field).copy() -> &Field {
-    let mutable nf = *f
+    let nf = *f
     return &nf
 }
 
@@ -856,67 +837,67 @@ function (t: &Type).want_etype(et: Kind) {
     }
 }
 
-// Type.results_tuple returns the result type of signature type t as a tuple.
+// ResultsTuple returns the result type of signature type t as a tuple.
 // This can be used as the type of multi-valued call expressions.
-export function (mutable t: &Type).results_tuple() -> &Type {
+export function (t: &Type).results_tuple() -> &Type {
     return t.func_type().results_tuple
 }
 
-// Type.recvs returns a slice of receiver parameters of signature type t.
+// Recvs returns a slice of receiver parameters of signature type t.
 // The returned slice always has length 0 or 1.
-export function (mutable t: &Type).recvs() -> [&Field] {
+export function (t: &Type).recvs() -> [&Field] {
     return t.func_type().recvs()
 }
 
-// Type.params returns a slice of regular parameters of signature type t.
-export function (mutable t: &Type).params() -> [&Field] {
+// Params returns a slice of regular parameters of signature type t.
+export function (t: &Type).params() -> [&Field] {
     return t.func_type().params()
 }
 
-// Type.results returns a slice of result parameters of signature type t.
-export function (mutable t: &Type).results() -> [&Field] {
+// Results returns a slice of result parameters of signature type t.
+export function (t: &Type).results() -> [&Field] {
     return t.func_type().results()
 }
 
-// Type.recv_params_results returns a slice containing all of the
+// RecvParamsResults returns a slice containing all of the
 // signature's parameters in receiver (if any), (normal) parameters,
 // and then results.
-export function (mutable t: &Type).recv_params_results() -> [&Field] {
+export function (t: &Type).recv_params_results() -> [&Field] {
     return t.func_type().all_params
 }
 
-// Type.recv_params returns a slice containing the signature's receiver (if
+// RecvParams returns a slice containing the signature's receiver (if
 // any) followed by its (normal) parameters.
-export function (mutable t: &Type).recv_params() -> [&Field] {
+export function (t: &Type).recv_params() -> [&Field] {
     return t.func_type().recv_params()
 }
 
-// Type.params_results returns a slice containing the signature's (normal)
+// ParamsResults returns a slice containing the signature's (normal)
 // parameters followed by its results.
-export function (mutable t: &Type).params_results() -> [&Field] {
+export function (t: &Type).params_results() -> [&Field] {
     return t.func_type().params_results()
 }
 
-export function (mutable t: &Type).num_recvs() -> integer {
+export function (t: &Type).num_recvs() -> integer {
     return t.recvs().length()
 }
 
-export function (mutable t: &Type).num_params() -> integer {
+export function (t: &Type).num_params() -> integer {
     return t.params().length()
 }
 
-export function (mutable t: &Type).num_results() -> integer {
+export function (t: &Type).num_results() -> integer {
     return t.results().length()
 }
 
-// Type.is_variadic reports whether function type t is variadic.
-export function (mutable t: &Type).is_variadic() -> boolean {
+// IsVariadic reports whether function type t is variadic.
+export function (t: &Type).is_variadic() -> boolean {
     let n = t.num_params()
-    return n > 0 and t.param(n - 1).is_ddd()
+    return (n > 0) and t.param(n - 1).is_ddd()
 }
 
-// Type.recv returns the receiver of function type t, if any.
-export function (mutable t: &Type).recv() -> &Field {
+// Recv returns the receiver of function type t, if any.
+export function (t: &Type).recv() -> &Field {
     {
         let s = t.recvs()
         if s.length() == 1 {
@@ -926,112 +907,112 @@ export function (mutable t: &Type).recv() -> &Field {
     return nil
 }
 
-// Type.param returns the i'th parameter of signature type t.
-export function (mutable t: &Type).param(i: integer) -> &Field {
+// Param returns the i'th parameter of signature type t.
+export function (t: &Type).param(i: integer) -> &Field {
     return t.params()[i]
 }
 
-// Type.result returns the i'th result of signature type t.
-export function (mutable t: &Type).result(i: integer) -> &Field {
+// Result returns the i'th result of signature type t.
+export function (t: &Type).result(i: integer) -> &Field {
     return t.results()[i]
 }
 
-// Type.key returns the key type of map type t.
-export function (mutable t: &Type).key() -> &Type {
+// Key returns the key type of map type t.
+export function (t: &Type).key() -> &Type {
     t.want_etype(TMAP)
-    return (assert_as<&Map>(t.extra)).key
+    return assert_as<&Map>(t.extra).key
 }
 
-// Type.elem returns the type of elements of t.
+// Elem returns the type of elements of t.
 // Usable with pointers, channels, arrays, slices, and maps.
 export function (t: &Type).elem() -> &Type {
     when t.kind_field is {
         TPTR => {
-            return (assert_as<Ptr>(t.extra)).elem
+            return assert_as<Ptr>(t.extra).elem
         }
         TARRAY => {
-            return (assert_as<&Array>(t.extra)).elem
+            return assert_as<&Array>(t.extra).elem
         }
         TSLICE => {
-            return (assert_as<Slice>(t.extra)).elem
+            return assert_as<Slice>(t.extra).elem
         }
         TCHAN => {
-            return (assert_as<&Chan>(t.extra)).elem
+            return assert_as<&Chan>(t.extra).elem
         }
         TMAP => {
-            return (assert_as<&Map>(t.extra)).elem
+            return assert_as<&Map>(t.extra).elem
         }
     }
     base::fatalf("Type.Elem %s", t.kind_field)
     return nil
 }
 
-// Type.chan_args returns the channel type for TCHANARGS type t.
-export function (mutable t: &Type).chan_args() -> &Type {
+// ChanArgs returns the channel type for TCHANARGS type t.
+export function (t: &Type).chan_args() -> &Type {
     t.want_etype(TCHANARGS)
-    return (assert_as<ChanArgs>(t.extra)).t
+    return assert_as<ChanArgs>(t.extra).t
 }
 
-// Type.func_args returns the func type for TFUNCARGS type t.
-export function (mutable t: &Type).func_args() -> &Type {
+// FuncArgs returns the func type for TFUNCARGS type t.
+export function (t: &Type).func_args() -> &Type {
     t.want_etype(TFUNCARGS)
-    return (assert_as<FuncArgs>(t.extra)).t
+    return assert_as<FuncArgs>(t.extra).t
 }
 
-// Type.is_func_arg_struct reports whether t is a struct representing function parameters or results.
+// IsFuncArgStruct reports whether t is a struct representing function parameters or results.
 export function (t: &Type).is_func_arg_struct() -> boolean {
-    return t.kind_field == TSTRUCT and (assert_as<&Struct>(t.extra)).param_tuple
+    return (t.kind_field == TSTRUCT) and assert_as<&Struct>(t.extra).param_tuple
 }
 
-// Type.methods returns a pointer to the base methods (excluding embedding) for type t.
+// Methods returns a pointer to the base methods (excluding embedding) for type t.
 // These can either be concrete methods (for non-interface types) or interface
 // methods (for interface types).
-export function (mutable t: &Type).methods() -> [&Field] {
+export function (t: &Type).methods() -> [&Field] {
     return t.methods_field.slice()
 }
 
-// Type.all_methods returns a pointer to all the methods (including embedding) for type t.
+// AllMethods returns a pointer to all the methods (including embedding) for type t.
 // For an interface type, this is the set of methods that are typically iterated
 // over. For non-interface types, AllMethods() only returns a valid result after
 // CalcMethods() has been called at least once.
-export function (mutable t: &Type).all_methods() -> [&Field] {
+export function (t: &Type).all_methods() -> [&Field] {
     if t.kind_field == TINTER {
         calc_size(t)
     }
     return t.all_methods_field.slice()
 }
 
-// Type.set_methods sets the direct method set for type t (i.e., *not*
+// SetMethods sets the direct method set for type t (i.e., *not*
 // including promoted methods from embedded types).
-export function (mutable t: &Type).set_methods(fs: [&Field]) {
+export function (t: &Type).set_methods(fs: [&Field]) {
     t.methods_field.set(fs)
 }
 
-// Type.set_all_methods sets the set of all methods for type t (i.e.,
+// SetAllMethods sets the set of all methods for type t (i.e.,
 // including promoted methods from embedded types).
-export function (mutable t: &Type).set_all_methods(fs: [&Field]) {
+export function (t: &Type).set_all_methods(fs: [&Field]) {
     t.all_methods_field.set(fs)
 }
 
-// Type.fields_inner returns the fields of struct type t.
-function (mutable t: &Type).fields_inner() -> &Fields {
+// fields returns the fields of struct type t.
+function (t: &Type).fields_inner() -> &Fields {
     t.want_etype(TSTRUCT)
-    return &(assert_as<&Struct>(t.extra)).fields
+    return &assert_as<&Struct>(t.extra).fields
 }
 
-// Type.field returns the i'th field of struct type t.
-export function (mutable t: &Type).field(i: integer) -> &Field {
+// Field returns the i'th field of struct type t.
+export function (t: &Type).field(i: integer) -> &Field {
     return t.fields()[i]
 }
 
-// Type.fields returns a slice of containing all fields of
+// Fields returns a slice of containing all fields of
 // a struct type t.
-export function (mutable t: &Type).fields() -> [&Field] {
+export function (t: &Type).fields() -> [&Field] {
     return t.fields_inner().slice()
 }
 
-// Type.set_fields sets struct type t's fields to fields.
-function (mutable t: &Type).set_fields(fields: [&Field]) {
+// setFields sets struct type t's fields to fields.
+function (t: &Type).set_fields(fields: [&Field]) {
     if t.width_calculated() {
         base::fatalf("SetFields of %v: width previously calculated", t)
     }
@@ -1039,20 +1020,20 @@ function (mutable t: &Type).set_fields(fields: [&Field]) {
     t.fields_inner().set(fields)
 }
 
-// Type.set_interface sets the base methods of an interface type t.
-export function (mutable t: &Type).set_interface(methods: [&Field]) {
+// SetInterface sets the base methods of an interface type t.
+export function (t: &Type).set_interface(methods: [&Field]) {
     t.want_etype(TINTER)
     t.methods_field.set(methods)
 }
 
-// Type.arg_width returns the total aligned argument size for a function.
+// ArgWidth returns the total aligned argument size for a function.
 // It includes the receiver, parameters, and results.
-export function (mutable t: &Type).arg_width() -> int64 {
+export function (t: &Type).arg_width() -> int64 {
     t.want_etype(TFUNC)
-    return (assert_as<&Func>(t.extra)).argwid
+    return assert_as<&Func>(t.extra).argwid
 }
 
-// Type.size returns the width of t in bytes.
+// Size returns the width of t in bytes.
 export function (t: &Type).size() -> int64 {
     if t.kind_field == TSSA {
         return t.width
@@ -1061,10 +1042,10 @@ export function (t: &Type).size() -> int64 {
     return t.width
 }
 
-// Type.alignment returns the alignment of t in bytes.
+// Alignment returns the alignment of t in bytes.
 export function (t: &Type).alignment() -> int64 {
     calc_size(t)
-    return t.align as int64
+    return (t.align as int64)
 }
 
 export function (t: &Type).simple_string() -> string {
@@ -1072,30 +1053,30 @@ export function (t: &Type).simple_string() -> string {
 }
 
 // Cmp is a comparison between values a and b.
-// -1 if a < b
-// 0 if a == b
-// 1 if a > b
-export type Cmp = int8
+//
+//	-1 if a < b
+//	 0 if a == b
+//	 1 if a > b
+export newtype Cmp = int8
 
-export const CM_PLT = (-1) as Cmp
+export const CM_PLT = ((-1) as Cmp)
+export const CM_PEQ = (0 as Cmp)
+export const CM_PGT = (1 as Cmp)
 
-export const CM_PEQ = 0 as Cmp
-
-export const CM_PGT = 1 as Cmp
-
-// Type.compare compares types for purposes of the SSA back
+// Compare compares types for purposes of the SSA back
 // end, returning a Cmp (one of CMPlt, CMPeq, CMPgt).
 // The answers are correct for an optimizer
 // or code generator, but not necessarily typechecking.
 // The order chosen is arbitrary, only consistency and division
 // into equivalence classes (Types that compare CMPeq) matters.
-export function (mutable t: &Type).compare(x: &Type) -> Cmp {
+export function (t: &Type).compare(x: &Type) -> Cmp {
     if x == t {
         return CM_PEQ
     }
     return t.cmp(x)
 }
 
+//x:linkname cmp_for_ne cmd/compile/internal/types.cmpForNe
 function cmp_for_ne(x: boolean) -> Cmp {
     if x {
         return CM_PLT
@@ -1130,12 +1111,12 @@ function (r: &Sym).cmpsym(s: &Sym) -> Cmp {
     return CM_PEQ
 }
 
-// Type.cmp compares two *Types t and x, returning CMPlt,
+// cmp compares two *Types t and x, returning CMPlt,
 // CMPeq, CMPgt as t<x, t==x, t>x, for an arbitrary
 // and optimizer-centric notion of comparison.
 // TODO(josharian): make this safe for recursive interface types
 // and use in signatlist sorting. See issue 19869.
-function (mutable t: &Type).cmp(mutable x: &Type) -> Cmp {
+function (t: &Type).cmp(x: &Type) -> Cmp {
     if t == x {
         return CM_PEQ
     }
@@ -1148,20 +1129,20 @@ function (mutable t: &Type).cmp(mutable x: &Type) -> Cmp {
     if t.kind_field != x.kind_field {
         return cmp_for_ne(t.kind_field < x.kind_field)
     }
-    if t.obj_field != nil or x.obj_field != nil {
+    if (t.obj_field != nil) or (x.obj_field != nil) {
         when t.kind_field is {
             TUINT8 => {
-                if (t == types[TUINT8] or t == byte_type) and (x == types[TUINT8] or x == byte_type) {
+                if ((t == types[TUINT8]) or (t == byte_type)) and ((x == types[TUINT8]) or (x == byte_type)) {
                     return CM_PEQ
                 }
             }
             TINT32 => {
-                if (t == types[rune_type.kind_field] or t == rune_type) and (x == types[rune_type.kind_field] or x == rune_type) {
+                if ((t == types[rune_type.kind_field]) or (t == rune_type)) and ((x == types[rune_type.kind_field]) or (x == rune_type)) {
                     return CM_PEQ
                 }
             }
             TINTER => {
-                if (t == any_type and x.is_empty_interface()) or (x == any_type and t.is_empty_interface()) {
+                if ((t == any_type) and x.is_empty_interface()) or ((x == any_type) and t.is_empty_interface()) {
                     return CM_PEQ
                 }
             }
@@ -1177,7 +1158,7 @@ function (mutable t: &Type).cmp(mutable x: &Type) -> Cmp {
         return CM_PEQ
     }
     when t.kind_field is {
-        TBOOL | TFLOAT32 | TFLOAT64 | TCOMPLEX64 | TCOMPLEX128 | TUNSAFEPTR | TUINTPTR | TINT8 | TINT16 | TINT32 | TINT64 | TINT | TUINT8 | TUINT16 | TUINT32 | TUINT64 | TUINT => {
+        TBOOL, TFLOAT32, TFLOAT64, TCOMPLEX64, TCOMPLEX128, TUNSAFEPTR, TUINTPTR, TINT8, TINT16, TINT32, TINT64, TINT, TUINT8, TUINT16, TUINT32, TUINT64, TUINT => {
             return CM_PEQ
         }
         TSSA => {
@@ -1199,20 +1180,19 @@ function (mutable t: &Type).cmp(mutable x: &Type) -> Cmp {
         }
         TTUPLE => {
             let xtup = assert_as<&Tuple>(x.extra)
-            let mutable ttup = assert_as<&Tuple>(t.extra)
+            let ttup = assert_as<&Tuple>(t.extra)
             {
-                let c = ttup.first.compare(xtup.first)
-                if c != CM_PEQ {
-                    return c
+                let c_inner = ttup.first.compare(xtup.first)
+                if c_inner != CM_PEQ {
+                    return c_inner
                 }
             }
             return ttup.second.compare(xtup.second)
         }
         TRESULTS => {
             let x_results = assert_as<&Results>(x.extra)
-            let mutable t_results = assert_as<&Results>(t.extra)
-            let xl = x_results.types.length()
-            let tl = t_results.types.length()
+            let t_results = assert_as<&Results>(t.extra)
+            let (xl, tl) = (x_results.types.length(), t_results.types.length())
             if tl != xl {
                 if tl < xl {
                     return CM_PLT
@@ -1223,9 +1203,9 @@ function (mutable t: &Type).cmp(mutable x: &Type) -> Cmp {
                 let mutable i = 0
                 while i < tl {
                     {
-                        let c = t_results.types[i].compare(x_results.types[i])
-                        if c != CM_PEQ {
-                            return c
+                        let c_inner_2 = t_results.types[i].compare(x_results.types[i])
+                        if c_inner_2 != CM_PEQ {
+                            return c_inner_2
                         }
                     }
                     i += 1
@@ -1235,14 +1215,14 @@ function (mutable t: &Type).cmp(mutable x: &Type) -> Cmp {
         }
         TMAP => {
             {
-                let c = t.key().cmp(x.key())
-                if c != CM_PEQ {
-                    return c
+                let c_inner_3 = t.key().cmp(x.key())
+                if c_inner_3 != CM_PEQ {
+                    return c_inner_3
                 }
             }
             return t.elem().cmp(x.elem())
         }
-        TPTR | TSLICE => {
+        TPTR, TSLICE => {
         }
         TSTRUCT => {
             if t.struct_type().map == nil {
@@ -1255,10 +1235,9 @@ function (mutable t: &Type).cmp(mutable x: &Type) -> Cmp {
             let tfs = t.fields()
             let xfs = x.fields()
             {
-                let mutable i = 0
-                while i < tfs.length() and i < xfs.length() {
-                    let mutable t1 = tfs[i]
-                    let x1 = xfs[i]
+                let mutable i_inner = 0
+                while (i_inner < tfs.length()) and (i_inner < xfs.length()) {
+                    let (t1, x1) = (tfs[i_inner], xfs[i_inner])
                     if t1.embedded != x1.embedded {
                         return cmp_for_ne(t1.embedded < x1.embedded)
                     }
@@ -1266,18 +1245,18 @@ function (mutable t: &Type).cmp(mutable x: &Type) -> Cmp {
                         return cmp_for_ne(t1.note < x1.note)
                     }
                     {
-                        let c = t1.sym.cmpsym(x1.sym)
-                        if c != CM_PEQ {
-                            return c
+                        let c_inner_4 = t1.sym.cmpsym(x1.sym)
+                        if c_inner_4 != CM_PEQ {
+                            return c_inner_4
                         }
                     }
                     {
-                        let c = t1.type.cmp(x1.type)
-                        if c != CM_PEQ {
-                            return c
+                        let c_inner_5 = t1.type.cmp(x1.type)
+                        if c_inner_5 != CM_PEQ {
+                            return c_inner_5
                         }
                     }
-                    i += 1
+                    i_inner += 1
                 }
             }
             if tfs.length() != xfs.length() {
@@ -1286,69 +1265,64 @@ function (mutable t: &Type).cmp(mutable x: &Type) -> Cmp {
             return CM_PEQ
         }
         TINTER => {
-            let tfs = t.all_methods()
-            let xfs = x.all_methods()
+            let tfs_inner = t.all_methods()
+            let xfs_inner = x.all_methods()
             {
-                let mutable i = 0
-                while i < tfs.length() and i < xfs.length() {
-                    let mutable t1 = tfs[i]
-                    let x1 = xfs[i]
+                let mutable i_inner_2 = 0
+                while (i_inner_2 < tfs_inner.length()) and (i_inner_2 < xfs_inner.length()) {
+                    let (t1_inner, x1_inner) = (tfs_inner[i_inner_2], xfs_inner[i_inner_2])
                     {
-                        let c = t1.sym.cmpsym(x1.sym)
-                        if c != CM_PEQ {
-                            return c
+                        let c_inner_6 = t1_inner.sym.cmpsym(x1_inner.sym)
+                        if c_inner_6 != CM_PEQ {
+                            return c_inner_6
                         }
                     }
                     {
-                        let c = t1.type.cmp(x1.type)
-                        if c != CM_PEQ {
-                            return c
+                        let c_inner_7 = t1_inner.type.cmp(x1_inner.type)
+                        if c_inner_7 != CM_PEQ {
+                            return c_inner_7
                         }
                     }
-                    i += 1
+                    i_inner_2 += 1
                 }
             }
-            if tfs.length() != xfs.length() {
-                return cmp_for_ne(tfs.length() < xfs.length())
+            if tfs_inner.length() != xfs_inner.length() {
+                return cmp_for_ne(tfs_inner.length() < xfs_inner.length())
             }
             return CM_PEQ
         }
         TFUNC => {
             {
-                let tn = t.num_recvs()
-                let xn = x.num_recvs()
+                let (tn, xn) = (t.num_recvs(), x.num_recvs())
                 if tn != xn {
                     return cmp_for_ne(tn < xn)
                 }
             }
             {
-                let tn = t.num_params()
-                let xn = x.num_params()
-                if tn != xn {
-                    return cmp_for_ne(tn < xn)
+                let (tn_inner, xn_inner) = (t.num_params(), x.num_params())
+                if tn_inner != xn_inner {
+                    return cmp_for_ne(tn_inner < xn_inner)
                 }
             }
             {
-                let tn = t.num_results()
-                let xn = x.num_results()
-                if tn != xn {
-                    return cmp_for_ne(tn < xn)
+                let (tn_inner_2, xn_inner_2) = (t.num_results(), x.num_results())
+                if tn_inner_2 != xn_inner_2 {
+                    return cmp_for_ne(tn_inner_2 < xn_inner_2)
                 }
             }
             {
-                let tv = t.is_variadic()
-                let xv = x.is_variadic()
+                let (tv, xv) = (t.is_variadic(), x.is_variadic())
                 if tv != xv {
                     return cmp_for_ne(not tv)
                 }
             }
-            let tfs = t.recv_params_results()
-            let xfs = x.recv_params_results()
-            for (i, tf) in tfs {
+            let tfs_inner_2 = t.recv_params_results()
+            let xfs_inner_2 = x.recv_params_results()
+            for (i_inner_3, tf) in tfs_inner_2 {
                 {
-                    let c = tf.type.cmp(xfs[i].type)
-                    if c != CM_PEQ {
-                        return c
+                    let c_inner_8 = tf.type.cmp(xfs_inner_2[i_inner_3].type)
+                    if c_inner_8 != CM_PEQ {
+                        return c_inner_8
                     }
                 }
             }
@@ -1372,19 +1346,20 @@ function (mutable t: &Type).cmp(mutable x: &Type) -> Cmp {
     return t.elem().cmp(x.elem())
 }
 
-// Type.is_kind reports whether t is a Type of the specified kind.
+// IsKind reports whether t is a Type of the specified kind.
 export function (t: &Type).is_kind(et: Kind) -> boolean {
-    return t != nil and t.kind_field == et
+    return (t != nil) and (t.kind_field == et)
 }
 
 export function (t: &Type).is_boolean() -> boolean {
     return t.kind_field == TBOOL
 }
 
-let unsigned_e_type = ([Kind; 12]) { 0, TUINT8, TUINT8, TUINT16, TUINT16, TUINT32, TUINT32, TUINT64, TUINT64, TUINT, TUINT, TUINTPTR }
+//x:linkname unsigned_e_type cmd/compile/internal/types.unsignedEType
+let unsigned_e_type = ([Kind; 12]) { TINT8: TUINT8, TUINT8: TUINT8, TINT16: TUINT16, TUINT16: TUINT16, TINT32: TUINT32, TUINT32: TUINT32, TINT64: TUINT64, TUINT64: TUINT64, TINT: TUINT, TUINT: TUINT, TUINTPTR: TUINTPTR }
 
-// Type.to_unsigned returns the unsigned equivalent of integer type t.
-export function (mutable t: &Type).to_unsigned() -> &Type {
+// ToUnsigned returns the unsigned equivalent of integer type t.
+export function (t: &Type).to_unsigned() -> &Type {
     if not t.is_integer() {
         base::fatalf("unsignedType(%v)", t)
     }
@@ -1393,16 +1368,16 @@ export function (mutable t: &Type).to_unsigned() -> &Type {
 
 export function (t: &Type).is_integer() -> boolean {
     when t.kind_field is {
-        TINT8 | TUINT8 | TINT16 | TUINT16 | TINT32 | TUINT32 | TINT64 | TUINT64 | TINT | TUINT | TUINTPTR => {
+        TINT8, TUINT8, TINT16, TUINT16, TINT32, TUINT32, TINT64, TUINT64, TINT, TUINT, TUINTPTR => {
             return true
         }
     }
-    return t == untyped_int or t == untyped_rune
+    return (t == untyped_int) or (t == untyped_rune)
 }
 
 export function (t: &Type).is_signed() -> boolean {
     when t.kind_field is {
-        TINT8 | TINT16 | TINT32 | TINT64 | TINT => {
+        TINT8, TINT16, TINT32, TINT64, TINT => {
             return true
         }
     }
@@ -1411,7 +1386,7 @@ export function (t: &Type).is_signed() -> boolean {
 
 export function (t: &Type).is_unsigned() -> boolean {
     when t.kind_field is {
-        TUINT8 | TUINT16 | TUINT32 | TUINT64 | TUINT | TUINTPTR => {
+        TUINT8, TUINT16, TUINT32, TUINT64, TUINT, TUINTPTR => {
             return true
         }
     }
@@ -1419,47 +1394,47 @@ export function (t: &Type).is_unsigned() -> boolean {
 }
 
 export function (t: &Type).is_float() -> boolean {
-    return t.kind_field == TFLOAT32 or t.kind_field == TFLOAT64 or t == untyped_float
+    return (t.kind_field == TFLOAT32) or (t.kind_field == TFLOAT64) or (t == untyped_float)
 }
 
 export function (t: &Type).is_complex() -> boolean {
-    return t.kind_field == TCOMPLEX64 or t.kind_field == TCOMPLEX128 or t == untyped_complex
+    return (t.kind_field == TCOMPLEX64) or (t.kind_field == TCOMPLEX128) or (t == untyped_complex)
 }
 
-// Type.is_ptr reports whether t is a regular Go pointer type.
+// IsPtr reports whether t is a regular Go pointer type.
 // This does not include unsafe.Pointer.
 export function (t: &Type).is_ptr() -> boolean {
     return t.kind_field == TPTR
 }
 
-// Type.is_ptr_elem reports whether t is the element of a pointer (to t).
+// IsPtrElem reports whether t is the element of a pointer (to t).
 export function (t: &Type).is_ptr_elem() -> boolean {
     return t.cache.ptr != nil
 }
 
-// Type.is_unsafe_ptr reports whether t is an unsafe pointer.
+// IsUnsafePtr reports whether t is an unsafe pointer.
 export function (t: &Type).is_unsafe_ptr() -> boolean {
     return t.kind_field == TUNSAFEPTR
 }
 
-// Type.is_uintptr reports whether t is a uintptr.
+// IsUintptr reports whether t is a uintptr.
 export function (t: &Type).is_uintptr() -> boolean {
     return t.kind_field == TUINTPTR
 }
 
-// Type.is_ptr_shaped reports whether t is represented by a single machine pointer.
+// IsPtrShaped reports whether t is represented by a single machine pointer.
 // In addition to regular Go pointer types, this includes map, channel, and
 // function types and unsafe.Pointer. It does not include array or struct types
 // that consist of a single pointer shaped type.
 // TODO(mdempsky): Should it? See golang.org/issue/15028.
 export function (t: &Type).is_ptr_shaped() -> boolean {
-    return t.kind_field == TPTR or t.kind_field == TUNSAFEPTR or t.kind_field == TMAP or t.kind_field == TCHAN or t.kind_field == TFUNC
+    return (t.kind_field == TPTR) or (t.kind_field == TUNSAFEPTR) or (t.kind_field == TMAP) or (t.kind_field == TCHAN) or (t.kind_field == TFUNC)
 }
 
-// Type.has_nil reports whether the set of values determined by t includes nil.
+// HasNil reports whether the set of values determined by t includes nil.
 export function (t: &Type).has_nil() -> boolean {
     when t.kind_field is {
-        TCHAN | TFUNC | TINTER | TMAP | TNIL | TPTR | TSLICE | TUNSAFEPTR => {
+        TCHAN, TFUNC, TINTER, TMAP, TNIL, TPTR, TSLICE, TUNSAFEPTR => {
             return true
         }
     }
@@ -1494,18 +1469,18 @@ export function (t: &Type).is_interface() -> boolean {
     return t.kind_field == TINTER
 }
 
-// Type.is_empty_interface reports whether t is an empty interface type.
-export function (mutable t: &Type).is_empty_interface() -> boolean {
-    return t.is_interface() and t.all_methods().length() == 0
+// IsEmptyInterface reports whether t is an empty interface type.
+export function (t: &Type).is_empty_interface() -> boolean {
+    return t.is_interface() and (t.all_methods().length() == 0)
 }
 
-// Type.is_scalar reports whether 't' is a scalar Go type, e.g.
+// IsScalar reports whether 't' is a scalar Go type, e.g.
 // bool/int/float/complex. Note that struct and array types consisting
 // of a single scalar element are not considered scalar, likewise
 // pointer types are also not considered scalar.
 export function (t: &Type).is_scalar() -> boolean {
     when t.kind_field is {
-        TBOOL | TINT8 | TUINT8 | TINT16 | TUINT16 | TINT32 | TUINT32 | TINT64 | TUINT64 | TINT | TUINT | TUINTPTR | TCOMPLEX64 | TCOMPLEX128 | TFLOAT32 | TFLOAT64 => {
+        TBOOL, TINT8, TUINT8, TINT16, TUINT16, TINT32, TUINT32, TINT64, TUINT64, TINT, TUINT, TUINTPTR, TCOMPLEX64, TCOMPLEX128, TFLOAT32, TFLOAT64 => {
             return true
         }
     }
@@ -1516,21 +1491,21 @@ export function (t: &Type).ptr_to() -> &Type {
     return new_ptr(t)
 }
 
-export function (mutable t: &Type).num_fields() -> integer {
+export function (t: &Type).num_fields() -> integer {
     if t.kind_field == TRESULTS {
-        return (assert_as<&Results>(t.extra)).types.length()
+        return assert_as<&Results>(t.extra).types.length()
     }
     return t.fields().length()
 }
 
-export function (mutable t: &Type).field_type(i: integer) -> &Type {
+export function (t: &Type).field_type(i: integer) -> &Type {
     if t.kind_field == TTUPLE {
         when i is {
             0 => {
-                return (assert_as<&Tuple>(t.extra)).first
+                return assert_as<&Tuple>(t.extra).first
             }
             1 => {
-                return (assert_as<&Tuple>(t.extra)).second
+                return assert_as<&Tuple>(t.extra).second
             }
             _ => {
                 panic("bad tuple index")
@@ -1538,25 +1513,29 @@ export function (mutable t: &Type).field_type(i: integer) -> &Type {
         }
     }
     if t.kind_field == TRESULTS {
-        return (assert_as<&Results>(t.extra)).types[i]
+        return assert_as<&Results>(t.extra).types[i]
     }
     return t.field(i).type
 }
 
-export function (mutable t: &Type).field_off(i: integer) -> int64 {
+export function (t: &Type).field_off(i: integer) -> int64 {
     return t.field(i).offset
 }
 
-export function (mutable t: &Type).field_name(i: integer) -> string {
+export function (t: &Type).field_name(i: integer) -> string {
     return t.field(i).sym.name
 }
 
-// Type.offset_of reports the offset of the field of a struct.
-// The field is looked up by name.
+// normalize_field_name maps Go-style and X-style field names to the same
+// key so debugger layout lookups (for example "TFlag" vs "t_flag") succeed.
 function normalize_field_name(name: string) -> string {
+    let mutable n = name
+    if strings::has_suffix(n, "_field") {
+        n = n[0..<n.length() - 6]
+    }
     let mutable b = strings::Builder {}
-    for i in 0..<name.length() {
-        let c = name[i]
+    for i in 0..<n.length() {
+        let c = n[i]
         if c == '_' {
             continue
         }
@@ -1569,7 +1548,9 @@ function normalize_field_name(name: string) -> string {
     return b.string()
 }
 
-export function (mutable t: &Type).offset_of(name: string) -> int64 {
+// OffsetOf reports the offset of the field of a struct.
+// The field is looked up by name.
+export function (t: &Type).offset_of(name: string) -> int64 {
     if t.kind_field != TSTRUCT {
         base::fatalf("can't call OffsetOf on non-struct %v", t)
     }
@@ -1582,24 +1563,23 @@ export function (mutable t: &Type).offset_of(name: string) -> int64 {
     return -1
 }
 
-export function (mutable t: &Type).num_elem() -> int64 {
+export function (t: &Type).num_elem() -> int64 {
     t.want_etype(TARRAY)
-    return (assert_as<&Array>(t.extra)).bound
+    return assert_as<&Array>(t.extra).bound
 }
 
-type ComponentsIncludeBlankFields = boolean
+newtype ComponentsIncludeBlankFields = boolean
 
 export const IGNORE_BLANK_FIELDS: ComponentsIncludeBlankFields = false
-
 export const COUNT_BLANK_FIELDS: ComponentsIncludeBlankFields = true
 
-// Type.num_components returns the number of primitive elements that compose t.
+// NumComponents returns the number of primitive elements that compose t.
 // Struct and array types are flattened for the purpose of counting.
 // All other types (including string, slice, and interface types) count as one element.
 // If countBlank is IgnoreBlankFields, then blank struct fields
 // (and their comprised elements) are excluded from the count.
 // struct { x, y [3]int } has six components; [10]struct{ x, y string } has twenty.
-export function (mutable t: &Type).num_components(count_blank: ComponentsIncludeBlankFields) -> int64 {
+export function (t: &Type).num_components(count_blank: ComponentsIncludeBlankFields) -> int64 {
     when t.kind_field is {
         TSTRUCT => {
             if t.is_func_arg_struct() {
@@ -1607,7 +1587,7 @@ export function (mutable t: &Type).num_components(count_blank: ComponentsInclude
             }
             let mutable n: int64 = 0
             for f in t.fields() {
-                if count_blank == IGNORE_BLANK_FIELDS and f.sym.is_blank() {
+                if (count_blank == IGNORE_BLANK_FIELDS) and f.sym.is_blank() {
                     continue
                 }
                 n += f.type.num_components(count_blank)
@@ -1621,11 +1601,11 @@ export function (mutable t: &Type).num_components(count_blank: ComponentsInclude
     return 1
 }
 
-// Type.sole_component returns the only primitive component in t,
+// SoleComponent returns the only primitive component in t,
 // if there is exactly one. Otherwise, it returns nil.
 // Components are counted as in NumComponents, including blank fields.
 // Keep in sync with cmd/compile/internal/walk/convert.go:soleComponent.
-export function (mutable t: &Type).sole_component() -> &Type {
+export function (t: &Type).sole_component() -> &Type {
     when t.kind_field is {
         TSTRUCT => {
             if t.is_func_arg_struct() {
@@ -1646,21 +1626,21 @@ export function (mutable t: &Type).sole_component() -> &Type {
     return t
 }
 
-// Type.chan_dir returns the direction of a channel type t.
+// ChanDir returns the direction of a channel type t.
 // The direction will be one of Crecv, Csend, or Cboth.
-export function (mutable t: &Type).chan_dir() -> ChanDir {
+export function (t: &Type).chan_dir() -> ChanDir {
     t.want_etype(TCHAN)
-    return (assert_as<&Chan>(t.extra)).dir
+    return assert_as<&Chan>(t.extra).dir
 }
 
 export function (t: &Type).is_memory() -> boolean {
-    if t == type_mem or (t.kind_field == TTUPLE and (assert_as<&Tuple>(t.extra)).second == type_mem) {
+    if (t == type_mem) or ((t.kind_field == TTUPLE) and (assert_as<&Tuple>(t.extra).second == type_mem)) {
         return true
     }
     if t.kind_field == TRESULTS {
         {
-            let types = (assert_as<&Results>(t.extra)).types
-            if types.length() > 0 and types[types.length() - 1] == type_mem {
+            let types_inner = assert_as<&Results>(t.extra).types
+            if (types_inner.length() > 0) and (types_inner[types_inner.length() - 1] == type_mem) {
                 return true
             }
         }
@@ -1684,31 +1664,33 @@ export function (t: &Type).is_results() -> boolean {
     return t.kind_field == TRESULTS
 }
 
-// Type.is_untyped reports whether t is an untyped type.
+// IsUntyped reports whether t is an untyped type.
 export function (t: &Type).is_untyped() -> boolean {
     if t == nil {
         return false
     }
-    if t == untyped_string or t == untyped_bool {
+    if (t == untyped_string) or (t == untyped_bool) {
         return true
     }
     when t.kind_field is {
-        TNIL | TIDEAL => {
+        TNIL, TIDEAL => {
             return true
         }
     }
     return false
 }
 
-// Type.has_pointers reports whether t contains a heap pointer.
+// HasPointers reports whether t contains a heap pointer.
 // Note that this function ignores pointers to not-in-heap types.
 export function (t: &Type).has_pointers() -> boolean {
     return ptr_data_size(t) > 0
 }
 
+//x:linkname recv_type cmd/compile/internal/types.recvType
 let mutable recv_type: &Type
 
-// fake_recv_type returns the singleton type used for interface method receivers.
+//x:linkname fake_recv_type cmd/compile/internal/types.FakeRecvType
+// FakeRecvType returns the singleton type used for interface method receivers.
 export function fake_recv_type() -> &Type {
     if recv_type == nil {
         recv_type = new_ptr(new_type(TSTRUCT))
@@ -1716,30 +1698,32 @@ export function fake_recv_type() -> &Type {
     return recv_type
 }
 
+//x:linkname fake_recv cmd/compile/internal/types.FakeRecv
 export function fake_recv() -> &Field {
     return new_field(base::autogenerated_pos, nil, fake_recv_type())
 }
 
+//x:linkname type_invalid cmd/compile/internal/types.TypeInvalid
 // TSSA types. HasPointers assumes these are pointer-free.
 export let type_invalid = new_ssa("invalid")
-
+//x:linkname type_mem cmd/compile/internal/types.TypeMem
 export let type_mem = new_ssa("mem")
-
+//x:linkname type_flags cmd/compile/internal/types.TypeFlags
 export let type_flags = new_ssa("flags")
-
+//x:linkname type_void cmd/compile/internal/types.TypeVoid
 export let type_void = new_ssa("void")
-
+//x:linkname type_int128 cmd/compile/internal/types.TypeInt128
 export let mutable type_int128 = new_ssa("int128")
-
+//x:linkname type_vec128 cmd/compile/internal/types.TypeVec128
 export let mutable type_vec128 = new_simd("vec128")
-
+//x:linkname type_vec256 cmd/compile/internal/types.TypeVec256
 export let mutable type_vec256 = new_simd("vec256")
-
+//x:linkname type_vec512 cmd/compile/internal/types.TypeVec512
 export let mutable type_vec512 = new_simd("vec512")
-
+//x:linkname type_mask cmd/compile/internal/types.TypeMask
 export let mutable type_mask = new_simd("mask")
-
-export let type_result_mem = new_results_inner([type_mem])
+//x:linkname type_result_mem cmd/compile/internal/types.TypeResultMem
+export let type_result_mem = new_results_inner(([&Type]) { type_mem })
 
 function init() {
     type_int128.width = 16
@@ -1754,34 +1738,35 @@ function init() {
     type_mask.align = 8
 }
 
-// new_named returns a new named type for the given type name. obj should be an
+//x:linkname new_named cmd/compile/internal/types.NewNamed
+// NewNamed returns a new named type for the given type name. obj should be an
 // ir.Name. The new type is incomplete (marked as TFORW kind), and the underlying
 // type should be set later via SetUnderlying(). References to the type are
 // maintained until the type is filled in, so those references can be updated when
 // the type is complete.
 export function new_named(obj: Object) -> &Type {
-    let mutable t = new_type(TFORW)
+    let t = new_type(TFORW)
     t.obj_field = obj
     let sym = obj.sym()
     if sym.pkg == shape_pkg {
         t.set_is_shape(true)
         t.set_has_shape(true)
     }
-    if sym.pkg.path == "internal/runtime/sys" and (sym.name == "nih" or sym.name == "Nih") {
+    if (sym.pkg.path == "internal/runtime/sys") and (sym.name == "nih" or sym.name == "Nih") {
         t.set_not_in_heap(true)
     }
     return t
 }
 
-// Type.obj returns the canonical type name node for a named type t, nil for an unnamed type.
+// Obj returns the canonical type name node for a named type t, nil for an unnamed type.
 export function (t: &Type).obj() -> Object {
     return t.obj_field
 }
 
-// Type.set_underlying sets the underlying type of an incomplete type (i.e. type whose kind
+// SetUnderlying sets the underlying type of an incomplete type (i.e. type whose kind
 // is currently TFORW). SetUnderlying automatically updates any types that were waiting
 // for this type to be completed.
-export function (mutable t: &Type).set_underlying(mutable underlying: &Type) {
+export function (t: &Type).set_underlying(underlying: &Type) {
     if underlying.kind_field == TFORW {
         underlying.forward_type().copyto = underlying.forward_type().copyto.appending(t)
         return
@@ -1819,22 +1804,24 @@ export function (mutable t: &Type).set_underlying(mutable underlying: &Type) {
     }
 }
 
+//x:linkname fields_has_shape cmd/compile/internal/types.fieldsHasShape
 function fields_has_shape(fields: [&Field]) -> boolean {
     for f in fields {
-        if f.type != nil and f.type.has_shape() {
+        if (f.type != nil) and f.type.has_shape() {
             return true
         }
     }
     return false
 }
 
-// new_interface returns a new interface for the given methods and
+//x:linkname new_interface cmd/compile/internal/types.NewInterface
+// NewInterface returns a new interface for the given methods and
 // embedded types. Embedded types are specified as fields with no Sym.
 export function new_interface(methods: [&Field]) -> &Type {
-    let mutable t = new_type(TINTER)
+    let t = new_type(TINTER)
     t.set_interface(methods)
     for f in methods {
-        if f.type != nil and f.type.has_shape() {
+        if (f.type != nil) and f.type.has_shape() {
             t.set_has_shape(true)
             break
         }
@@ -1842,7 +1829,8 @@ export function new_interface(methods: [&Field]) -> &Type {
     return t
 }
 
-// new_signature returns a new function type for the given receiver,
+//x:linkname new_signature cmd/compile/internal/types.NewSignature
+// NewSignature returns a new function type for the given receiver,
 // parameters, and results, any of which may be nil.
 export function new_signature(recv: &Field, params: [&Field], results: [&Field]) -> &Type {
     let mutable start_params = 0
@@ -1850,16 +1838,16 @@ export function new_signature(recv: &Field, params: [&Field], results: [&Field])
         start_params = 1
     }
     let start_results = start_params + params.length()
-    let mutable all_params = ([&Field])::with_length(start_results + results.length())
+    let all_params = ([&Field])::with_length(start_results + results.length())
     if recv != nil {
         all_params[0] = recv
     }
     all_params[start_params..].copy_from(params)
     all_params[start_results..].copy_from(results)
-    let mutable t = new_type(TFUNC)
-    let mutable ft = t.func_type()
+    let t = new_type(TFUNC)
+    let ft = t.func_type()
     let funargs = function(fields: [&Field]) -> &Type {
-        let mutable s = new_struct(fields)
+        let s = new_struct(fields)
         s.struct_type().param_tuple = true
         return s
     }
@@ -1873,9 +1861,10 @@ export function new_signature(recv: &Field, params: [&Field], results: [&Field])
     return t
 }
 
-// new_struct returns a new struct with the given fields.
+//x:linkname new_struct cmd/compile/internal/types.NewStruct
+// NewStruct returns a new struct with the given fields.
 export function new_struct(fields: [&Field]) -> &Type {
-    let mutable t = new_type(TSTRUCT)
+    let t = new_type(TSTRUCT)
     t.set_fields(fields)
     if fields_has_shape(fields) {
         t.set_has_shape(true)
@@ -1889,24 +1878,27 @@ export function new_struct(fields: [&Field]) -> &Type {
     return t
 }
 
+//x:linkname is_int cmd/compile/internal/types.IsInt
 export let mutable is_int: [boolean; NTYPE]
-
+//x:linkname is_float cmd/compile/internal/types.IsFloat
 export let mutable is_float: [boolean; NTYPE]
-
+//x:linkname is_complex cmd/compile/internal/types.IsComplex
 export let mutable is_complex: [boolean; NTYPE]
-
+//x:linkname is_simple cmd/compile/internal/types.IsSimple
 export let mutable is_simple: [boolean; NTYPE]
 
+//x:linkname is_ordered cmd/compile/internal/types.IsOrdered
 export let mutable is_ordered: [boolean; NTYPE]
 
-// is_reflexive reports whether t has a reflexive equality operator.
+//x:linkname is_reflexive cmd/compile/internal/types.IsReflexive
+// IsReflexive reports whether t has a reflexive equality operator.
 // That is, if x==x for all x of type t.
-export function is_reflexive(mutable t: &Type) -> boolean {
+export function is_reflexive(t: &Type) -> boolean {
     when t.kind() is {
-        TBOOL | TINT | TUINT | TINT8 | TUINT8 | TINT16 | TUINT16 | TINT32 | TUINT32 | TINT64 | TUINT64 | TUINTPTR | TPTR | TUNSAFEPTR | TSTRING | TCHAN => {
+        TBOOL, TINT, TUINT, TINT8, TUINT8, TINT16, TUINT16, TINT32, TUINT32, TINT64, TUINT64, TUINTPTR, TPTR, TUNSAFEPTR, TSTRING, TCHAN => {
             return true
         }
-        TFLOAT32 | TFLOAT64 | TCOMPLEX64 | TCOMPLEX128 | TINTER => {
+        TFLOAT32, TFLOAT64, TCOMPLEX64, TCOMPLEX128, TINTER => {
             return false
         }
         TARRAY => {
@@ -1927,28 +1919,32 @@ export function is_reflexive(mutable t: &Type) -> boolean {
     }
 }
 
+//x:linkname is_direct_iface cmd/compile/internal/types.IsDirectIface
 // Can this type be stored directly in an interface word?
 // Yes, if the representation is a single pointer.
-export function is_direct_iface(mutable t: &Type) -> boolean {
-    return t.size() == ptr_size as int64 and ptr_data_size(t) == ptr_size as int64
+export function is_direct_iface(t: &Type) -> boolean {
+    return (t.size() == (ptr_size as int64)) and (ptr_data_size(t) == (ptr_size as int64))
 }
 
-// is_interface_method reports whether (field) m is
+//x:linkname is_interface_method cmd/compile/internal/types.IsInterfaceMethod
+// IsInterfaceMethod reports whether (field) m is
 // an interface method. Such methods have the
 // special receiver type types.FakeRecvType().
-export function is_interface_method(mutable f: &Type) -> boolean {
+export function is_interface_method(f: &Type) -> boolean {
     return f.recv().type == fake_recv_type()
 }
 
-// is_method_applicable reports whether method m can be called on a
+//x:linkname is_method_applicable cmd/compile/internal/types.IsMethodApplicable
+// IsMethodApplicable reports whether method m can be called on a
 // value of type t. This is necessary because we compute a single
 // method set for both T and *T, but some *T methods are not
 // applicable to T receivers.
-export function is_method_applicable(mutable t: &Type, mutable m: &Field) -> boolean {
-    return t.is_ptr() or not m.type.recv().type.is_ptr() or is_interface_method(m.type) or m.embedded == 2
+export function is_method_applicable(t: &Type, m: &Field) -> boolean {
+    return t.is_ptr() or not m.type.recv().type.is_ptr() or is_interface_method(m.type) or (m.embedded == 2)
 }
 
-// runtime_sym_name returns the name of s if it's in package "runtime"; otherwise
+//x:linkname runtime_sym_name cmd/compile/internal/types.RuntimeSymName
+// RuntimeSymName returns the name of s if it's in package "runtime"; otherwise
 // it returns "".
 export function runtime_sym_name(s: &Sym) -> string {
     if s.pkg.path == "runtime" {
@@ -1957,7 +1953,8 @@ export function runtime_sym_name(s: &Sym) -> string {
     return ""
 }
 
-// reflect_sym_name returns the name of s if it's in package "reflect"; otherwise
+//x:linkname reflect_sym_name cmd/compile/internal/types.ReflectSymName
+// ReflectSymName returns the name of s if it's in package "reflect"; otherwise
 // it returns "".
 export function reflect_sym_name(s: &Sym) -> string {
     if s.pkg.path == "reflect" {
@@ -1966,24 +1963,28 @@ export function reflect_sym_name(s: &Sym) -> string {
     return ""
 }
 
-// is_no_instrument_pkg reports whether p is a package that
+//x:linkname is_no_instrument_pkg cmd/compile/internal/types.IsNoInstrumentPkg
+// IsNoInstrumentPkg reports whether p is a package that
 // should not be instrumented.
 export function is_no_instrument_pkg(p: &Pkg) -> boolean {
     return objabi::lookup_pkg_special(p.path).no_instrument
 }
 
-// is_no_race_pkg reports whether p is a package that
+//x:linkname is_no_race_pkg cmd/compile/internal/types.IsNoRacePkg
+// IsNoRacePkg reports whether p is a package that
 // should not be race instrumented.
 export function is_no_race_pkg(p: &Pkg) -> boolean {
     return objabi::lookup_pkg_special(p.path).no_race_func
 }
 
-// is_runtime_pkg reports whether p is a runtime package.
+//x:linkname is_runtime_pkg cmd/compile/internal/types.IsRuntimePkg
+// IsRuntimePkg reports whether p is a runtime package.
 export function is_runtime_pkg(p: &Pkg) -> boolean {
     return objabi::lookup_pkg_special(p.path).runtime
 }
 
-// receiver_base_type returns the underlying type, if any,
+//x:linkname receiver_base_type cmd/compile/internal/types.ReceiverBaseType
+// ReceiverBaseType returns the underlying type, if any,
 // that owns methods with receiver parameter t.
 // The result is either a named type or an anonymous struct.
 export function receiver_base_type(mutable t: &Type) -> &Type {
@@ -1999,21 +2000,22 @@ export function receiver_base_type(mutable t: &Type) -> &Type {
             return nil
         }
     }
-    if t.sym() == nil and not t.is_struct() {
+    if (t.sym() == nil) and not t.is_struct() {
         return nil
     }
     if is_simple[t.kind()] {
         return t
     }
     when t.kind() is {
-        TARRAY | TCHAN | TFUNC | TMAP | TSLICE | TSTRING | TSTRUCT => {
+        TARRAY, TCHAN, TFUNC, TMAP, TSLICE, TSTRING, TSTRUCT => {
             return t
         }
     }
     return nil
 }
 
-export function float_for_complex(mutable t: &Type) -> &Type {
+//x:linkname float_for_complex cmd/compile/internal/types.FloatForComplex
+export function float_for_complex(t: &Type) -> &Type {
     when t.kind() is {
         TCOMPLEX64 => {
             return types[TFLOAT32]
@@ -2026,7 +2028,8 @@ export function float_for_complex(mutable t: &Type) -> &Type {
     return nil
 }
 
-export function complex_for_float(mutable t: &Type) -> &Type {
+//x:linkname complex_for_float cmd/compile/internal/types.ComplexForFloat
+export function complex_for_float(t: &Type) -> &Type {
     when t.kind() is {
         TFLOAT32 => {
             return types[TCOMPLEX64]
@@ -2039,10 +2042,12 @@ export function complex_for_float(mutable t: &Type) -> &Type {
     return nil
 }
 
+//x:linkname type_sym cmd/compile/internal/types.TypeSym
 export function type_sym(t: &Type) -> &Sym {
     return type_sym_lookup(type_sym_name(t))
 }
 
+//x:linkname type_sym_lookup cmd/compile/internal/types.TypeSymLookup
 export function type_sym_lookup(name: string) -> &Sym {
     typepkgmu.lock()
     let s = typepkg.lookup(name)
@@ -2050,7 +2055,8 @@ export function type_sym_lookup(name: string) -> &Sym {
     return s
 }
 
-export function type_sym_name(mutable t: &Type) -> string {
+//x:linkname type_sym_name cmd/compile/internal/types.TypeSymName
+export function type_sym_name(t: &Type) -> string {
     let mutable name = t.link_string()
     if type_has_no_alg(t) {
         name = "noalg." + name
@@ -2058,15 +2064,20 @@ export function type_sym_name(mutable t: &Type) -> string {
     return name
 }
 
+// Fake package for runtime type info (headers)
+// Don't access directly, use typeLookup below.
 let mutable typepkgmu: sync::Mutex
+let typepkg = new_pkg("type", "type")
 
-let mutable typepkg = new_pkg("type", "type")
-
+//x:linkname sim_type cmd/compile/internal/types.SimType
 export let mutable sim_type: [Kind; NTYPE]
 
+//x:linkname shape_pkg cmd/compile/internal/types.ShapePkg
 // Fake package for shape types (see typecheck.Shapify()).
 export let shape_pkg = new_pkg("go.shape", "go.shape")
 
 export function (t: &Type).is_simd() -> boolean {
     return t.is_simd_field
 }
+
+//x:generate stringer -type Kind -trimprefix T type.go

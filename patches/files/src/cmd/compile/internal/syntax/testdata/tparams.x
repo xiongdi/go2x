@@ -42,10 +42,10 @@ struct t<a: ([t])> {}
 struct t<a: ([t]) | t> {}
 
 // go.dev/issue/60812
-type t = [struct {}; t]
-type t = [struct {}; [t]]
-type t = [struct {}; [t; t]]
-type t = [struct {}; /* ERROR missing type parameter name or invalid array length */ t[t]]
+newtype t = [struct {}; t]
+newtype t = [struct {}; [t]]
+newtype t = [struct {}; [t; t]]
+newtype t = [struct {}; /* ERROR missing type parameter name or invalid array length */ t[t]]
 struct t<t: t<t>, /* ERROR missing type parameter name */ t<t>> {}
 struct t</* ERROR missing type parameter name */ t<t>, t: t<t>> {}
 struct t</* ERROR missing type parameter name */ t<t>, t<t>> {} // report only first error

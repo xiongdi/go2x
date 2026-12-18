@@ -12,7 +12,7 @@ import x.ast
 import reflect
 
 // A Kind describes a field of an [ast.Node] struct.
-export type Kind = uint8
+export newtype Kind = uint8
 
 // String returns a description of the edge kind.
 export function (k: Kind).string() -> string {

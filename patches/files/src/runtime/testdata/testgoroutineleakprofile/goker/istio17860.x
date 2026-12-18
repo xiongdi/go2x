@@ -34,7 +34,7 @@ export interface Agent_istio17860 {
     function restart()
 }
 
-type ExitStatus_istio17860 = integer
+newtype ExitStatus_istio17860 = integer
 
 struct Agent_istio17860_1 {
     proxy: Proxy_istio17860,

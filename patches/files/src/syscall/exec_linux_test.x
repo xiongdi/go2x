@@ -390,7 +390,7 @@ export function test_use_cgroup_fd(mutable t: &testing::T) {
     cmd.sys_proc_attr = &syscall::SysProcAttr { use_cgroup_fd: true, cgroup_fd: fd }
     let (out, err) = cmd.combined_output()
     if err != nil {
-        if testenv::syscall_is_not_supported(err) and not errors::is(err, syscall::EINVAL) {
+        if testenv::syscall_is_not_supported(err) and not errors::is_(err, syscall::EINVAL) {
             t.skipf("clone3 with CLONE_INTO_CGROUP not available: %v", err)
         }
         t.fatalf("Cmd failed with err %v, output: %s", err, out)

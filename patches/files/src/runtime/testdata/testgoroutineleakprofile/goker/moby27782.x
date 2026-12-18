@@ -27,7 +27,7 @@ export struct Event_moby27782 {
     export op: Op_moby27782,
 }
 
-export type Op_moby27782 = uint32
+export newtype Op_moby27782 = uint32
 
 export const CREATE_MOBY27782: Op_moby27782 = 1 << 0
 export const WRITE_MOBY27782: Op_moby27782 = 1 << 1

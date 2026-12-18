@@ -170,7 +170,7 @@ function new_state(opts: [Option]) -> &State {
 }
 
 function (mutable s: &State).process_option(opt: Option) {
-    when opt is {
+    when opt is type {
         nil => {
         }
         Options as opt_1 => {
@@ -250,22 +250,22 @@ function (s: &State).compare_any(step: PathStep) {
         reflect::BOOL => {
             s.report_1(vx.bool() == vy.bool(), 0)
         }
-        reflect::INT | reflect::INT8 | reflect::INT16 | reflect::INT32 | reflect::INT64 => {
+        reflect::INT, reflect::INT8, reflect::INT16, reflect::INT32, reflect::INT64 => {
             s.report_1(vx.int() == vy.int(), 0)
         }
-        reflect::UINT | reflect::UINT8 | reflect::UINT16 | reflect::UINT32 | reflect::UINT64 | reflect::UINTPTR => {
+        reflect::UINT, reflect::UINT8, reflect::UINT16, reflect::UINT32, reflect::UINT64, reflect::UINTPTR => {
             s.report_1(vx.uint() == vy.uint(), 0)
         }
-        reflect::FLOAT32 | reflect::FLOAT64 => {
+        reflect::FLOAT32, reflect::FLOAT64 => {
             s.report_1(vx.float() == vy.float(), 0)
         }
-        reflect::COMPLEX64 | reflect::COMPLEX128 => {
+        reflect::COMPLEX64, reflect::COMPLEX128 => {
             s.report_1(vx.complex() == vy.complex(), 0)
         }
         reflect::STRING => {
             s.report_1(vx.string() == vy.string(), 0)
         }
-        reflect::CHAN | reflect::UNSAFE_POINTER => {
+        reflect::CHAN, reflect::UNSAFE_POINTER => {
             s.report_1(vx.pointer() == vy.pointer(), 0)
         }
         reflect::FUNC => {
@@ -274,7 +274,7 @@ function (s: &State).compare_any(step: PathStep) {
         reflect::STRUCT => {
             s.compare_struct(t, vx, vy)
         }
-        reflect::SLICE | reflect::ARRAY => {
+        reflect::SLICE, reflect::ARRAY => {
             s.compare_slice(t, vx, vy)
         }
         reflect::MAP => {

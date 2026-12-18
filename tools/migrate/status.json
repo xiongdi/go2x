@@ -80,11 +80,16 @@
     "crypto": {
       "category": "go",
       "batch": 3,
-      "module": "",
-      "state": "pending",
-      "upstream_master": "",
+      "module": "golang.org/x/crypto",
+      "state": "translated",
+      "upstream_master": "24b868333c623ffdcd702e89b01310ea42220786",
       "x_branch": "",
-      "vendor": [],
+      "vendor": [
+        "golang.org/x/net",
+        "golang.org/x/sys",
+        "golang.org/x/term",
+        "golang.org/x/text"
+      ],
       "patches": [],
       "notes": "",
       "blocked_reason": ""
@@ -230,11 +235,14 @@
     "image": {
       "category": "go",
       "batch": 3,
-      "module": "",
-      "state": "pending",
-      "upstream_master": "",
+      "module": "golang.org/x/image",
+      "state": "test-ok",
+      "upstream_master": "eae7e8f60254a10df19f06d97f8ea61e95408f32",
       "x_branch": "",
-      "vendor": [],
+      "vendor": [
+        "golang.org/x/sys",
+        "golang.org/x/text"
+      ],
       "patches": [],
       "notes": "",
       "blocked_reason": ""
@@ -270,11 +278,16 @@
     "net": {
       "category": "go",
       "batch": 3,
-      "module": "",
-      "state": "pending",
-      "upstream_master": "",
+      "module": "golang.org/x/net",
+      "state": "translated",
+      "upstream_master": "c898d4958a2ac2bca152ffa9ae02b8908469c9e9",
       "x_branch": "",
-      "vendor": [],
+      "vendor": [
+        "golang.org/x/crypto",
+        "golang.org/x/sys",
+        "golang.org/x/term",
+        "golang.org/x/text"
+      ],
       "patches": [],
       "notes": "",
       "blocked_reason": ""
@@ -282,11 +295,13 @@
     "oauth2": {
       "category": "go",
       "batch": 3,
-      "module": "",
-      "state": "pending",
-      "upstream_master": "",
+      "module": "golang.org/x/oauth2",
+      "state": "translated",
+      "upstream_master": "0f01e8215572819016fac21b005f5f32ba407798",
       "x_branch": "",
-      "vendor": [],
+      "vendor": [
+        "cloud.google.com/go/compute/metadata"
+      ],
       "patches": [],
       "notes": "",
       "blocked_reason": ""
@@ -502,11 +517,15 @@
     "telemetry": {
       "category": "go",
       "batch": 3,
-      "module": "",
-      "state": "pending",
-      "upstream_master": "",
+      "module": "golang.org/x/telemetry",
+      "state": "translated",
+      "upstream_master": "49050232f262c7c5ee587ac1bd38ff243e15c082",
       "x_branch": "",
-      "vendor": [],
+      "vendor": [
+        "golang.org/x/mod",
+        "golang.org/x/sync",
+        "golang.org/x/sys"
+      ],
       "patches": [],
       "notes": "",
       "blocked_reason": ""
@@ -565,9 +584,9 @@
     "tools": {
       "category": "go",
       "batch": 3,
-      "module": "",
-      "state": "pending",
-      "upstream_master": "",
+      "module": "golang.org/x/tools",
+      "state": "prepared",
+      "upstream_master": "9457689478f50696e98075645937a6c085a9e290",
       "x_branch": "",
       "vendor": [],
       "patches": [],

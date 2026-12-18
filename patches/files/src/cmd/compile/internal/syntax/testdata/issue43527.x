@@ -5,15 +5,15 @@
 module p
 
 // 0 and 1-element []-lists are syntactically valid
-type _<A, B /* ERROR missing type constraint */> = integer
-type _<A, /* ERROR missing type parameter name */ interface {}> = integer
-type _<A, B, C /* ERROR missing type constraint */> = integer
-type _<A: B, C /* ERROR missing type constraint */> = integer
-type _<A: B, /* ERROR missing type parameter name */ interface {}> = integer
-type _<A: B, /* ERROR missing type parameter name */ interface {}, C: D> = integer
-type _<A: B, /* ERROR missing type parameter name */ interface {}, C, D> = integer
-type _<A: B, /* ERROR missing type parameter name */ interface {}, C, interface {}> = integer
-type _<A: B, C: interface {}, D, /* ERROR missing type parameter name */ interface {}> = integer
+newtype _<A, B /* ERROR missing type constraint */> = integer
+newtype _<A, /* ERROR missing type parameter name */ interface {}> = integer
+newtype _<A, B, C /* ERROR missing type constraint */> = integer
+newtype _<A: B, C /* ERROR missing type constraint */> = integer
+newtype _<A: B, /* ERROR missing type parameter name */ interface {}> = integer
+newtype _<A: B, /* ERROR missing type parameter name */ interface {}, C: D> = integer
+newtype _<A: B, /* ERROR missing type parameter name */ interface {}, C, D> = integer
+newtype _<A: B, /* ERROR missing type parameter name */ interface {}, C, interface {}> = integer
+newtype _<A: B, C: interface {}, D, /* ERROR missing type parameter name */ interface {}> = integer
 
 // function type parameters use the same parsing routine - just have a couple of tests
 

@@ -5,6 +5,8 @@ package packages
 import (
 	"encoding/json"
 	"fmt"
+	gobuild "go/build"
+	"go/build/constraint"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -223,24 +225,31 @@ type MethodInfo struct {
 	XName          string
 	TypeNode       *xast.Node
 	FuncDecl       *xast.Node
+	Sig            *xast.Node
 	RecvPtr        bool
 	ReceiverGoType string
 	Owner          *PackageModel
 }
 
 type TypeInfo struct {
-	GoName     string
-	XName      string
-	Exported   bool
-	Spec       *xast.Node
-	TypeNode   *xast.Node
-	Kind       string // struct/interface/alias/other
-	TypeParams []TypeParam
-	Fields     []*FieldInfo
-	FieldByGo  map[string]*FieldInfo
-	Methods    map[string]*MethodInfo
-	MethodList []*MethodInfo
-	Owner      *PackageModel
+	GoName   string
+	XName    string
+	Exported bool
+	Spec     *xast.Node
+	TypeNode *xast.Node
+	Kind     string // struct/interface/alias/other
+	// DefinedOverNamed marks a defined type (Go `type T U`) whose underlying
+	// type resolved to a named struct. Such a type exposes U's fields, but not
+	// U's methods; promoted methods from embedded fields must be reached via
+	// their field path rather than addressed on the outer type.
+	DefinedOverNamed bool
+	Local            bool // declared inside a function body
+	TypeParams       []TypeParam
+	Fields           []*FieldInfo
+	FieldByGo        map[string]*FieldInfo
+	Methods          map[string]*MethodInfo
+	MethodList       []*MethodInfo
+	Owner            *PackageModel
 }
 
 type DeclInfo struct {
@@ -265,6 +274,7 @@ type PackageModel struct {
 	ReservedNames   map[string]bool
 	CollisionFields map[string]bool
 	ImportsUsed     map[string]*ImportSpec
+	ConstInts       map[string]int64
 }
 
 func NewPackageModel(name, dir, modulePath string) *PackageModel {
@@ -278,6 +288,7 @@ func NewPackageModel(name, dir, modulePath string) *PackageModel {
 		ReservedNames:   make(map[string]bool),
 		CollisionFields: make(map[string]bool),
 		ImportsUsed:     make(map[string]*ImportSpec),
+		ConstInts:       make(map[string]int64),
 	}
 }
 
@@ -308,14 +319,15 @@ type FileModel struct {
 }
 
 type XPackageSymbols struct {
-	XPath         string
-	ModuleName    string
-	ModuleCounts  map[string]int
-	Types         map[string]bool
-	Structs       map[string]bool
+	XPath            string
+	ModuleName       string
+	ModuleCounts     map[string]int
+	Types            map[string]bool
+	Structs          map[string]bool
 	StructFields     map[string][]string
 	StructFieldTypes map[string]map[string]string
 	ScalarTypes      map[string]string
+	TypeBases        map[string]string
 	Funcs            map[string]bool
 	FuncResults      map[string]string
 	Vars             map[string]bool
@@ -324,6 +336,7 @@ type XPackageSymbols struct {
 	Methods          map[string]map[string]bool
 	Linknames        map[string]string
 	Consts           map[string]bool
+	TypeParams       map[string][]string
 }
 
 func NewXPackageSymbols(xpath string) *XPackageSymbols {
@@ -335,6 +348,7 @@ func NewXPackageSymbols(xpath string) *XPackageSymbols {
 		StructFields:     make(map[string][]string),
 		StructFieldTypes: make(map[string]map[string]string),
 		ScalarTypes:      make(map[string]string),
+		TypeBases:        make(map[string]string),
 		Funcs:            make(map[string]bool),
 		FuncResults:      make(map[string]string),
 		Vars:             make(map[string]bool),
@@ -343,6 +357,7 @@ func NewXPackageSymbols(xpath string) *XPackageSymbols {
 		Methods:          make(map[string]map[string]bool),
 		Linknames:        make(map[string]string),
 		Consts:           make(map[string]bool),
+		TypeParams:       make(map[string][]string),
 	}
 }
 
@@ -367,17 +382,18 @@ func (s *XPackageSymbols) ScalarZero(name string) (string, bool) {
 }
 
 var (
-	reModuleLine     = regexp.MustCompile(`^module\s+([A-Za-z_]\w*)`)
-	reExportConst    = regexp.MustCompile(`^export\s+const\s+([A-Za-z_]\w*)`)
-	reExportLet      = regexp.MustCompile(`^export\s+let\s+(?:mutable\s+)?([A-Za-z_]\w*)`)
-	reExportLetType  = regexp.MustCompile(`^export\s+let\s+(?:mutable\s+)?([A-Za-z_]\w*)\s*:\s*(.+)$`)
-	reExportFunc     = regexp.MustCompile(`^export\s+function\s+([A-Za-z_]\w*)`)
-	reExportMethod   = regexp.MustCompile(`^export\s+function\s+\(([^)]*)\)\.([A-Za-z_]\w*)`)
-	reExportStruct   = regexp.MustCompile(`^export\s+struct\s+([A-Za-z_]\w*)`)
-	reExportType     = regexp.MustCompile(`^export\s+(?:type|newtype|alias|interface)\s+([A-Za-z_]\w*)`)
-	reExportTypeBase = regexp.MustCompile(`^export\s+(?:type|newtype|alias)\s+([A-Za-z_]\w*)\s*=\s*([A-Za-z_]\w*)`)
-	reXLinkname      = regexp.MustCompile(`^//x:linkname\s+(\S+)\s+(\S+)\s*$`)
-	reInterfaceStart = regexp.MustCompile(`^\s*(?:export\s+)?interface\s+([A-Za-z_]\w*)`)
+	reModuleLine      = regexp.MustCompile(`^module\s+([A-Za-z_]\w*)`)
+	reExportConst     = regexp.MustCompile(`^export\s+const\s+([A-Za-z_]\w*)`)
+	reExportLet       = regexp.MustCompile(`^export\s+let\s+(?:mutable\s+)?([A-Za-z_]\w*)`)
+	reExportLetType   = regexp.MustCompile(`^export\s+let\s+(?:mutable\s+)?([A-Za-z_]\w*)\s*:\s*(.+)$`)
+	reExportFunc      = regexp.MustCompile(`^export\s+function\s+([A-Za-z_]\w*)`)
+	reExportMethod    = regexp.MustCompile(`^export\s+function\s+\(([^)]*)\)\.([A-Za-z_]\w*)`)
+	reExportStruct    = regexp.MustCompile(`^export\s+struct\s+([A-Za-z_]\w*)`)
+	reExportType      = regexp.MustCompile(`^export\s+(?:type|newtype|alias|interface)\s+([A-Za-z_]\w*)`)
+	reExportTypeBase  = regexp.MustCompile(`^export\s+(?:type|newtype|alias)\s+([A-Za-z_]\w*)\s*=\s*([A-Za-z_]\w*)`)
+	reExportTypeFull  = regexp.MustCompile(`^export\s+(?:type|newtype|alias)\s+([A-Za-z_]\w*)\s*=\s*(.+)$`)
+	reXLinkname       = regexp.MustCompile(`^//x:linkname\s+(\S+)\s+(\S+)\s*$`)
+	reInterfaceStart  = regexp.MustCompile(`^\s*(?:export\s+)?interface\s+([A-Za-z_]\w*)`)
 	reInterfaceMethod = regexp.MustCompile(`^\s*(?:export\s+|private\s+)?function\s+([A-Za-z_]\w*)`)
 )
 
@@ -395,10 +411,93 @@ func receiverTypeName(recv string) string {
 	if idx := strings.LastIndex(s, "."); idx >= 0 {
 		s = s[idx+1:]
 	}
-	if idx := strings.IndexAny(s, " \t"); idx >= 0 {
+	if idx := strings.IndexAny(s, " \t<["); idx >= 0 {
 		s = s[:idx]
 	}
 	return strings.TrimSpace(s)
+}
+
+// parseTypeParamNames extracts parameter names from a generic declaration
+// clause such as "T", "K, V" or "T: comparable, K: ~int".
+func parseTypeParamNames(inner string) []string {
+	var names []string
+	var parts []string
+	depth := 0
+	start := 0
+	for i := 0; i < len(inner); i++ {
+		switch inner[i] {
+		case '<', '(', '{', '[':
+			depth++
+		case '>', ')', '}', ']':
+			if depth > 0 {
+				depth--
+			}
+		case ',':
+			if depth == 0 {
+				parts = append(parts, inner[start:i])
+				start = i + 1
+			}
+		}
+	}
+	parts = append(parts, inner[start:])
+	for _, p := range parts {
+		p = strings.TrimSpace(p)
+		if cut := strings.IndexAny(p, ": \t<["); cut >= 0 {
+			p = p[:cut]
+		}
+		if p != "" && p != "_" {
+			names = append(names, p)
+		}
+	}
+	return names
+}
+
+// recordTypeParams captures the generic parameter names of a type declaration
+// named name on line, which may be spelled "struct Name<T> {" or
+// "function (...: &Name<T>).method()".
+func (s *XPackageSymbols) recordTypeParams(name, line string) {
+	if name == "" {
+		return
+	}
+	if len(s.TypeParams[name]) > 0 {
+		return
+	}
+	idx := strings.Index(line, name)
+	if idx < 0 {
+		return
+	}
+	rest := line[idx+len(name):]
+	open := strings.IndexByte(rest, '<')
+	if open < 0 {
+		return
+	}
+	// Reject a '<' that belongs to a later declaration part (for example a
+	// constraint or a result type after "=").
+	if gap := strings.TrimSpace(rest[:open]); gap != "" {
+		return
+	}
+	depth := 0
+	end := -1
+	for i := open; i < len(rest); i++ {
+		switch rest[i] {
+		case '<':
+			depth++
+		case '>':
+			depth--
+			if depth == 0 {
+				end = i
+			}
+		}
+		if end >= 0 {
+			break
+		}
+	}
+	if end < 0 {
+		return
+	}
+	if names := parseTypeParamNames(rest[open+1 : end]); len(names) > 0 {
+		s.TypeParams[name] = names
+	}
 }
 
 // scanMethodSignature parses the parameter list and result type of a method
@@ -445,11 +544,11 @@ func scalarKindOf(underlying string) string {
 		"uint", "uint8", "uint16", "uint32", "uint64", "uintptr",
 		"byte", "character", "rune":
 		return "int"
-	case "float", "float32", "float64", "complex32", "complex64", "complex128":
+	case "float", "float32", "float64", "complex64", "complex128":
 		return "float"
 	case "boolean", "bool":
 		return "bool"
-	case "string", "String":
+	case "string":
 		return "string"
 	}
 	return ""
@@ -549,6 +648,7 @@ func (s *XPackageSymbols) ScanText(text string) {
 		}
 		if m := reInterfaceStart.FindStringSubmatch(line); m != nil && strings.Contains(line, "{") {
 			s.Types[m[1]] = true
+			s.recordTypeParams(m[1], line)
 			if !strings.Contains(line, "}") {
 				curInterface = m[1]
 			}
@@ -578,6 +678,7 @@ func (s *XPackageSymbols) ScanText(text string) {
 					s.Methods[recv] = make(map[string]bool)
 				}
 				s.Methods[recv][m[2]] = true
+				s.recordTypeParams(recv, m[1])
 			}
 			res := scanMethodSignature(line, len(m[0]))
 			if recv != "" && res != "" {
@@ -599,6 +700,7 @@ func (s *XPackageSymbols) ScanText(text string) {
 			name := m[1]
 			s.Types[name] = true
 			s.Structs[name] = true
+			s.recordTypeParams(name, line)
 			if _, ok := s.StructFields[name]; !ok {
 				s.StructFields[name] = nil
 			}
@@ -610,8 +712,18 @@ func (s *XPackageSymbols) ScanText(text string) {
 				s.ScalarTypes[m[1]] = kind
 			}
 		}
+		if m := reExportTypeFull.FindStringSubmatch(line); m != nil {
+			base := strings.TrimSpace(m[2])
+			if idx := strings.Index(base, "//"); idx >= 0 {
+				base = strings.TrimSpace(base[:idx])
+			}
+			if base != "" {
+				s.TypeBases[m[1]] = base
+			}
+		}
 		if m := reExportType.FindStringSubmatch(line); m != nil {
 			s.Types[m[1]] = true
+			s.recordTypeParams(m[1], line)
 			continue
 		}
 	}
@@ -964,11 +1076,22 @@ func CollectPackageModels(srcRoot string, env *Environment) []*PackageModel {
 		pm.Files = append(pm.Files, fm)
 	}
 
+	goRootTree := false
+	if _, err := os.Stat(filepath.Join(srcRoot, "src", "go.mod")); err == nil {
+		goRootTree = true
+	}
 	order := make([]*PackageModel, 0, len(keyOrder))
 	for _, key := range keyOrder {
 		pm := models[key]
 		relDir := strings.SplitN(key, "\x00", 2)[0]
-		pm.ImportPath = canonicalImportPath(modPath, relDir, pm.Name)
+		relImport := relDir
+		if goRootTree && (relImport == "src" || strings.HasPrefix(relImport, "src/")) {
+			relImport = strings.TrimPrefix(relImport, "src/")
+		}
+		pm.ImportPath = canonicalImportPath(modPath, relImport, pm.Name)
+		if goRootTree && modPath == "std" && strings.HasPrefix(pm.ImportPath, "std/") {
+			pm.ImportPath = strings.TrimPrefix(pm.ImportPath, "std/")
+		}
 		order = append(order, pm)
 	}
 
@@ -1026,22 +1149,422 @@ func sortDeclNamesFromMap[T any](m map[string]T) []string {
 	return names
 }
 
+var hostBuildContext = gobuild.Default
+var hostFileMatchCache = map[string]bool{}
+
+// fileMatchesHost reports whether a source file participates in the build for
+// the host GOOS/GOARCH. Platform-specific files often declare the same type
+// name with different layouts or methods; the package-wide model must follow
+// build constraints (and filename suffixes) to pick the active variant rather
+// than merging incompatible platform declarations.
+func fileMatchesHost(fm *FileModel) bool {
+	if fm == nil || fm.SrcPath == "" {
+		return true
+	}
+	if ok, cached := hostFileMatchCache[fm.SrcPath]; cached {
+		return ok
+	}
+	ok, err := hostBuildContext.MatchFile(filepath.Dir(fm.SrcPath), filepath.Base(fm.SrcPath))
+	if err != nil {
+		ok = true
+	}
+	hostFileMatchCache[fm.SrcPath] = ok
+	return ok
+}
+
+// FieldConflictNames returns X method names that collide with struct field
+// names either directly on goName or on a defined type whose underlying type
+// is goName (for example type cbcEncrypter cbc with method BlockSize).
+func (pm *PackageModel) FieldConflictNames(goName string) map[string]bool {
+	out := map[string]bool{}
+	if pm == nil {
+		return out
+	}
+	if ti := pm.Types[goName]; ti != nil {
+		for _, m := range ti.MethodList {
+			if m != nil && m.XName != "" {
+				out[m.XName] = true
+			}
+		}
+	}
+	for _, other := range pm.Types {
+		if other == nil || other.Kind != "other" || other.TypeNode == nil {
+			continue
+		}
+		n := other.TypeNode
+		for n != nil && xast.Kind(n) == "ParenExpr" {
+			n = n.Node("x")
+		}
+		if n == nil || xast.Kind(n) != "Ident" || n.Str("name") != goName {
+			continue
+		}
+		for _, m := range other.MethodList {
+			if m != nil && m.XName != "" {
+				out[m.XName] = true
+			}
+		}
+	}
+	return out
+}
+
+// PromotedEmbeddedMethodNames returns the X method names promoted from
+// embedded fields of ti (recursively), for field-collision naming.
+func (pm *PackageModel) PromotedEmbeddedMethodNames(ti *TypeInfo) map[string]bool {
+	return pm.promotedEmbeddedMethodNames(ti, map[*TypeInfo]bool{})
+}
+
+// promotedEmbeddedMethodNames returns the X names of methods promoted from
+// embedded struct fields (recursively). Struct fields whose snake-case name
+// collides with a promoted method must be renamed (_field) so the forwarding
+// wrapper method can be emitted without a duplicate member error.
+func (pm *PackageModel) promotedEmbeddedMethodNames(ti *TypeInfo, seen map[*TypeInfo]bool) map[string]bool {
+	out := map[string]bool{}
+	if pm == nil || ti == nil || seen[ti] {
+		return out
+	}
+	seen[ti] = true
+	tnode := ti.TypeNode
+	if tnode == nil {
+		return out
+	}
+	fl := tnode.Node("fields")
+	if fl == nil {
+		return out
+	}
+	for _, f := range fl.List("list") {
+		if len(f.List("names")) != 0 {
+			continue
+		}
+		n := f.Node("type")
+		for n != nil {
+			k := xast.Kind(n)
+			if k == "ParenExpr" || k == "StarExpr" {
+				n = n.Node("x")
+				continue
+			}
+			if k == "IndexExpr" || k == "IndexListExpr" {
+				n = n.Node("x")
+				continue
+			}
+			break
+		}
+		if n == nil || xast.Kind(n) != "Ident" {
+			continue
+		}
+		sub := pm.Types[n.Str("name")]
+		if sub == nil || seen[sub] {
+			continue
+		}
+		for _, m := range sub.MethodList {
+			if m != nil && m.XName != "" {
+				out[m.XName] = true
+			}
+		}
+		for name := range pm.promotedEmbeddedMethodNames(sub, seen) {
+			out[name] = true
+		}
+	}
+	return out
+}
+
+func isTestFileModel(fm *FileModel) bool {
+	if fm == nil {
+		return false
+	}
+	rel := filepath.ToSlash(fm.RelPath)
+	return strings.HasSuffix(rel, "_test.go") || strings.HasSuffix(rel, "_test.x")
+}
+
+var buildExprCache = map[string]constraint.Expr{}
+
+func exprTags(e constraint.Expr, out map[string]bool) {
+	if e == nil {
+		return
+	}
+	switch x := e.(type) {
+	case *constraint.TagExpr:
+		out[x.Tag] = true
+	case *constraint.NotExpr:
+		exprTags(x.X, out)
+	case *constraint.AndExpr:
+		exprTags(x.X, out)
+		exprTags(x.Y, out)
+	case *constraint.OrExpr:
+		exprTags(x.X, out)
+		exprTags(x.Y, out)
+	}
+}
+
+func buildConstraintForFile(fm *FileModel) constraint.Expr {
+	if fm == nil {
+		return nil
+	}
+	if e, ok := buildExprCache[fm.SrcPath]; ok {
+		return e
+	}
+	src := fm.Source
+	if src == "" {
+		if data, err := os.ReadFile(fm.SrcPath); err == nil {
+			src = string(data)
+		}
+	}
+	var goBuild constraint.Expr
+	var plus []constraint.Expr
+	for _, raw := range strings.Split(src, "\n") {
+		line := strings.TrimSpace(strings.TrimSuffix(raw, "\r"))
+		if strings.HasPrefix(line, "package ") || line == "package" {
+			break
+		}
+		if strings.HasPrefix(line, "//go:build ") {
+			if e, err := constraint.Parse(line); err == nil {
+				goBuild = e
+			}
+		} else if strings.HasPrefix(line, "// +build ") || strings.HasPrefix(line, "//+build ") {
+			if e, err := constraint.Parse(line); err == nil {
+				plus = append(plus, e)
+			}
+		}
+	}
+	var e constraint.Expr
+	if goBuild != nil {
+		e = goBuild
+	} else if len(plus) > 0 {
+		e = plus[0]
+		for _, x := range plus[1:] {
+			e = &constraint.AndExpr{X: e, Y: x}
+		}
+	}
+	if suffix := filenameBuildExpr(fm.SrcPath); suffix != nil {
+		if e == nil {
+			e = suffix
+		} else {
+			e = &constraint.AndExpr{X: suffix, Y: e}
+		}
+	}
+	buildExprCache[fm.SrcPath] = e
+	return e
+}
+
+// filenameBuildExpr extracts the implicit GOOS/GOARCH build constraint from
+// a Go file name suffix (foo_linux.go, foo_amd64.go, foo_linux_amd64.go,
+// including the _test.go forms).
+func filenameBuildExpr(srcPath string) constraint.Expr {
+	base := filepath.Base(srcPath)
+	ext := filepath.Ext(base)
+	base = strings.TrimSuffix(base, ext)
+	base = strings.TrimSuffix(base, "_test")
+	parts := strings.Split(base, "_")
+	if len(parts) < 2 {
+		return nil
+	}
+	last := parts[len(parts)-1]
+	var goos, goarch string
+	if knownBuildOS[last] {
+		goos = last
+	} else if knownBuildArch[last] {
+		goarch = last
+		if len(parts) >= 3 && knownBuildOS[parts[len(parts)-2]] {
+			goos = parts[len(parts)-2]
+		}
+	} else {
+		return nil
+	}
+	var e constraint.Expr
+	if goos != "" {
+		e = &constraint.TagExpr{Tag: goos}
+	}
+	if goarch != "" {
+		ae := &constraint.TagExpr{Tag: goarch}
+		if e == nil {
+			e = ae
+		} else {
+			e = &constraint.AndExpr{X: e, Y: ae}
+		}
+	}
+	return e
+}
+
+var knownBuildOS = map[string]bool{
+	"aix": true, "android": true, "darwin": true, "dragonfly": true, "freebsd": true,
+	"hurd": true, "illumos": true, "ios": true, "js": true, "linux": true,
+	"netbsd": true, "openbsd": true, "plan9": true, "solaris": true, "wasip1": true,
+	"windows": true, "zos": true,
+}
+
+var knownBuildArch = map[string]bool{
+	"386": true, "amd64": true, "amd64p32": true, "arm": true, "armbe": true,
+	"arm64": true, "arm64be": true, "loong64": true, "mips": true, "mipsle": true,
+	"mips64": true, "mips64le": true, "mips64p32": true, "mips64p32le": true,
+	"ppc": true, "ppc64": true, "ppc64le": true, "riscv": true, "riscv64": true,
+	"s390": true, "s390x": true, "sparc": true, "sparc64": true, "wasm": true,
+}
+
+func osMatchesTag(goos, tag string) bool {
+	if tag == goos {
+		return true
+	}
+	// Go's build system makes platform-specific tags imply related tags.
+	if goos == "android" && tag == "linux" {
+		return true
+	}
+	if goos == "ios" && tag == "darwin" {
+		return true
+	}
+	if goos == "illumos" && tag == "solaris" {
+		return true
+	}
+	return false
+}
+
+func isUnixOS(goos string) bool {
+	switch goos {
+	case "aix", "android", "darwin", "dragonfly", "freebsd", "hurd", "illumos", "ios", "linux", "netbsd", "openbsd", "solaris":
+		return true
+	}
+	return false
+}
+
+// filesBuildCompatible reports whether two source files can participate in
+// the same build configuration. Declarations from mutually exclusive platform
+// files can share an X name because they are never compiled together;
+// declarations from files active on the same target must receive distinct X
+// names.
+func filesBuildCompatible(a, b *FileModel) bool {
+	if a == nil || b == nil || a == b || a.SrcPath == b.SrcPath {
+		return true
+	}
+	ea := buildConstraintForFile(a)
+	eb := buildConstraintForFile(b)
+	if ea == nil && eb == nil {
+		return true
+	}
+	tags := map[string]bool{}
+	exprTags(ea, tags)
+	exprTags(eb, tags)
+
+	osSet := map[string]bool{}
+	archSet := map[string]bool{}
+	boolTags := []string{}
+	mentionsUnix := false
+	for tag, seen := range tags {
+		if !seen {
+			continue
+		}
+		switch {
+		case tag == "unix":
+			mentionsUnix = true
+		case knownBuildOS[tag]:
+			osSet[tag] = true
+		case knownBuildArch[tag]:
+			archSet[tag] = true
+		default:
+			boolTags = append(boolTags, tag)
+		}
+	}
+	osVals := make([]string, 0, len(osSet)+3)
+	for os := range osSet {
+		osVals = append(osVals, os)
+	}
+	if len(osVals) == 0 {
+		osVals = append(osVals, "__other__")
+	}
+	if mentionsUnix {
+		hasUnix, hasNonUnix := false, false
+		for _, os := range osVals {
+			if isUnixOS(os) {
+				hasUnix = true
+			} else {
+				hasNonUnix = true
+			}
+		}
+		if !hasUnix {
+			osVals = append(osVals, "linux")
+		}
+		if !hasNonUnix {
+			osVals = append(osVals, "windows")
+		}
+	}
+	archVals := make([]string, 0, len(archSet)+1)
+	for arch := range archSet {
+		archVals = append(archVals, arch)
+	}
+	if len(archVals) == 0 {
+		archVals = append(archVals, "__other__")
+	}
+	if len(boolTags) > 12 {
+		// Keep evaluation bounded; such files are extremely uncommon.
+		return true
+	}
+	assign := map[string]bool{}
+	for mask := 0; mask < (1 << len(boolTags)); mask++ {
+		for i, tag := range boolTags {
+			assign[tag] = (mask & (1 << i)) != 0
+		}
+		for _, goos := range osVals {
+			for _, goarch := range archVals {
+				eval := func(tag string) bool {
+					if tag == "unix" {
+						return isUnixOS(goos)
+					}
+					if knownBuildOS[tag] {
+						return osMatchesTag(goos, tag)
+					}
+					if knownBuildArch[tag] {
+						return tag == goarch
+					}
+					return assign[tag]
+				}
+				okA := ea == nil || ea.Eval(eval)
+				okB := eb == nil || eb.Eval(eval)
+				if okA && okB {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
 func AnalyzePackage(pm *PackageModel) {
 	type typeRaw struct {
-		spec *xast.Node
-		node *xast.Node
+		spec   *xast.Node
+		node   *xast.Node
+		isTest bool
+		fm     *FileModel
+		host   bool
 	}
 	typesRaw := map[string]typeRaw{}
 	funcsRaw := map[string]*xast.Node{}
 	varsRaw := map[string]*xast.Node{}
 	constsRaw := map[string]*xast.Node{}
+	typeFiles := map[string][]*FileModel{}
+	funcFiles := map[string][]*FileModel{}
+	varFiles := map[string][]*FileModel{}
+	constFiles := map[string][]*FileModel{}
+	funcPrimaryHost := map[string]bool{}
+	varPrimaryHost := map[string]bool{}
+	constPrimaryHost := map[string]bool{}
 	type methodRaw struct {
 		base string
 		decl *xast.Node
 	}
 	var methodsRaw []methodRaw
 
-	for _, fm := range pm.Files {
+	// Production declarations take precedence over test-only declarations
+	// when allocating package-wide X names. A test alias such as
+	// ``type Sudog = sudog`` must not steal the canonical X name from the
+	// production type: linker DWARF prototypes and assembly patches refer
+	// to the production symbol by its natural name. Stable sorting keeps
+	// build-tagged variants in their original relative order.
+	files := make([]*FileModel, len(pm.Files))
+	copy(files, pm.Files)
+	sort.SliceStable(files, func(i, j int) bool {
+		ti := isTestFileModel(files[i])
+		tj := isTestFileModel(files[j])
+		return !ti && tj
+	})
+	for _, fm := range files {
+		host := fileMatchesHost(fm)
 		for _, d := range iterDecls(fm.Ast) {
 			dk := xast.Kind(d)
 			if dk == "FuncDecl" {
@@ -1052,11 +1575,15 @@ func AnalyzePackage(pm *PackageModel) {
 				recv := d.Node("recv")
 				if recv != nil && len(recv.List("list")) > 0 {
 					base, _ := ReceiverBaseType(recv)
-					if base != "" {
+					if base != "" && host {
 						methodsRaw = append(methodsRaw, methodRaw{base, d})
 					}
 				} else {
-					funcsRaw[name] = d
+					funcFiles[name] = append(funcFiles[name], fm)
+					if _, exists := funcsRaw[name]; !exists || (host && !funcPrimaryHost[name]) {
+						funcsRaw[name] = d
+						funcPrimaryHost[name] = host
+					}
 				}
 			} else if dk == "GenDecl" {
 				tok := xast.TokStr(d, "tok")
@@ -1065,20 +1592,32 @@ func AnalyzePackage(pm *PackageModel) {
 					if tok == "type" && sk == "TypeSpec" {
 						nm := sp.Node("name").Str("name")
 						if nm != "" && nm != "_" {
-							typesRaw[nm] = typeRaw{sp, sp.Node("type")}
+							typeFiles[nm] = append(typeFiles[nm], fm)
+							existing, exists := typesRaw[nm]
+							if !exists || (host && !existing.host) {
+								typesRaw[nm] = typeRaw{sp, sp.Node("type"), isTestFileModel(fm), fm, host}
+							}
 						}
 					} else if tok == "var" && sk == "ValueSpec" {
 						for _, nmn := range sp.List("names") {
 							nm := nmn.Str("name")
 							if nm != "" && nm != "_" {
-								varsRaw[nm] = sp
+								varFiles[nm] = append(varFiles[nm], fm)
+								if _, exists := varsRaw[nm]; !exists || (host && !varPrimaryHost[nm]) {
+									varsRaw[nm] = sp
+									varPrimaryHost[nm] = host
+								}
 							}
 						}
 					} else if tok == "const" && sk == "ValueSpec" {
 						for _, nmn := range sp.List("names") {
 							nm := nmn.Str("name")
 							if nm != "" && nm != "_" {
-								constsRaw[nm] = sp
+								constFiles[nm] = append(constFiles[nm], fm)
+								if _, exists := constsRaw[nm]; !exists || (host && !constPrimaryHost[nm]) {
+									constsRaw[nm] = sp
+									constPrimaryHost[nm] = host
+								}
 							}
 						}
 					}
@@ -1088,10 +1627,57 @@ func AnalyzePackage(pm *PackageModel) {
 	}
 
 	uniq := naming.NewUniqueNames(nil)
+	owners := map[string][]*FileModel{}
+	canUseName := func(name string, files []*FileModel) bool {
+		for _, prev := range owners[name] {
+			for _, fm := range files {
+				if filesBuildCompatible(prev, fm) {
+					return false
+				}
+			}
+		}
+		return true
+	}
+	freshForFile := func(desired string, files []*FileModel) string {
+		if len(files) == 0 {
+			files = []*FileModel{nil}
+		}
+		if !uniq.Used[desired] || canUseName(desired, files) {
+			uniq.Used[desired] = true
+			owners[desired] = append(owners[desired], files...)
+			return desired
+		}
+		cand := desired + "_inner"
+		i := 2
+		for uniq.Used[cand] && !canUseName(cand, files) {
+			cand = fmt.Sprintf("%s_inner_%d", desired, i)
+			i++
+		}
+		uniq.Used[cand] = true
+		owners[cand] = append(owners[cand], files...)
+		return cand
+	}
+	typeNames := make([]string, 0, len(typesRaw))
+	for k := range typesRaw {
+		typeNames = append(typeNames, k)
+	}
+	sort.Slice(typeNames, func(i, j int) bool {
+		ti := typesRaw[typeNames[i]].isTest
+		tj := typesRaw[typeNames[j]].isTest
+		if ti != tj {
+			return !ti
+		}
+		ui := naming.FirstRuneIsUpper(typeNames[i])
+		uj := naming.FirstRuneIsUpper(typeNames[j])
+		if ui != uj {
+			return ui
+		}
+		return typeNames[i] < typeNames[j]
+	})
 	typeOrder := make([]string, 0, len(typesRaw))
-	for _, goName := range sortDeclNamesFromMap(typesRaw) {
-		xname := uniq.Fresh(naming.SnakeKind("type", goName))
+	for _, goName := range typeNames {
 		tr := typesRaw[goName]
+		xname := freshForFile(naming.SnakeKind("type", goName), typeFiles[goName])
 		ti := &TypeInfo{
 			GoName:     goName,
 			XName:      xname,
@@ -1119,17 +1705,17 @@ func AnalyzePackage(pm *PackageModel) {
 	}
 
 	for _, goName := range sortDeclNamesFromMap(funcsRaw) {
-		xname := uniq.Fresh(naming.SnakeKind("func", goName))
+		xname := freshForFile(naming.SnakeKind("func", goName), funcFiles[goName])
 		d := funcsRaw[goName]
 		pm.Decls[goName] = &DeclInfo{GoName: goName, XName: xname, Exported: naming.FirstRuneIsUpper(goName), Kind: "func", Node: d}
 	}
 	for _, goName := range sortDeclNamesFromMap(varsRaw) {
-		xname := uniq.Fresh(naming.SnakeKind("var", goName))
+		xname := freshForFile(naming.SnakeKind("var", goName), varFiles[goName])
 		sp := varsRaw[goName]
 		pm.Decls[goName] = &DeclInfo{GoName: goName, XName: xname, Exported: naming.FirstRuneIsUpper(goName), Kind: "var", Spec: sp, TypeNode: sp.Node("type")}
 	}
 	for _, goName := range sortDeclNamesFromMap(constsRaw) {
-		xname := uniq.Fresh(naming.SnakeKind("const", goName))
+		xname := freshForFile(naming.SnakeKind("const", goName), constFiles[goName])
 		sp := constsRaw[goName]
 		pm.Decls[goName] = &DeclInfo{GoName: goName, XName: xname, Exported: naming.FirstRuneIsUpper(goName), Kind: "const", Spec: sp, TypeNode: sp.Node("type")}
 	}
@@ -1159,47 +1745,8 @@ func AnalyzePackage(pm *PackageModel) {
 		ti.MethodList = append(ti.MethodList, mi)
 	}
 
-	// Assign method X names package-wide so that identifiers that differ only
-	// in Go export case (Name vs name) or otherwise collapse to the same snake
-	// spelling keep consistent names across interfaces and implementations.
-	allMethodGoNames := map[string]bool{}
-	for _, mr := range methodsRaw {
-		if mname := mr.decl.Node("name").Str("name"); mname != "" {
-			allMethodGoNames[mname] = true
-		}
-	}
-	for _, tr := range typesRaw {
-		if xast.Kind(tr.node) != "InterfaceType" {
-			continue
-		}
-		if mf := tr.node.Node("methods"); mf != nil {
-			for _, f := range mf.List("list") {
-				for _, nm := range f.List("names") {
-					if goName := nm.Str("name"); goName != "" {
-						allMethodGoNames[goName] = true
-					}
-				}
-			}
-		}
-	}
-	methodGoNames := make([]string, 0, len(allMethodGoNames))
-	for gn := range allMethodGoNames {
-		methodGoNames = append(methodGoNames, gn)
-	}
-	sort.Slice(methodGoNames, func(i, j int) bool {
-		ui := naming.FirstRuneIsUpper(methodGoNames[i])
-		uj := naming.FirstRuneIsUpper(methodGoNames[j])
-		if ui != uj {
-			return ui
-		}
-		return methodGoNames[i] < methodGoNames[j]
-	})
-	methodXNames := make(map[string]string, len(methodGoNames))
-	gmuniq := naming.NewUniqueNames(nil)
-	for _, gn := range methodGoNames {
-		methodXNames[gn] = gmuniq.Fresh(naming.SnakeKind("method", gn))
-	}
-
+	// Assign method X names per receiver type, matching the established
+	// X convention: methods on different types may share the same name.
 	for _, tn := range typeOrder {
 		ti := pm.Types[tn]
 		sortedMethods := append([]*MethodInfo{}, ti.MethodList...)
@@ -1211,12 +1758,9 @@ func AnalyzePackage(pm *PackageModel) {
 			}
 			return sortedMethods[i].GoName < sortedMethods[j].GoName
 		})
+		muniq := naming.NewUniqueNames(nil)
 		for _, m := range sortedMethods {
-			if xn := methodXNames[m.GoName]; xn != "" {
-				m.XName = xn
-			} else {
-				m.XName = naming.SnakeKind("method", m.GoName)
-			}
+			m.XName = muniq.Fresh(naming.SnakeKind("method", m.GoName))
 			ft := m.FuncDecl.Node("type")
 			if ft != nil {
 				res := ft.Node("results")
@@ -1228,7 +1772,10 @@ func AnalyzePackage(pm *PackageModel) {
 				}
 			}
 		}
+	}
 
+	for _, tn := range typeOrder {
+		ti := pm.Types[tn]
 		if ti.Kind == "struct" {
 			var fields []*xast.Node
 			if tnode := ti.TypeNode; tnode != nil {
@@ -1267,25 +1814,29 @@ func AnalyzePackage(pm *PackageModel) {
 					}
 				}
 			}
-			methodNames := map[string]bool{}
+			methodNames := pm.FieldConflictNames(ti.GoName)
 			for _, m := range ti.MethodList {
 				methodNames[m.XName] = true
+			}
+			for name := range pm.PromotedEmbeddedMethodNames(ti) {
+				methodNames[name] = true
 			}
 			funiq := naming.NewUniqueNames(methodNames)
 			for _, e := range expand {
 				goName := e.goName
 				var xname string
 				if e.embedded {
-					desired := naming.Pascal(e.base)
-					if sub := pm.Types[e.base]; sub != nil && sub.XName != "" {
-						desired = sub.XName
-					} else if _, builtin := naming.BuiltinTypeMap[e.base]; builtin {
+					desired := naming.SnakeKind("field", e.base)
+					if _, builtin := naming.BuiltinTypeMap[e.base]; builtin {
 						// X names builtin embedded fields after the canonical
 						// builtin type (boolean -> bool, integer -> int, ...).
 						desired = e.base
 						if e.base == "error" {
-							desired = "Error"
+							desired = "error_field"
 						}
+					}
+					if methodNames[desired] {
+						desired = desired + "_field"
 					}
 					if funiq.Used[desired] {
 						xname = funiq.Fresh(desired)
@@ -1343,11 +1894,8 @@ func AnalyzePackage(pm *PackageModel) {
 				}
 				for _, nm := range names {
 					goName := nm.Str("name")
-					xname := methodXNames[goName]
-					if xname == "" {
-						xname = naming.SnakeKind("method", goName)
-					}
-					mi := &MethodInfo{GoName: goName, XName: xname, TypeNode: nil, FuncDecl: nil, Owner: pm}
+					xname := naming.SnakeKind("method", goName)
+					mi := &MethodInfo{GoName: goName, XName: xname, TypeNode: nil, FuncDecl: nil, Sig: typ, Owner: pm}
 					ft := typ
 					if xast.Kind(ft) == "FuncType" {
 						res := ft.Node("results")

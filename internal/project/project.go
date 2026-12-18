@@ -17,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	"go2x/internal/emitter"
+	"go2x/internal/naming"
 	"go2x/internal/packages"
 	"go2x/patches"
 )
@@ -332,6 +333,23 @@ func translateProject(srcRoot, dstRoot string, opts Options) (Stats, error) {
 		stats.Modules++
 	}
 
+	asmModels := map[string]*packages.PackageModel{}
+	for _, pm := range models {
+		if env.PackageModels[pm.ImportPath] != pm {
+			continue
+		}
+		relDir, rerr := filepath.Rel(srcRoot, pm.Dir)
+		if rerr != nil {
+			continue
+		}
+		relDir = strings.ReplaceAll(relDir, "\\", "/")
+		if relDir == "." {
+			relDir = ""
+		}
+		asmModels[relDir] = pm
+	}
+	asmTranslator := packages.NewAssemblyTranslator()
+
 	emittedPaths := map[string]bool{}
 	for _, pm := range models {
 		stats.Packages++
@@ -453,6 +471,28 @@ func translateProject(srcRoot, dstRoot string, opts Options) (Stats, error) {
 				}
 			}
 			_ = os.MkdirAll(filepath.Dir(target), 0777)
+			if strings.HasSuffix(fn, ".s") {
+				text := packages.ReadTextReplace(filepath.Join(dir, fn))
+				dirRel := strings.Join(parts, "/")
+				text = asmTranslator.Translate(text, asmModels[dirRel])
+				if err := writeTextFile(target, text); err != nil {
+					fmt.Printf("warning: translate %s: %v\n", rel, err)
+					stats.Skipped++
+				} else {
+					stats.Files++
+				}
+				continue
+			}
+			if ext := filepath.Ext(fn); ext == ".c" || ext == ".h" || ext == ".S" || ext == ".cc" || ext == ".cpp" || ext == ".hpp" {
+				text := naming.ReplaceCgoIdent(packages.ReadTextReplace(filepath.Join(dir, fn)))
+				if err := writeTextFile(target, text); err != nil {
+					fmt.Printf("warning: translate %s: %v\n", rel, err)
+					stats.Skipped++
+				} else {
+					stats.Files++
+				}
+				continue
+			}
 			if err := copy2(filepath.Join(dir, fn), target); err != nil {
 				fmt.Printf("warning: copy %s: %v\n", rel, err)
 				stats.Skipped++

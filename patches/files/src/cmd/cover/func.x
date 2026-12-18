@@ -110,7 +110,7 @@ export struct FuncVisitor {
 
 // FuncVisitor.visit implements the ast.Visitor interface.
 export function (mutable v: &FuncVisitor).visit(node: ast::Node) -> ast::Visitor {
-    when node is {
+    when node is type {
         &ast::FuncDecl as n => {
             if n.body == nil {
                 break

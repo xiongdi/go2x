@@ -78,7 +78,7 @@ function parse_files(mutable t: &testing::T, filenames: [string], srcs: [[byte]]
 function unpack_error(err: Error) -> (syntax::Pos, string) {
     {
         let err = err
-        when err is {
+        when err is type {
             syntax::ErrorValue as err => {
                 return (err.pos, err.msg)
             }

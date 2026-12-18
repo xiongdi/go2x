@@ -156,7 +156,7 @@ function test_pipe(mutable wg: &sync::WaitGroup) {
 function test_net(mutable wg: &sync::WaitGroup) {
     let (mutable ln, mutable err) = net::listen("tcp4", "127.0.0.1:0")
     if err != nil {
-        if errors::is(err, syscall::eafnosupport) or errors::is(err, syscall::EPROTONOSUPPORT) {
+        if errors::is_(err, syscall::eafnosupport) or errors::is_(err, syscall::EPROTONOSUPPORT) {
             return
         }
         log::fatal(err)

@@ -9,7 +9,7 @@ import fmt
 import os
 import testing
 
-type MyUint8 = uint8
+newtype MyUint8 = uint8
 
 struct Test1 {
     foo: uint16 `bitfield:",fob"`,

@@ -46,10 +46,10 @@ function (mutable kb: &KnownBitsState).fold(mutable v: &Value) -> (mutable value
     }()
     kb.seen_values.set(v.id as uint32)
     when v.op is {
-        OP_CONST64 | OP_CONST32 | OP_CONST16 | OP_CONST8 | OP_CONST_BOOL => {
+        OP_CONST64, OP_CONST32, OP_CONST16, OP_CONST8, OP_CONST_BOOL => {
             return (v.aux_int, -1)
         }
-        OP_AND64 | OP_AND32 | OP_AND16 | OP_AND8 | OP_AND_B => {
+        OP_AND64, OP_AND32, OP_AND16, OP_AND8, OP_AND_B => {
             let (x, xk) = kb.fold(v.args[0])
             let (y, yk) = kb.fold(v.args[1])
             let ones_in_both = x & y
@@ -57,7 +57,7 @@ function (mutable kb: &KnownBitsState).fold(mutable v: &Value) -> (mutable value
             let zeros_in_y = ~y & yk
             return (x & y, ones_in_both | zeros_in_x | zeros_in_y)
         }
-        OP_OR64 | OP_OR32 | OP_OR16 | OP_OR8 | OP_OR_B => {
+        OP_OR64, OP_OR32, OP_OR16, OP_OR8, OP_OR_B => {
             let (x, xk) = kb.fold(v.args[0])
             let (y, yk) = kb.fold(v.args[1])
             let zeros_in_both = ~x & ~y & (xk & yk)
@@ -65,12 +65,12 @@ function (mutable kb: &KnownBitsState).fold(mutable v: &Value) -> (mutable value
             let ones_in_y = y
             return (x | y, ones_in_x | ones_in_y | zeros_in_both)
         }
-        OP_XOR64 | OP_XOR32 | OP_XOR16 | OP_XOR8 => {
+        OP_XOR64, OP_XOR32, OP_XOR16, OP_XOR8 => {
             let (x, xk) = kb.fold(v.args[0])
             let (y, yk) = kb.fold(v.args[1])
             return (x ^ y, xk & yk)
         }
-        OP_COM64 | OP_COM32 | OP_COM16 | OP_COM8 | OP_NOT => {
+        OP_COM64, OP_COM32, OP_COM16, OP_COM8, OP_NOT => {
             let (x, xk) = kb.fold(v.args[0])
             return (~x, xk)
         }
@@ -94,10 +94,10 @@ function (mutable kb: &KnownBitsState).fold(mutable v: &Value) -> (mutable value
             }
             return (value, known)
         }
-        OP_COPY | OP_CVT_BOOL_TO_UINT8 | OP_SIGN_EXT8TO16 | OP_SIGN_EXT8TO32 | OP_SIGN_EXT8TO64 | OP_SIGN_EXT16TO32 | OP_SIGN_EXT16TO64 | OP_SIGN_EXT32TO64 | OP_TRUNC64TO32 | OP_TRUNC64TO16 | OP_TRUNC64TO8 | OP_TRUNC32TO16 | OP_TRUNC32TO8 | OP_TRUNC16TO8 => {
+        OP_COPY, OP_CVT_BOOL_TO_UINT8, OP_SIGN_EXT8TO16, OP_SIGN_EXT8TO32, OP_SIGN_EXT8TO64, OP_SIGN_EXT16TO32, OP_SIGN_EXT16TO64, OP_SIGN_EXT32TO64, OP_TRUNC64TO32, OP_TRUNC64TO16, OP_TRUNC64TO8, OP_TRUNC32TO16, OP_TRUNC32TO8, OP_TRUNC16TO8 => {
             return kb.fold(v.args[0])
         }
-        OP_EQ64 | OP_EQ32 | OP_EQ16 | OP_EQ8 | OP_EQ_B => {
+        OP_EQ64, OP_EQ32, OP_EQ16, OP_EQ8, OP_EQ_B => {
             let (x, xk) = kb.fold(v.args[0])
             let (y, yk) = kb.fold(v.args[1])
             let different_bits = x ^ y
@@ -109,7 +109,7 @@ function (mutable kb: &KnownBitsState).fold(mutable v: &Value) -> (mutable value
             }
             return (0, -1 << 1)
         }
-        OP_NEQ64 | OP_NEQ32 | OP_NEQ16 | OP_NEQ8 | OP_NEQ_B => {
+        OP_NEQ64, OP_NEQ32, OP_NEQ16, OP_NEQ8, OP_NEQ_B => {
             let (x, xk) = kb.fold(v.args[0])
             let (y, yk) = kb.fold(v.args[1])
             let different_bits = x ^ y
@@ -121,25 +121,25 @@ function (mutable kb: &KnownBitsState).fold(mutable v: &Value) -> (mutable value
             }
             return (0, -1 << 1)
         }
-        OP_ZERO_EXT8TO16 | OP_ZERO_EXT8TO32 | OP_ZERO_EXT8TO64 | OP_ZERO_EXT16TO32 | OP_ZERO_EXT16TO64 | OP_ZERO_EXT32TO64 => {
+        OP_ZERO_EXT8TO16, OP_ZERO_EXT8TO32, OP_ZERO_EXT8TO64, OP_ZERO_EXT16TO32, OP_ZERO_EXT16TO64, OP_ZERO_EXT32TO64 => {
             let (x, k) = kb.fold(v.args[0])
             let src_size = v.args[0].type.size() * 8
             let mask = ((1 << src_size) - 1) as int64
             return (x & mask, k | ~mask)
         }
-        OP_LSH8X8 | OP_LSH16X8 | OP_LSH32X8 | OP_LSH64X8 | OP_LSH8X16 | OP_LSH16X16 | OP_LSH32X16 | OP_LSH64X16 | OP_LSH8X32 | OP_LSH16X32 | OP_LSH32X32 | OP_LSH64X32 | OP_LSH8X64 | OP_LSH16X64 | OP_LSH32X64 | OP_LSH64X64 => {
+        OP_LSH8X8, OP_LSH16X8, OP_LSH32X8, OP_LSH64X8, OP_LSH8X16, OP_LSH16X16, OP_LSH32X16, OP_LSH64X16, OP_LSH8X32, OP_LSH16X32, OP_LSH32X32, OP_LSH64X32, OP_LSH8X64, OP_LSH16X64, OP_LSH32X64, OP_LSH64X64 => {
             return kb.compute_known_bits_for_shift(v, function(x: int64, xk: int64, x_size: int64, shift: int64) -> (int64, int64) {
                 return (x << shift, (xk << shift) | ((1 << shift) - 1))
             })
         }
-        OP_RSH8_UX8 | OP_RSH16_UX8 | OP_RSH32_UX8 | OP_RSH64_UX8 | OP_RSH8_UX16 | OP_RSH16_UX16 | OP_RSH32_UX16 | OP_RSH64_UX16 | OP_RSH8_UX32 | OP_RSH16_UX32 | OP_RSH32_UX32 | OP_RSH64_UX32 | OP_RSH8_UX64 | OP_RSH16_UX64 | OP_RSH32_UX64 | OP_RSH64_UX64 => {
+        OP_RSH8_UX8, OP_RSH16_UX8, OP_RSH32_UX8, OP_RSH64_UX8, OP_RSH8_UX16, OP_RSH16_UX16, OP_RSH32_UX16, OP_RSH64_UX16, OP_RSH8_UX32, OP_RSH16_UX32, OP_RSH32_UX32, OP_RSH64_UX32, OP_RSH8_UX64, OP_RSH16_UX64, OP_RSH32_UX64, OP_RSH64_UX64 => {
             return kb.compute_known_bits_for_shift(v, function(mutable x: int64, mutable xk: int64, x_size: int64, shift: int64) -> (int64, int64) {
                 x &= (1 << x_size) - 1
                 xk |= -1 << x_size
                 return (((x as uint64) >> shift) as int64, (((xk as uint64) >> shift) | (~(0 as uint64) << (64 - shift))) as int64)
             })
         }
-        OP_RSH8X8 | OP_RSH16X8 | OP_RSH32X8 | OP_RSH64X8 | OP_RSH8X16 | OP_RSH16X16 | OP_RSH32X16 | OP_RSH64X16 | OP_RSH8X32 | OP_RSH16X32 | OP_RSH32X32 | OP_RSH64X32 | OP_RSH8X64 | OP_RSH16X64 | OP_RSH32X64 | OP_RSH64X64 => {
+        OP_RSH8X8, OP_RSH16X8, OP_RSH32X8, OP_RSH64X8, OP_RSH8X16, OP_RSH16X16, OP_RSH32X16, OP_RSH64X16, OP_RSH8X32, OP_RSH16X32, OP_RSH32X32, OP_RSH64X32, OP_RSH8X64, OP_RSH16X64, OP_RSH32X64, OP_RSH64X64 => {
             return kb.compute_known_bits_for_shift(v, function(x: int64, xk: int64, x_size: int64, shift: int64) -> (int64, int64) {
                 return (x >> shift, xk >> shift)
             })
@@ -170,7 +170,7 @@ function known_bits(mutable f: &Func) {
                 continue
             }
             when v.op is {
-                OP_CONST64 | OP_CONST32 | OP_CONST16 | OP_CONST8 | OP_CONST_BOOL => {
+                OP_CONST64, OP_CONST32, OP_CONST16, OP_CONST8, OP_CONST_BOOL => {
                     continue
                 }
             }
@@ -251,7 +251,7 @@ function (kb: &KnownBitsState).is_live_out_edge(b: &Block, index: uint) -> boole
         BLOCK_FIRST => {
             return index == 0
         }
-        BLOCK_PLAIN | BLOCK_IF | BLOCK_DEFER | BLOCK_RET | BLOCK_RET_JMP | BLOCK_EXIT | BLOCK_JUMP_TABLE => {
+        BLOCK_PLAIN, BLOCK_IF, BLOCK_DEFER, BLOCK_RET, BLOCK_RET_JMP, BLOCK_EXIT, BLOCK_JUMP_TABLE => {
             return true
         }
         _ => {

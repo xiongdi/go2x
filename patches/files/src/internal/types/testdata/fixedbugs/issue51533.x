@@ -14,7 +14,7 @@ function _(mutable x: any) {
         }
     }
 
-    when x is {
+    when x is type {
         integer => {
             fallthrough // ERROR "cannot fallthrough in type switch"
         }

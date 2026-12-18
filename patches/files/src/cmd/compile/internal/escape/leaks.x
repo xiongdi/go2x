@@ -12,7 +12,7 @@ import strings
 // A leaks represents a set of assignment flows from a parameter to
 // the heap, mutator, callee, or to any of its function's (first
 // numEscResults) result parameters.
-type Leaks = [uint8; 8]
+newtype Leaks = [uint8; 8]
 
 const LEAK_HEAP = 0
 

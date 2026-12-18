@@ -14,9 +14,9 @@ function init() {
     register("Kubernetes30872", kubernetes30872)
 }
 
-export type PopProcessFunc_kubernetes30872 = () -> unit
+export newtype PopProcessFunc_kubernetes30872 = () -> unit
 
-export type ProcessFunc_kubernetes30872 = () -> unit
+export newtype ProcessFunc_kubernetes30872 = () -> unit
 
 export function util_kubernetes30872(mutable f: () -> unit, mutable stop_ch: Channel<struct {}>) {
     jitter_until_kubernetes30872(f, stop_ch)

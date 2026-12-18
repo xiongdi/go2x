@@ -103,7 +103,7 @@ function assignments1() {
 }
 
 function assignments2() {
-    type mybool = boolean
+    newtype mybool = boolean
     let mutable m: {string: [boolean]} = nil
     let mutable s: [boolean] = nil
     let mutable b: boolean = false
@@ -145,7 +145,7 @@ function issue6487() {
     S /* ERROR "cannot assign" */ {}.x = 0
     (&S {}).x = 0
 
-    type M = {string: S}
+    newtype M = {string: S}
     let mutable m: M = nil
     m /* ERROR "cannot assign to struct field" */ ["foo"].x = 0
     _ = &( /* ERROR "cannot take address" */ m["foo"].x)
@@ -164,7 +164,7 @@ function issue6766a() {
 
 function shortVarDecls1() {
     const c = 0
-    type d = integer
+    newtype d = integer
     let (mutable a, mutable b, c /* ERROR "cannot assign" */, d /* ERROR "cannot assign" */) = (1, "zwei", 3.0, 4)
     let _: integer = a // a is of type int
     let _: string = b // b is of type string
@@ -178,7 +178,7 @@ function incdecs() {
     3.14 /* ERROR "cannot assign" */ += 1
     let mutable x: integer = 0
     let mutable y: float32 = 0.0
-    let mutable z: complex64 = 0
+    let mutable z: complex128 = 0
     x += 1
     y -= 1
     z += 1
@@ -297,7 +297,7 @@ function breaks() {
     }
 
     let mutable z: any = nil
-    when z is {
+    when z is type {
         integer => {
             break
         }
@@ -357,7 +357,7 @@ function continues() {
     }
 
     let mutable z: any = nil
-    when z is {
+    when z is type {
         integer => {
             continue /* ERROR "continue" */
         }
@@ -435,7 +435,7 @@ function returns2() -> (mutable a: integer, mutable b: integer) {
     return (1, "foo" /* ERRORx `cannot use .* in return statement` */)
     return (1, 2, 3 /* ERROR "too many return values" */)
     {
-        type a = integer
+        newtype a = integer
         return (1, 2)
         return /* ERROR "result parameter a not in scope at return" */
     }
@@ -477,7 +477,7 @@ function switches0() {
     }
 
     when (x as int32) is {
-        1 | 2 => {
+        1, 2 => {
         }
         x /* ERROR "invalid case x in switch on int32(x) (mismatched types int and int32)" */ => {
         }
@@ -495,9 +495,9 @@ function switches0() {
         }
         ( /* ERROR "duplicate case" */ 1) => {
         }
-        2 | 3 | 4 => {
+        2, 3, 4 => {
         }
-        5 | 1 /* ERROR "duplicate case" */ => {
+        5, 1 /* ERROR "duplicate case" */ => {
         }
     }
 
@@ -506,9 +506,9 @@ function switches0() {
         }
         1 /* ERROR "duplicate case" */ <<64 - 1 => {
         }
-        2 | 3 | 4 => {
+        2, 3, 4 => {
         }
-        5 | 1 /* ERROR "duplicate case" */ <<64 - 1 => {
+        5, 1 /* ERROR "duplicate case" */ <<64 - 1 => {
         }
     }
 
@@ -520,9 +520,9 @@ function switches0() {
         }
         11. /* ERROR "duplicate case" */ /10 => {
         }
-        2 | 3.0 | 4.1 => {
+        2, 3.0, 4.1 => {
         }
-        5.2 | 1.10 /* ERROR "duplicate case" */ => {
+        5.2, 1.10 /* ERROR "duplicate case" */ => {
         }
     }
 
@@ -534,9 +534,9 @@ function switches0() {
         }
         11. /* ERROR "duplicate case" */ /10 => {
         }
-        2 | 3.0 | 4.1 => {
+        2, 3.0, 4.1 => {
         }
-        5.2 | 1.10 /* ERROR "duplicate case" */ => {
+        5.2, 1.10 /* ERROR "duplicate case" */ => {
         }
     }
 
@@ -548,16 +548,16 @@ function switches0() {
         }
         "f" /* ERROR "duplicate case" */ + "oo" => {
         }
-        "abc" | "def" | "ghi" => {
+        "abc", "def", "ghi" => {
         }
-        "jkl" | "foo" /* ERROR "duplicate case" */ => {
+        "jkl", "foo" /* ERROR "duplicate case" */ => {
         }
     }
 
-    type T = integer
-    type F = float
-    type S = string
-    type B = boolean
+    newtype T = integer
+    newtype F = float
+    newtype S = string
+    newtype B = boolean
     let mutable i: any = nil
     when i is {
         nil => {
@@ -588,9 +588,9 @@ function switches0() {
         }
         ("hello" as S /* ERROR "duplicate case" */) => {
         }
-        1 == 1 | (false as B) => {
+        1 == 1, (false as B) => {
         }
-        false | ((2 == 2) as B) => {
+        false, ((2 == 2) as B) => {
         }
     }
 
@@ -615,7 +615,7 @@ function switches0() {
         }
         c2 => {
         }
-        c1 | c2 => { // no duplicate detection
+        c1, c2 => { // no duplicate detection
         }
     }
 }
@@ -646,7 +646,7 @@ function switches1() {
     }
 
     let mutable y: any = nil
-    when y is {
+    when y is type {
         integer => {
             fallthrough /* ERROR "cannot fallthrough in type switch" */ ; ; ;
         }
@@ -664,14 +664,14 @@ function switches1() {
 
     when x is {
         0 => {
-            jump 'l1
-            label 'l1: fallthrough; ;
+            jump l1
+            label l1: fallthrough; ;
         }
         1 => {
-            jump 'l2
-            jump 'l3
-            jump 'l4
-            label 'l2: label 'l3: label 'l4: fallthrough
+            jump l2
+            jump l3
+            jump l4
+            label l2: label l3: label l4: fallthrough
         }
         _ => {
         }
@@ -679,14 +679,14 @@ function switches1() {
 
     when x is {
         0 => {
-            jump 'l5
-            label 'l5: fallthrough
+            jump l5
+            label l5: fallthrough
         }
         _ => {
-            jump 'l6
-            jump 'l7
-            jump 'l8
-            label 'l6: label 'l7: label 'l8: fallthrough /* ERROR "cannot fallthrough final case in switch" */
+            jump l6
+            jump l7
+            jump l8
+            label l6: label l7: label l8: fallthrough /* ERROR "cannot fallthrough final case in switch" */
         }
     }
 
@@ -723,7 +723,7 @@ function switches1() {
 function switches2() {
     // untyped nil is not permitted as switch expression
     when nil /* ERROR "use of untyped nil" */ is {
-        1 | 2 | "foo" => { // don't report additional errors here
+        1, 2, "foo" => { // don't report additional errors here
         }
     }
 
@@ -734,7 +734,7 @@ function switches2() {
     }
     let mutable x: integer = 0
     when 1.0 is {
-        1.0 | 2.0 | x /* ERROR "mismatched types int and float64" */ => {
+        1.0, 2.0, x /* ERROR "mismatched types int and float64" */ => {
         }
     }
     when x is {
@@ -743,7 +743,7 @@ function switches2() {
     }
 
     // untyped bools become of type bool
-    type B = boolean
+    newtype B = boolean
     let mutable b: B = true
     when x == x is {
         b /* ERROR "mismatched types B and bool" */ => {
@@ -835,7 +835,7 @@ function typeswitches() {
     when _ /* ERROR "no new variable on left side of :=" */ is {
     }
 
-    when x is {
+    when x is type {
         integer as x => {
             let mutable y: integer = x
             _ = y
@@ -845,7 +845,7 @@ function typeswitches() {
     when i /* ERROR "x declared and not used" */ /* ERROR "not an interface" */ is {
     }
 
-    when x is {
+    when x is type {
         nil as t => {
             let mutable v: boolean = t /* ERRORx `cannot use .* in variable declaration` */
             _ = v
@@ -854,7 +854,7 @@ function typeswitches() {
             let mutable v: integer = t
             _ = v
         }
-        float32 | complex32 as t => {
+        float32, complex64 as t => {
             let mutable v: float32 = t /* ERRORx `cannot use .* in variable declaration` */
             _ = v
         }
@@ -895,7 +895,7 @@ function typeswitches() {
 // Test that each case clause uses the correct type of the variable
 // declared by the type switch (issue 5504).
 function typeswitch0() {
-    when (nil as any) is {
+    when (nil as any) is type {
         integer as y => {
             function() -> integer {
                 return y + 0
@@ -915,7 +915,7 @@ function typeswitch1() {
     let mutable t: I = nil
     {
         let mutable t = t
-        when t is {
+        when t is type {
             nil as t => {
                 let _: I = t
             }
@@ -955,7 +955,7 @@ function typeswitch2() {
 }
 
 function typeswitch3(mutable x: any) {
-    when x is {
+    when x is type {
         integer => {
         }
         float => {
@@ -964,22 +964,22 @@ function typeswitch3(mutable x: any) {
         }
     }
 
-    when x is {
+    when x is type {
         nil => {
         }
         integer => {
         }
-        nil /* ERROR "duplicate case" */ | nil /* ERROR "duplicate case" */ => {
+        nil /* ERROR "duplicate case" */, nil /* ERROR "duplicate case" */ => {
         }
     }
 
-    type F = (integer) -> unit
-    when x is {
+    newtype F = (integer) -> unit
+    when x is type {
         nil => {
         }
-        integer | (integer) -> unit => {
+        integer, (integer) -> unit => {
         }
-        float32 | ( /* ERROR "duplicate case" */ x: integer) -> unit => {
+        float32, ( /* ERROR "duplicate case" */ x: integer) -> unit => {
         }
         F => {
         }
@@ -1009,8 +1009,8 @@ function fors1() {
 function rangeloops1() {
     let mutable a: [float32; 10] = ([float32; 10])::zero()
     let mutable b: [string] = nil
-    let mutable p: &[complex64; 10] = nil
-    let mutable pp: &&[complex64; 10] = nil
+    let mutable p: &[complex128; 10] = nil
+    let mutable pp: &&[complex128; 10] = nil
     let mutable s: string = ""
     let mutable m: {integer: boolean} = nil
     let mutable c: Channel<integer> = nil
@@ -1084,7 +1084,7 @@ function rangeloops1() {
     for _ in p {
     }
     for (_, x) in p {
-        let mutable xx: complex64 = 0
+        let mutable xx: complex128 = 0
         xx = x
         _ = xx
     }
@@ -1143,8 +1143,8 @@ function rangeloops1() {
 }
 
 function rangeloops2() {
-    type I = integer
-    type R = character
+    newtype I = integer
+    newtype R = character
 
     let mutable a: [integer; 10] = ([integer; 10])::zero()
     let mutable i: I = 0
@@ -1205,23 +1205,23 @@ function issue10148() {
 }
 
 function labels0() {
-    jump 'l0
-    jump 'l1
-    label 'l0:
-    label 'l1:
-    label 'l1 /* ERROR "already declared" */ :
+    jump l0
+    jump l1
+    label l0:
+    label l1:
+    label l1 /* ERROR "already declared" */ :
     if true {
-        jump 'l2
-        label 'l2:
-        label 'l0 /* ERROR "already declared" */ :
+        jump l2
+        label l2:
+        label l0 /* ERROR "already declared" */ :
     }
     _ = function() {
-        jump 'l0
-        jump 'l1
-        jump 'l2
-        label 'l0:
-        label 'l1:
-        label 'l2:
+        jump l0
+        jump l1
+        jump l2
+        label l0:
+        label l1:
+        label l2:
     }
 }
 

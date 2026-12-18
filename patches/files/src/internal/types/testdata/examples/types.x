@@ -7,7 +7,7 @@
 module p
 
 // List is just what it says - a slice of E elements.
-export type List<E> = [E]
+export newtype List<E> = [E]
 
 // A generic (parameterized) type must always be instantiated
 // before it can be used to designate the type of a variable
@@ -212,9 +212,9 @@ export function sum<T: Adder<T>>(mutable list: [T]) -> T {
 }
 
 // Valid and invalid variations.
-export type B0 = any
-export type B1<_> = any
-export type B2<_, _> = any
+export newtype B0 = any
+export newtype B1<_> = any
+export newtype B2<_, _> = any
 
 function _<T1: B0>() {}
 function _<T1: B1<T1>>() {}
@@ -300,7 +300,7 @@ function _<P: [E], E: {string: P}>() -> P {
 
 // This is a degenerate case with a singleton type set, but we can create
 // composite literals even if the core type is a defined type.
-export type MyInts = [integer]
+export newtype MyInts = [integer]
 
 function _<P: MyInts>() -> P {
     return P {}

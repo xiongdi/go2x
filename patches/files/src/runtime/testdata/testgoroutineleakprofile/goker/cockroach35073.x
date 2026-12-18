@@ -14,7 +14,7 @@ function init() {
     register("Cockroach35073", cockroach35073)
 }
 
-export type ConsumerStatus_cockroach35073 = uint32
+export newtype ConsumerStatus_cockroach35073 = uint32
 
 export const NEED_MORE_ROWS_COCKROACH35073: ConsumerStatus_cockroach35073 = 0
 export const DRAIN_REQUESTED_COCKROACH35073: ConsumerStatus_cockroach35073 = 1
@@ -32,7 +32,7 @@ function (mutable rb: &RowSourceBase_cockroach35073).consumer_closed() {
     atomic::store_uint32(((&rb.consumer_status) as (&uint32)), (CONSUMER_CLOSED_COCKROACH35073 as uint32))
 }
 
-export type RowChannelMsg_cockroach35073 = integer
+export newtype RowChannelMsg_cockroach35073 = integer
 
 export struct RowChannel_cockroach35073 {
     private RowSourceBase_cockroach35073,

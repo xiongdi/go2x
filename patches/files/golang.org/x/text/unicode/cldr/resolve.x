@@ -74,7 +74,7 @@ function (i: &FieldIter).field() -> reflect::StructField {
     return i.v.type().field_by_index(i.index)
 }
 
-type Visitor = (v: reflect::Value) -> Error
+newtype Visitor = (v: reflect::Value) -> Error
 
 let stop_descent = fmt::errorf("do not recurse")
 

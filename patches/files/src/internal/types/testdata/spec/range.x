@@ -4,12 +4,12 @@
 
 module p
 
-export type MyInt = int32
+export newtype MyInt = int32
 export alias MyBool = boolean // TODO(gri) remove alias declaration - see go.dev/issues/71131, go.dev/issues/71164
-export type MyString = string
-export type MyFunc1 = ((integer) -> boolean) -> unit
-export type MyFunc2 = (integer) -> boolean
-export type MyFunc3 = (MyFunc2) -> unit
+export newtype MyString = string
+export newtype MyFunc1 = ((integer) -> boolean) -> unit
+export newtype MyFunc2 = (integer) -> boolean
+export newtype MyFunc3 = (MyFunc2) -> unit
 
 export struct T {
 }

@@ -38,7 +38,7 @@ export function test_gc_sys(mutable t: &testing::T) {
 }
 
 export function test_gc_deep_nesting(mutable t: &testing::T) {
-    type T = [[[[[[[[[[&integer; 2]; 2]; 2]; 2]; 2]; 2]; 2]; 2]; 2]; 2]
+    newtype T = [[[[[[[[[[&integer; 2]; 2]; 2]; 2]; 2]; 2]; 2]; 2]; 2]; 2]
     let mutable a = &T::zero()
     t.logf("%p", a)
     a[0][0][0][0][0][0][0][0][0][0] = &integer::zero()
@@ -393,7 +393,7 @@ export function test_print_gc(mutable t: &testing::T) {
 }
 
 function test_type_switch(x: any) -> Error {
-    when x is {
+    when x is type {
         nil => {
         }
         Error as y => {
@@ -460,7 +460,7 @@ export function test_read_mem_stats(mutable t: &testing::T) {
 function log_diff(mutable t: &testing::T, prefix: string, got: reflect::Value, want: reflect::Value) {
     let typ = got.type()
     when typ.kind() is {
-        reflect::ARRAY | reflect::SLICE => {
+        reflect::ARRAY, reflect::SLICE => {
             if got.len() != want.len() {
                 t.logf("len(%s): got %v, want %v", prefix, got, want)
                 return
@@ -541,12 +541,12 @@ function apply_gc_load(mutable b: &testing::B) -> () -> unit {
             concurrently { function() {
                 defer wg.done()
                 let mutable hold: &Node = nil
-                label 'loop:
+                label loop_:
                 loop {
                     hold = build_tree(5)
                     wait race {
                         done.receive() => {
-                            break 'loop
+                            break loop_
                         }
                         _ => {
                         }
@@ -684,7 +684,7 @@ export function benchmark_bulk_write_barrier(mutable b: &testing::B) {
     }
     // Construct a large set of objects we can copy around.
     const HEAP_SIZE = 64 << 20
-    type Obj = [&byte; 16]
+    newtype Obj = [&byte; 16]
     let mutable ptrs = ([&Obj])::with_length(HEAP_SIZE / unsafe::sizeof(Obj::zero()))
     for i in 0..<ptrs.length() {
         ptrs[i] = &Obj::zero()

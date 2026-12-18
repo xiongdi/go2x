@@ -544,7 +544,7 @@ export function test_stdin_close(mutable t: &testing::T) {
         check("Copy", err)
         {
             let err = stdin.close()
-            if err != nil and not errors::is(err, os::err_closed) {
+            if err != nil and not errors::is_(err, os::err_closed) {
                 t.errorf("Close: %v", err)
             }
         }
@@ -583,7 +583,7 @@ export function test_stdin_close_race(mutable t: &testing::T) {
         io::copy(stdin, strings::new_reader("unexpected string"))
         {
             let err = stdin.close()
-            if err != nil and not errors::is(err, os::err_closed) {
+            if err != nil and not errors::is_(err, os::err_closed) {
                 t.errorf("stdin.Close: %v", err)
             }
         }
@@ -1336,7 +1336,7 @@ export function test_wait_interrupt(mutable t: &testing::T) {
         let err = cmd.wait()
         t.logf("stderr:\n%s", cmd.stderr)
         t.logf("[%d] %v", cmd.process.pid, err)
-        if not errors::is(err, exec::err_wait_delay) {
+        if not errors::is_(err, exec::err_wait_delay) {
             t.errorf("Wait error = %v; want %T", err, exec::err_wait_delay)
         }
     })
@@ -1369,7 +1369,7 @@ export function test_wait_interrupt(mutable t: &testing::T) {
         let err = cmd.wait()
         t.logf("stderr:\n%s", cmd.stderr)
         t.logf("[%d] %v", cmd.process.pid, err)
-        if not errors::is(err, ctx.err()) {
+        if not errors::is_(err, ctx.err()) {
             t.errorf("Wait error = %v; want %v", err, ctx.err())
         }
         {
@@ -1448,7 +1448,7 @@ export function test_cancel_errors(mutable t: &testing::T) {
         cancel()
         err = cmd.wait()
         t.logf("[%d] %v", cmd.process.pid, err)
-        if not errors::is(err, err_arbitrary) or err == err_arbitrary {
+        if not errors::is_(err, err_arbitrary) or err == err_arbitrary {
             t.errorf("Wait error = %v; want an error wrapping %v", err, err_arbitrary)
         }
     })
@@ -1630,7 +1630,7 @@ export function test_concurrent_exec(mutable t: &testing::T) {
                 {
                     let err = cmd.start()
                     if err != nil {
-                        if not errors::is(err, context::canceled) {
+                        if not errors::is_(err, context::canceled) {
                             t.error(err)
                         }
                         return

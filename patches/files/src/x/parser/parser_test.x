@@ -327,7 +327,7 @@ export function test_issue9979(mutable t: &testing::T) {
         let mutable pos: token::Pos = 0
         let mutable end: token::Pos = 0
         ast::inspect(f, function(x: ast::Node) -> boolean {
-            when x is {
+            when x is type {
                 &ast::BlockStmt as s => {
                     (pos, end) = (s.pos() + 1, s.end() - 1)
                 }
@@ -596,7 +596,7 @@ export function test_range_pos(mutable t: &testing::T) {
             t.fatal(err)
         }
         ast::inspect(f, function(x: ast::Node) -> boolean {
-            when x is {
+            when x is type {
                 &ast::RangeStmt as s => {
                     let pos = fset.position(s.range)
                     if pos.offset != strings::index(src, "range") {

@@ -15,7 +15,7 @@ function init() {
     register("Etcd10492", etcd10492)
 }
 
-export type Checkpointer_etcd10492 = (ctx: context::Context) -> unit
+export newtype Checkpointer_etcd10492 = (ctx: context::Context) -> unit
 
 struct Lessor_etcd10492 {
     mu: sync::RWMutex,

@@ -81,7 +81,7 @@ export function (mutable s: &Strategy_istio18454).close() {
     s.worker.stop()
 }
 
-export type Event_istio18454 = integer
+export newtype Event_istio18454 = integer
 
 export struct Processor_istio18454 {
     state_strategy: &Strategy_istio18454,

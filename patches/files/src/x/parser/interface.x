@@ -21,7 +21,7 @@ import strings
 // the result of reading the file specified by filename.
 function read_source(filename: string, src: any) -> ([byte], Error) {
     if src != nil {
-        when src is {
+        when src is type {
             string as s => {
                 return (s as [byte], nil)
             }
@@ -45,7 +45,7 @@ function read_source(filename: string, src: any) -> ([byte], Error) {
 // A Mode value is a set of flags (or 0).
 // They control the amount of source code parsed and other optional
 // parser functionality.
-export type Mode = uint
+export newtype Mode = uint
 
 export const PACKAGE_CLAUSE_ONLY: Mode = 1
 

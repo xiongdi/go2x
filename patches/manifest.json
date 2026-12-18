@@ -2706,11 +2706,6 @@
       "file": "src/runtime/testdata/testprog/coro.x"
     },
     {
-      "source": "src/runtime/testdata/testprog/cpuflags_amd64.s",
-      "target": "src/runtime/testdata/testprog/cpuflags_amd64.s",
-      "file": "src/runtime/testdata/testprog/cpuflags_amd64.s"
-    },
-    {
       "source": "src/runtime/testdata/testprog/cpuflags_amd64.go",
       "target": "src/runtime/testdata/testprog/cpuflags_amd64.x",
       "file": "src/runtime/testdata/testprog/cpuflags_amd64.x"
@@ -2739,16 +2734,6 @@
       "source": "src/runtime/testdata/testprog/framepointer.go",
       "target": "src/runtime/testdata/testprog/framepointer.x",
       "file": "src/runtime/testdata/testprog/framepointer.x"
-    },
-    {
-      "source": "src/runtime/testdata/testprog/framepointer_amd64.s",
-      "target": "src/runtime/testdata/testprog/framepointer_amd64.s",
-      "file": "src/runtime/testdata/testprog/framepointer_amd64.s"
-    },
-    {
-      "source": "src/runtime/testdata/testprog/framepointer_arm64.s",
-      "target": "src/runtime/testdata/testprog/framepointer_arm64.s",
-      "file": "src/runtime/testdata/testprog/framepointer_arm64.s"
     },
     {
       "source": "src/runtime/testdata/testprog/gc.go",
@@ -3244,11 +3229,6 @@
       "source": "src/runtime/traceback.go",
       "target": "src/runtime/traceback.x",
       "file": "src/runtime/traceback.x"
-    },
-    {
-      "source": "src/syscall/syscall_windows.go",
-      "target": "src/syscall/syscall_windows.x",
-      "file": "src/syscall/syscall_windows.x"
     },
     {
       "source": "src/text/template/exec.go",
@@ -4001,30 +3981,6 @@
       "file": "golang.org/x/sync/syncmap/map.x"
     },
     {
-      "module": "github.com/golang/snappy",
-      "source": "decode_amd64.s",
-      "target": "decode_amd64.s",
-      "file": "github.com/golang/snappy/decode_amd64.s"
-    },
-    {
-      "module": "github.com/golang/snappy",
-      "source": "decode_arm64.s",
-      "target": "decode_arm64.s",
-      "file": "github.com/golang/snappy/decode_arm64.s"
-    },
-    {
-      "module": "github.com/golang/snappy",
-      "source": "encode_amd64.s",
-      "target": "encode_amd64.s",
-      "file": "github.com/golang/snappy/encode_amd64.s"
-    },
-    {
-      "module": "github.com/golang/snappy",
-      "source": "encode_arm64.s",
-      "target": "encode_arm64.s",
-      "file": "github.com/golang/snappy/encode_arm64.s"
-    },
-    {
       "module": "golang.org/x/mod",
       "source": "zip/zip_test.go",
       "target": "zip/zip_test.x",
@@ -4131,6 +4087,291 @@
       "source": "windows/svc/svc_test.go",
       "target": "windows/svc/svc_test.x",
       "file": "golang.org/x/sys/windows/svc/svc_test.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/syntax/scanner.go",
+      "target": "src/cmd/compile/internal/syntax/scanner.x",
+      "file": "src/cmd/compile/internal/syntax/scanner.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/types2/builtins.go",
+      "target": "src/cmd/compile/internal/types2/builtins.x",
+      "file": "src/cmd/compile/internal/types2/builtins.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/types2/stmt.go",
+      "target": "src/cmd/compile/internal/types2/stmt.x",
+      "file": "src/cmd/compile/internal/types2/stmt.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/types2/signature.go",
+      "target": "src/cmd/compile/internal/types2/signature.x",
+      "file": "src/cmd/compile/internal/types2/signature.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/types2/assignments.go",
+      "target": "src/cmd/compile/internal/types2/assignments.x",
+      "file": "src/cmd/compile/internal/types2/assignments.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/types2/typexpr.go",
+      "target": "src/cmd/compile/internal/types2/typexpr.x",
+      "file": "src/cmd/compile/internal/types2/typexpr.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/syntax/nodes.go",
+      "target": "src/cmd/compile/internal/syntax/nodes.x",
+      "file": "src/cmd/compile/internal/syntax/nodes.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/types2/call.go",
+      "target": "src/cmd/compile/internal/types2/call.x",
+      "file": "src/cmd/compile/internal/types2/call.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/types2/check.go",
+      "target": "src/cmd/compile/internal/types2/check.x",
+      "file": "src/cmd/compile/internal/types2/check.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/types2/decl.go",
+      "target": "src/cmd/compile/internal/types2/decl.x",
+      "file": "src/cmd/compile/internal/types2/decl.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/types2/expr.go",
+      "target": "src/cmd/compile/internal/types2/expr.x",
+      "file": "src/cmd/compile/internal/types2/expr.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/types2/literals.go",
+      "target": "src/cmd/compile/internal/types2/literals.x",
+      "file": "src/cmd/compile/internal/types2/literals.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/types2/range.go",
+      "target": "src/cmd/compile/internal/types2/range.x",
+      "file": "src/cmd/compile/internal/types2/range.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/types2/resolver.go",
+      "target": "src/cmd/compile/internal/types2/resolver.x",
+      "file": "src/cmd/compile/internal/types2/resolver.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/types2/object.go",
+      "target": "src/cmd/compile/internal/types2/object.x",
+      "file": "src/cmd/compile/internal/types2/object.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/importer/ureader.go",
+      "target": "src/cmd/compile/internal/importer/ureader.x",
+      "file": "src/cmd/compile/internal/importer/ureader.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/ir/expr.go",
+      "target": "src/cmd/compile/internal/ir/expr.x",
+      "file": "src/cmd/compile/internal/ir/expr.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/noder/reader.go",
+      "target": "src/cmd/compile/internal/noder/reader.x",
+      "file": "src/cmd/compile/internal/noder/reader.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/noder/unified.go",
+      "target": "src/cmd/compile/internal/noder/unified.x",
+      "file": "src/cmd/compile/internal/noder/unified.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/noder/writer.go",
+      "target": "src/cmd/compile/internal/noder/writer.x",
+      "file": "src/cmd/compile/internal/noder/writer.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/reflectdata/reflect.go",
+      "target": "src/cmd/compile/internal/reflectdata/reflect.x",
+      "file": "src/cmd/compile/internal/reflectdata/reflect.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/typecheck/expr.go",
+      "target": "src/cmd/compile/internal/typecheck/expr.x",
+      "file": "src/cmd/compile/internal/typecheck/expr.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/typecheck/typecheck.go",
+      "target": "src/cmd/compile/internal/typecheck/typecheck.x",
+      "file": "src/cmd/compile/internal/typecheck/typecheck.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/types/fmt.go",
+      "target": "src/cmd/compile/internal/types/fmt.x",
+      "file": "src/cmd/compile/internal/types/fmt.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/types/pkg.go",
+      "target": "src/cmd/compile/internal/types/pkg.x",
+      "file": "src/cmd/compile/internal/types/pkg.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/types/sym.go",
+      "target": "src/cmd/compile/internal/types/sym.x",
+      "file": "src/cmd/compile/internal/types/sym.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/types/universe.go",
+      "target": "src/cmd/compile/internal/types/universe.x",
+      "file": "src/cmd/compile/internal/types/universe.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/types2/interface.go",
+      "target": "src/cmd/compile/internal/types2/interface.x",
+      "file": "src/cmd/compile/internal/types2/interface.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/types2/scope.go",
+      "target": "src/cmd/compile/internal/types2/scope.x",
+      "file": "src/cmd/compile/internal/types2/scope.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/types2/struct.go",
+      "target": "src/cmd/compile/internal/types2/struct.x",
+      "file": "src/cmd/compile/internal/types2/struct.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/types2/universe.go",
+      "target": "src/cmd/compile/internal/types2/universe.x",
+      "file": "src/cmd/compile/internal/types2/universe.x"
+    },
+    {
+      "source": "src/internal/pkgbits/decoder.go",
+      "target": "src/internal/pkgbits/decoder.x",
+      "file": "src/internal/pkgbits/decoder.x"
+    },
+    {
+      "source": "src/internal/pkgbits/version.go",
+      "target": "src/internal/pkgbits/version.x",
+      "file": "src/internal/pkgbits/version.x"
+    },
+    {
+      "source": "src/go/internal/gcimporter/ureader.go",
+      "target": "src/x/internal/gcimporter/ureader.x",
+      "file": "src/x/internal/gcimporter/ureader.x"
+    },
+    {
+      "source": "src/go/types/object.go",
+      "target": "src/x/types/object.x",
+      "file": "src/x/types/object.x"
+    },
+    {
+      "source": "src/internal/buildcfg/exp.go",
+      "target": "src/internal/buildcfg/exp.x",
+      "file": "src/internal/buildcfg/exp.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/ssagen/intrinsics.go",
+      "target": "src/cmd/compile/internal/ssagen/intrinsics.x",
+      "file": "src/cmd/compile/internal/ssagen/intrinsics.x"
+    },
+    {
+      "source": "src/cmd/go/internal/cfg/cfg.go",
+      "target": "src/cmd/x/internal/cfg/cfg.x",
+      "file": "src/cmd/x/internal/cfg/cfg.x"
+    },
+    {
+      "source": "src/cmd/go/internal/modload/init.go",
+      "target": "src/cmd/x/internal/modload/init.x",
+      "file": "src/cmd/x/internal/modload/init.x"
+    },
+    {
+      "source": "src/cmd/go/internal/search/search.go",
+      "target": "src/cmd/x/internal/search/search.x",
+      "file": "src/cmd/x/internal/search/search.x"
+    },
+    {
+      "source": "src/cmd/go/internal/modindex/build_read.go",
+      "target": "src/cmd/x/internal/modindex/build_read.x",
+      "file": "src/cmd/x/internal/modindex/build_read.x"
+    },
+    {
+      "source": "src/runtime/lockrank_test.go",
+      "target": "src/runtime/lockrank_test.x",
+      "file": "src/runtime/lockrank_test.x"
+    },
+    {
+      "source": "src/runtime/mklockrank.go",
+      "target": "src/runtime/mklockrank.x",
+      "file": "src/runtime/mklockrank.x"
+    },
+    {
+      "source": "src/cmd/link/internal/ld/dwarf.go",
+      "target": "src/cmd/link/internal/ld/dwarf.x",
+      "file": "src/cmd/link/internal/ld/dwarf.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/syntax/syntax.go",
+      "target": "src/cmd/compile/internal/syntax/syntax.x",
+      "file": "src/cmd/compile/internal/syntax/syntax.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/types2/named.go",
+      "target": "src/cmd/compile/internal/types2/named.x",
+      "file": "src/cmd/compile/internal/types2/named.x"
+    },
+    {
+      "source": "src/go/types/named.go",
+      "target": "src/x/types/named.x",
+      "file": "src/x/types/named.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/types2/typestring.go",
+      "target": "src/cmd/compile/internal/types2/typestring.x",
+      "file": "src/cmd/compile/internal/types2/typestring.x"
+    },
+    {
+      "source": "src/go/types/scope.go",
+      "target": "src/x/types/scope.x",
+      "file": "src/x/types/scope.x"
+    },
+    {
+      "source": "src/go/types/typestring.go",
+      "target": "src/x/types/typestring.x",
+      "file": "src/x/types/typestring.x"
+    },
+    {
+      "source": "src/go/types/methodset.go",
+      "target": "src/x/types/methodset.x",
+      "file": "src/x/types/methodset.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/noder/helpers.go",
+      "target": "src/cmd/compile/internal/noder/helpers.x",
+      "file": "src/cmd/compile/internal/noder/helpers.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/pkginit/init.go",
+      "target": "src/cmd/compile/internal/pkginit/init.x",
+      "file": "src/cmd/compile/internal/pkginit/init.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/typecheck/func.go",
+      "target": "src/cmd/compile/internal/typecheck/func.x",
+      "file": "src/cmd/compile/internal/typecheck/func.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/ir/func.go",
+      "target": "src/cmd/compile/internal/ir/func.x",
+      "file": "src/cmd/compile/internal/ir/func.x"
+    },
+    {
+      "source": "src/cmd/compile/internal/walk/expr.go",
+      "target": "src/cmd/compile/internal/walk/expr.x",
+      "file": "src/cmd/compile/internal/walk/expr.x"
+    },
+    {
+      "source": "src/cmd/link/internal/ld/symtab.go",
+      "target": "src/cmd/link/internal/ld/symtab.x",
+      "file": "src/cmd/link/internal/ld/symtab.x"
     }
   ]
 }

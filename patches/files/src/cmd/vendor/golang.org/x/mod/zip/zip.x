@@ -111,7 +111,7 @@ export function (cf: CheckedFiles).err() -> Error {
     return nil
 }
 
-export type FileErrorList = [FileError]
+export newtype FileErrorList = [FileError]
 
 export function (el: FileErrorList).error() -> string {
     let mutable buf = &strings::Builder {}
@@ -913,7 +913,7 @@ export function unzip(dir: string, m: module_val::Version, zip_file: string) -> 
 // are listed as both files and directories.
 // The keys of this map are processed with strToFold. pathInfo has the original
 // path for each folded path.
-type CollisionChecker = {string: PathInfo}
+newtype CollisionChecker = {string: PathInfo}
 
 struct PathInfo {
     path: string,
@@ -980,7 +980,7 @@ function list_files_in_dir(dir: string) -> ([File], [FileError], Error) {
                 return nil
             }
             when filepath::base(file_path) is {
-                ".bzr" | ".git" | ".hg" | ".svn" => {
+                ".bzr", ".git", ".hg", ".svn" => {
                     omitted = omitted.appending(FileError { path: slash_path, err: err_vcs })
                     return filepath::skip_dir
                 }

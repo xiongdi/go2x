@@ -14,7 +14,7 @@ function init() {
     register("Etcd6708", etcd6708)
 }
 
-export type EndpointSelectionMode_etcd6708 = integer
+export newtype EndpointSelectionMode_etcd6708 = integer
 
 export const ENDPOINT_SELECTION_RANDOM_ETCD6708: EndpointSelectionMode_etcd6708 = 0
 export const ENDPOINT_SELECTION_PRIORITIZE_LEADER_ETCD6708: EndpointSelectionMode_etcd6708 = 1

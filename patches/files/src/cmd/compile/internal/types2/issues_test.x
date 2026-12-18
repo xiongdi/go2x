@@ -30,7 +30,7 @@ export function test_issue5849(mutable t: &testing::T) {
     must_typecheck(src, nil, &Info { types: types })
     for (x, tv) in types {
         let mutable want: Type = nil
-        when x is {
+        when x is type {
             &syntax::BasicLit as x => {
                 when x.value is {
                     "8" => {

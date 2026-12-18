@@ -33,7 +33,7 @@ struct IdleAwareFramer_kubernetes6632 {
 
 function (mutable i: &IdleAwareFramer_kubernetes6632).monitor() {
     let mutable reset_chan = i.reset_chan
-    label 'loop_:
+    label loop_:
     loop {
         wait race {
             i.conn.close_chan.receive() => {
@@ -41,7 +41,7 @@ function (mutable i: &IdleAwareFramer_kubernetes6632).monitor() {
                 close(reset_chan)
                 i.reset_chan = nil
                 i.write_lock.unlock()
-                break 'loop_
+                break loop_
             }
         }
     }

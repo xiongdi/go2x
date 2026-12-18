@@ -12,9 +12,9 @@ function init() {
     register("Kubernetes70277", kubernetes70277)
 }
 
-export type WaitFunc_kubernetes70277 = (done: Channel<struct {}>) -> Channel<struct {}>
+export newtype WaitFunc_kubernetes70277 = (done: Channel<struct {}>) -> Channel<struct {}>
 
-export type ConditionFunc_kubernetes70277 = () -> (boolean, Error)
+export newtype ConditionFunc_kubernetes70277 = () -> (boolean, Error)
 
 export function wait_for_kubernetes70277(mutable wait_: WaitFunc_kubernetes70277, mutable fn: ConditionFunc_kubernetes70277, mutable done: Channel<struct {}>) -> Error {
     let mutable c = wait_(done)

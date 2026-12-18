@@ -15,11 +15,11 @@ const CPU_SET_SIZE = CPU_SETSIZE / NCPUBITS
 // and `set_mem_policy`.
 // Note this type can only represent CPU IDs 0 through 1023.
 // Use `CPUSetDynamic`/`new_cpu_set` instead to avoid this limit.
-export type CPUSet = [CpuMask; CPU_SET_SIZE]
+export newtype CPUSet = [CpuMask; CPU_SET_SIZE]
 
 // CPUSetDynamic represents a bit mask of CPUs, to be used with `sched_getaffinity_dynamic`,
 // `sched_setaffinity_dynamic`, and `set_mem_policy_dynamic`. Use `new_cpu_set` to allocate.
-export type CPUSetDynamic = [CpuMask]
+export newtype CPUSetDynamic = [CpuMask]
 
 //x:linkname sched_affinity cmd/vendor/golang.org/x/sys/unix.schedAffinity
 function sched_affinity(trap: uintptr, pid: integer, size: uintptr, ptr: unsafe::Pointer) -> Error {

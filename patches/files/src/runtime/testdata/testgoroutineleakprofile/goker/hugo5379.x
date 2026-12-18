@@ -155,7 +155,7 @@ export function (mutable h: &HugoSites_hugo5379).build() {
     h.render()
 }
 
-export type Pages_hugo5379 = [&Page_hugo5379]
+export newtype Pages_hugo5379 = [&Page_hugo5379]
 
 export struct PageCollections_hugo5379 {
     export pages: Pages_hugo5379,

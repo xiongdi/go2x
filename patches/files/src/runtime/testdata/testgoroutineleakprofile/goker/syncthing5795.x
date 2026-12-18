@@ -60,7 +60,7 @@ function (mutable c: &RawConnection_syncthing5795).dispatcher_loop() {
                 return
             }
         }
-        when msg is {
+        when msg is type {
             &ClusterConfig_syncthing5795 as msg_1 => {
                 c.receiver.cluster_config(msg_1)
             }

@@ -85,18 +85,21 @@ cd path/to/x-project && $XROOT/bin/x.exe test . -count=1
   - 包级变量根据是否被修改决定 `let` / `let mutable`；结构体字段与方法重名时字段加 `_field` 后缀
 - **类型系统**
   - `*T` → `&T`，`[]T` → `[T]`，`[N]T` → `[T; N]`，`map[K]V` → `{K: V}`，`chan T` → `Channel<T>`
+  - 类型声明 `type T ...` → `newtype T = ...`，别名 `type T = U` → `alias T = U`
   - 函数类型 `(a T) R` → `(a: T) -> R` / `-> (R1, R2)`；可变参数 `...T` → `name: [T]...`
-  - `interface{}` → `any`；`error` → `Error`；内置整数/浮点/复数/字符/bool 映射
+  - `interface{}` → `any`；`error` → `Error`；`complex64`/`complex128` 保持原名，内置整数/浮点/字符/bool 映射
   - 泛型类型参数 `<T: Comparable>`、联合约束 `integer | string`、内联匿名 struct/interface 类型
 - **语句与表达式**
   - `if init; cond` 包装为块 + `if`；三段 `for` 转 `while` 并保证 `continue` 先执行 post；范围循环按 slice/map/string/integer/channel 分类翻译；`for {}` → `loop {}`
-  - `switch` → `when ... is { ... }`，支持多值分支、`default`、`fallthrough` 展开、标签 break/continue
-  - 类型开关 → `when x is { T as v => ... }`，按分支使用情况生成绑定
-  - `select` → `wait race { recv/send => ... }`；`go f()` → `concurrently { f() }`
+  - `switch` → `when ... is { ... }`，多值分支用逗号 `1, 2, 3 =>`（`|` 只用于类型联合和按位或）、支持 `default`、`fallthrough` 展开
+  - 类型开关 → `when x is type { T as v => ... }`，按分支使用情况生成绑定
+  - 标签使用普通标识符：`label outer:` / `break outer` / `continue outer` / `jump outer`
+  - 有界切片统一 `a[lo..<hi]`；`for` 半开/闭区间使用 `..<` / `..=`；复合类型前缀不加括号：`{K: V}::new()`、`[T]::with_length(0)`
+  - `select` → `wait race { recv/send => ... }`；`go f()` / `go func() { ... }()` → `concurrently { ... }`
   - 二元表达式按 X 优先级完整加括号；`&^` → `& ~` 并对无类型常量按左侧类型转换
   - 转换 `(x as T)`、断言 `assert_as<T>(x)` / `try_as<T>(x)`、三索引切片模拟、复合字面量（含按字段顺序的位置字面量）、`make/new/append/copy/delete/len/cap` 内建映射
   - 命名返回值按作用域扫描实际使用情况生成局部变量或零值；`//go:` 指令转 `//x:`，`//go:linkname` 本地符号同步重命名
-  - 所有局部变量/参数/接收者统一声明 `mutable` 以规避可变性分析遗漏；`_ = expr` 等空标识符处理
+  - 只对会被重新赋值的局部变量/参数/接收者声明 `mutable`（字段、元素写入和指针修改不需要 `mutable`）；`_ = expr` 等空标识符处理
 
 ## 目录结构
 

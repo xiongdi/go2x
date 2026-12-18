@@ -215,7 +215,7 @@ export function test_goroutine_leak_profile(mutable t: &testing::T) {
                     t.errorf("output:\n%s\n\ngoroutines leaks detected in case with no leaks", output)
                 }
                 let mutable unexpected_leaks = ([string])::with_capacity(found_leaks.length())
-                label 'leaks:
+                label leaks:
                 for leak in found_leaks {
                     let mutable found_new: boolean = false
                     let mutable leak_pattern: &regexp::Regexp = nil
@@ -234,7 +234,7 @@ export function test_goroutine_leak_profile(mutable t: &testing::T) {
                     if leak_pattern == nil {
                         for flaky_leak in tcase.flaky_leaks.keys() {
                             if flaky_leak.match_string(leak) {
-                                continue 'leaks
+                                continue leaks
                             }
                         }
                         unexpected_leaks = unexpected_leaks.appending(leak)

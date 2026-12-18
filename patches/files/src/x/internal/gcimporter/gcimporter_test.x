@@ -270,14 +270,14 @@ export function test_version_handling(mutable t: &testing::T) {
         if err != nil {
             if strings::contains(err.error(), "not the start of an archive file") {
                 when name is {
-                    "test_go1.8_4.a" | "test_go1.8_5.a" => {
+                    "test_go1.8_4.a", "test_go1.8_5.a" => {
                         continue
                     }
                 }
             }
             if strings::contains(err.error(), "no longer supported") {
                 when name is {
-                    "test_go1.7_0.a" | "test_go1.7_1.a" | "test_go1.8_4.a" | "test_go1.8_5.a" | "test_go1.11_0i.a" | "test_go1.11_6b.a" | "test_go1.11_999b.a" | "test_go1.11_999i.a" => {
+                    "test_go1.7_0.a", "test_go1.7_1.a", "test_go1.8_4.a", "test_go1.8_5.a", "test_go1.11_0i.a", "test_go1.11_6b.a", "test_go1.11_999b.a", "test_go1.11_999i.a" => {
                         continue
                     }
                 }
@@ -683,7 +683,7 @@ function lookup_obj(mutable t: &testing::T, mutable scope: &types::Scope, name: 
 }
 
 // ImportMap implements the types.Importer interface.
-type ImportMap = {string: &types::Package}
+newtype ImportMap = {string: &types::Package}
 
 export function (m: ImportMap).import(path: string) -> (&types::Package, Error) {
     return (m[path], nil)

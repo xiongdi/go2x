@@ -62,7 +62,7 @@ function get_size_inner(fd: integer) -> (integer, integer, Error) {
 }
 
 // PasswordReader is an io.Reader that reads from a specific file descriptor.
-type PasswordReader = integer
+newtype PasswordReader = integer
 
 export function (r: PasswordReader).read(buf: [byte]) -> (integer, Error) {
     return unix::read(r as integer, buf)

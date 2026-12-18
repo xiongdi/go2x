@@ -163,7 +163,7 @@ function (s: &State).write_error(err: Error) {
 function err_recover(mutable errp: &Error) {
     let e = recover()
     if e != nil {
-        when e is {
+        when e is type {
             runtime::ErrorValue => {
                 panic(e)
             }
@@ -257,7 +257,7 @@ function (mutable s: &State).walk(dot: reflect::Value, node: parse::Node) {
     s.at(node)
     {
         let node = node
-        when node is {
+        when node is type {
             &parse::ActionNode as node => {
                 let val = s.eval_pipeline(dot, node.pipe)
                 if node.pipe.decl.length() == 0 {
@@ -338,25 +338,25 @@ function is_true_inner(val: reflect::Value) -> (boolean, boolean) {
         return (false, true)
     }
     when val.kind() is {
-        reflect::ARRAY | reflect::MAP | reflect::SLICE | reflect::STRING => {
+        reflect::ARRAY, reflect::MAP, reflect::SLICE, reflect::STRING => {
             truth = val.len() > 0
         }
         reflect::BOOL => {
             truth = val.bool()
         }
-        reflect::COMPLEX64 | reflect::COMPLEX128 => {
+        reflect::COMPLEX64, reflect::COMPLEX128 => {
             truth = val.complex() != 0
         }
-        reflect::CHAN | reflect::FUNC | reflect::POINTER | reflect::UNSAFE_POINTER | reflect::INTERFACE => {
+        reflect::CHAN, reflect::FUNC, reflect::POINTER, reflect::UNSAFE_POINTER, reflect::INTERFACE => {
             truth = not val.is_nil()
         }
-        reflect::INT | reflect::INT8 | reflect::INT16 | reflect::INT32 | reflect::INT64 => {
+        reflect::INT, reflect::INT8, reflect::INT16, reflect::INT32, reflect::INT64 => {
             truth = val.int() != 0
         }
-        reflect::FLOAT32 | reflect::FLOAT64 => {
+        reflect::FLOAT32, reflect::FLOAT64 => {
             truth = val.float() != 0
         }
-        reflect::UINT | reflect::UINT8 | reflect::UINT16 | reflect::UINT32 | reflect::UINT64 | reflect::UINTPTR => {
+        reflect::UINT, reflect::UINT8, reflect::UINT16, reflect::UINT32, reflect::UINT64, reflect::UINTPTR => {
             truth = val.uint() != 0
         }
         reflect::STRUCT => {
@@ -413,7 +413,7 @@ function (mutable s: &State).walk_range(dot: reflect::Value, r: &parse::RangeNod
         s.walk(elem, r.branch_node.list)
     }
     when val.kind() is {
-        reflect::INT | reflect::INT8 | reflect::INT16 | reflect::INT32 | reflect::INT64 | reflect::UINT | reflect::UINT8 | reflect::UINT16 | reflect::UINT32 | reflect::UINT64 | reflect::UINTPTR => {
+        reflect::INT, reflect::INT8, reflect::INT16, reflect::INT32, reflect::INT64, reflect::UINT, reflect::UINT8, reflect::UINT16, reflect::UINT32, reflect::UINT64, reflect::UINTPTR => {
             if r.branch_node.pipe.decl.length() > 1 {
                 s.errorf("can't use %v to iterate over more than one variable", val)
                 break
@@ -428,7 +428,7 @@ function (mutable s: &State).walk_range(dot: reflect::Value, r: &parse::RangeNod
             }
             return
         }
-        reflect::ARRAY | reflect::SLICE => {
+        reflect::ARRAY, reflect::SLICE => {
             if val.len() == 0 {
                 break
             }
@@ -572,7 +572,7 @@ function (mutable s: &State).not_a_function(args: [parse::Node], final: reflect:
 
 function (mutable s: &State).eval_command(dot: reflect::Value, cmd: &parse::CommandNode, final: reflect::Value) -> reflect::Value {
     let first_word = cmd.args[0]
-    when first_word is {
+    when first_word is type {
         &parse::FieldNode as n => {
             return s.eval_field_node(dot, n, cmd.args, final)
         }
@@ -592,9 +592,9 @@ function (mutable s: &State).eval_command(dot: reflect::Value, cmd: &parse::Comm
     }
     s.at(first_word)
     s.not_a_function(cmd.args, final)
-    when first_word is {
+    when first_word is type {
         &parse::BoolNode as word => {
-            return reflect::value_of(word.true_val)
+            return reflect::value_of(word.true)
         }
         &parse::DotNode => {
             return dot
@@ -917,7 +917,7 @@ function (mutable s: &State).eval_call(dot: reflect::Value, mutable fun: reflect
 // can_be_nil reports whether an untyped nil can be assigned to the type. See reflect.Zero.
 function can_be_nil(typ: reflect::Type) -> boolean {
     when typ.kind() is {
-        reflect::CHAN | reflect::FUNC | reflect::INTERFACE | reflect::MAP | reflect::POINTER | reflect::SLICE => {
+        reflect::CHAN, reflect::FUNC, reflect::INTERFACE, reflect::MAP, reflect::POINTER, reflect::SLICE => {
             return true
         }
         reflect::STRUCT => {
@@ -968,7 +968,7 @@ function (mutable s: &State).validate_type(mutable value: reflect::Value, typ: r
 
 function (mutable s: &State).eval_arg(dot: reflect::Value, typ: reflect::Type, n: parse::Node) -> reflect::Value {
     s.at(n)
-    when n is {
+    when n is type {
         &parse::DotNode => {
             return s.validate_type(dot, typ)
         }
@@ -998,13 +998,13 @@ function (mutable s: &State).eval_arg(dot: reflect::Value, typ: reflect::Type, n
         reflect::BOOL => {
             return s.eval_bool(typ, n)
         }
-        reflect::COMPLEX64 | reflect::COMPLEX128 => {
+        reflect::COMPLEX64, reflect::COMPLEX128 => {
             return s.eval_complex(typ, n)
         }
-        reflect::FLOAT32 | reflect::FLOAT64 => {
+        reflect::FLOAT32, reflect::FLOAT64 => {
             return s.eval_float(typ, n)
         }
-        reflect::INT | reflect::INT8 | reflect::INT16 | reflect::INT32 | reflect::INT64 => {
+        reflect::INT, reflect::INT8, reflect::INT16, reflect::INT32, reflect::INT64 => {
             return s.eval_integer(typ, n)
         }
         reflect::INTERFACE => {
@@ -1020,7 +1020,7 @@ function (mutable s: &State).eval_arg(dot: reflect::Value, typ: reflect::Type, n
         reflect::STRING => {
             return s.eval_string(typ, n)
         }
-        reflect::UINT | reflect::UINT8 | reflect::UINT16 | reflect::UINT32 | reflect::UINT64 | reflect::UINTPTR => {
+        reflect::UINT, reflect::UINT8, reflect::UINT16, reflect::UINT32, reflect::UINT64, reflect::UINTPTR => {
             return s.eval_unsigned_integer(typ, n)
         }
     }
@@ -1034,7 +1034,7 @@ function (mutable s: &State).eval_bool(typ: reflect::Type, n: parse::Node) -> re
         let (n, ok) = try_as<&parse::BoolNode>(n)
         if ok {
             let value = reflect::new(typ).elem()
-            value.set_bool(n.true_val)
+            value.set_bool(n.true)
             return value
         }
     }
@@ -1113,9 +1113,9 @@ function (mutable s: &State).eval_complex(typ: reflect::Type, n: parse::Node) ->
 
 function (mutable s: &State).eval_empty_interface(dot: reflect::Value, n: parse::Node) -> reflect::Value {
     s.at(n)
-    when n is {
+    when n is type {
         &parse::BoolNode as n => {
-            return reflect::value_of(n.true_val)
+            return reflect::value_of(n.true)
         }
         &parse::DotNode => {
             return dot
@@ -1201,7 +1201,7 @@ function printable_value(mutable v: reflect::Value) -> (any, boolean) {
             v = v.addr()
         } else {
             when v.kind() is {
-                reflect::CHAN | reflect::FUNC => {
+                reflect::CHAN, reflect::FUNC => {
                     return (nil, false)
                 }
             }

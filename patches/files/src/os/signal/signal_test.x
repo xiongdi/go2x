@@ -837,13 +837,13 @@ export function test_notify_context_cause(mutable t: &testing::T) {
     let mutable err = ctx.err()
     if err == nil {
         t.error("ctx.Err returned nil")
-    } else if not errors::is(err, context::canceled) {
+    } else if not errors::is_(err, context::canceled) {
         t.errorf("error %v is not context.Canceled", err)
     }
     err = context::cause(ctx)
     if err == nil {
         t.error("context.Cause returned nil")
-    } else if not errors::is(err, context::canceled) {
+    } else if not errors::is_(err, context::canceled) {
         t.errorf("cause %v is not context.Canceled", err)
     }
 }

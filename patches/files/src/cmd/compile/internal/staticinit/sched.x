@@ -111,7 +111,7 @@ function (mutable s: &Schedule).try_static_init(n: ir::Node) -> boolean {
             }
             return false
         }
-        ir::OAS2_DOTTYPE | ir::OAS2_FUNC | ir::OAS2_MAPR | ir::OAS2_RECV => {
+        ir::OAS2_DOTTYPE, ir::OAS2_FUNC, ir::OAS2_MAPR, ir::OAS2_RECV => {
             let mutable n = assert_as<&ir::AssignListStmt>(n)
             if n.lhs.length() < 2 or n.rhs.length() != 1 {
                 base::fatalf_at(n.pos(), "unexpected shape for %v: %v", n.op(), n)
@@ -232,7 +232,7 @@ function (mutable s: &Schedule).staticcopy(mutable l: &ir::Name, loff: int64, mu
         ir::OPTRLIT => {
             let r = assert_as<&ir::AddrExpr>(r)
             when r.x.op() is {
-                ir::OARRAYLIT | ir::OSLICELIT | ir::OSTRUCTLIT | ir::OMAPLIT => {
+                ir::OARRAYLIT, ir::OSLICELIT, ir::OSTRUCTLIT, ir::OMAPLIT => {
                     staticdata::init_addr(l, loff, staticdata::global_linksym(s.temps[r]))
                     return true
                 }
@@ -243,7 +243,7 @@ function (mutable s: &Schedule).staticcopy(mutable l: &ir::Name, loff: int64, mu
             staticdata::init_slice(l, loff, staticdata::global_linksym(s.temps[r]), r.len)
             return true
         }
-        ir::OARRAYLIT | ir::OSTRUCTLIT => {
+        ir::OARRAYLIT, ir::OSTRUCTLIT => {
             let r = assert_as<&ir::CompLitExpr>(r)
             let mutable p = s.plans[r]
             for i in 0..<p.e.length() {
@@ -336,7 +336,7 @@ export function (mutable s: &Schedule).static_assign(mutable l: &ir::Name, mutab
                     return false
                 }
                 when r.x.op() is {
-                    ir::OARRAYLIT | ir::OSLICELIT | ir::OMAPLIT | ir::OSTRUCTLIT => {
+                    ir::OARRAYLIT, ir::OSLICELIT, ir::OMAPLIT, ir::OSTRUCTLIT => {
                         let mutable a = static_name(r.x.type())
                         s.temps[r] = a
                         staticdata::init_addr(l, loff, a.linksym())
@@ -352,7 +352,7 @@ export function (mutable s: &Schedule).static_assign(mutable l: &ir::Name, mutab
             }
             let r = assert_as<&ir::AddrExpr>(r)
             when r.x.op() is {
-                ir::OARRAYLIT | ir::OSLICELIT | ir::OMAPLIT | ir::OSTRUCTLIT => {
+                ir::OARRAYLIT, ir::OSLICELIT, ir::OMAPLIT, ir::OSTRUCTLIT => {
                     let mutable a = static_name(r.x.type())
                     s.temps[r] = a
                     staticdata::init_addr(l, loff, a.linksym())
@@ -400,7 +400,7 @@ export function (mutable s: &Schedule).static_assign(mutable l: &ir::Name, mutab
                 return true
             }
         }
-        ir::OARRAYLIT | ir::OSTRUCTLIT => {
+        ir::OARRAYLIT, ir::OSTRUCTLIT => {
             let r = assert_as<&ir::CompLitExpr>(r)
             s.initplan(r)
             let mutable p = s.plans[r]
@@ -490,7 +490,7 @@ function (mutable s: &Schedule).initplan(n: ir::Node) {
     let p = &Plan {}
     s.plans[n] = p
     when n.op() is {
-        ir::OARRAYLIT | ir::OSLICELIT => {
+        ir::OARRAYLIT, ir::OSLICELIT => {
             let mutable n = assert_as<&ir::CompLitExpr>(n)
             let mutable k: int64 = 0
             for a in n.list {
@@ -707,22 +707,22 @@ export function static_loc(n: ir::Node) -> (&ir::Name, int64, boolean) {
 
 function is_side_effect(n: ir::Node) -> boolean {
     when n.op() is {
-        ir::ONAME | ir::ONONAME | ir::OTYPE | ir::OLITERAL | ir::ONIL | ir::OADD | ir::OSUB | ir::OOR | ir::OXOR | ir::OADDSTR | ir::OADDR | ir::OANDAND | ir::OBYTES2_STR | ir::ORUNES2_STR | ir::OSTR2_BYTES | ir::OSTR2_RUNES | ir::OCAP | ir::OCOMPLIT | ir::OMAPLIT | ir::OSTRUCTLIT | ir::OARRAYLIT | ir::OSLICELIT | ir::OPTRLIT | ir::OCONV | ir::OCONVIFACE | ir::OCONVNOP | ir::ODOT | ir::OEQ | ir::ONE | ir::OLT | ir::OLE | ir::OGT | ir::OGE | ir::OKEY | ir::OSTRUCTKEY | ir::OLEN | ir::OMUL | ir::OLSH | ir::ORSH | ir::OAND | ir::OANDNOT | ir::ONEW | ir::ONOT | ir::OBITNOT | ir::OPLUS | ir::ONEG | ir::OOROR | ir::OPAREN | ir::ORUNESTR | ir::OREAL | ir::OIMAG | ir::OCOMPLEX => {
+        ir::ONAME, ir::ONONAME, ir::OTYPE, ir::OLITERAL, ir::ONIL, ir::OADD, ir::OSUB, ir::OOR, ir::OXOR, ir::OADDSTR, ir::OADDR, ir::OANDAND, ir::OBYTES2_STR, ir::ORUNES2_STR, ir::OSTR2_BYTES, ir::OSTR2_RUNES, ir::OCAP, ir::OCOMPLIT, ir::OMAPLIT, ir::OSTRUCTLIT, ir::OARRAYLIT, ir::OSLICELIT, ir::OPTRLIT, ir::OCONV, ir::OCONVIFACE, ir::OCONVNOP, ir::ODOT, ir::OEQ, ir::ONE, ir::OLT, ir::OLE, ir::OGT, ir::OGE, ir::OKEY, ir::OSTRUCTKEY, ir::OLEN, ir::OMUL, ir::OLSH, ir::ORSH, ir::OAND, ir::OANDNOT, ir::ONEW, ir::ONOT, ir::OBITNOT, ir::OPLUS, ir::ONEG, ir::OOROR, ir::OPAREN, ir::ORUNESTR, ir::OREAL, ir::OIMAG, ir::OCOMPLEX => {
             return false
         }
-        ir::ODIV | ir::OMOD => {
+        ir::ODIV, ir::OMOD => {
             let n = assert_as<&ir::BinaryExpr>(n)
             if n.y.op() != ir::OLITERAL or constant::sign(n.y.val()) == 0 {
                 return true
             }
         }
-        ir::OMAKECHAN | ir::OMAKEMAP => {
+        ir::OMAKECHAN, ir::OMAKEMAP => {
             let n = assert_as<&ir::MakeExpr>(n)
             if not ir::is_const(n.len, constant::INT) or constant::sign(n.len.val()) != 0 {
                 return true
             }
         }
-        ir::OMAKESLICE | ir::OMAKESLICECOPY => {
+        ir::OMAKESLICE, ir::OMAKESLICECOPY => {
             return true
         }
         _ => {
@@ -750,10 +750,10 @@ function may_modify_pkg_var(n: ir::Node) -> boolean {
     }
     return ir::any_val(n, function(n: ir::Node) -> boolean {
         when n.op() is {
-            ir::OCALLFUNC | ir::OCALLINTER => {
+            ir::OCALLFUNC, ir::OCALLINTER => {
                 return not ir::is_func_pc_intrinsic(assert_as<&ir::CallExpr>(n))
             }
-            ir::OAPPEND | ir::OCLEAR | ir::OCOPY => {
+            ir::OAPPEND, ir::OCLEAR, ir::OCOPY => {
                 return true
             }
             ir::OASOP => {
@@ -768,7 +768,7 @@ function may_modify_pkg_var(n: ir::Node) -> boolean {
                     return true
                 }
             }
-            ir::OAS2 | ir::OAS2_DOTTYPE | ir::OAS2_FUNC | ir::OAS2_MAPR | ir::OAS2_RECV => {
+            ir::OAS2, ir::OAS2_DOTTYPE, ir::OAS2_FUNC, ir::OAS2_MAPR, ir::OAS2_RECV => {
                 let n = assert_as<&ir::AssignListStmt>(n)
                 for lhs in n.lhs {
                     if not safe_lhs(lhs) {
@@ -789,7 +789,7 @@ function can_repeat(n: ir::Node) -> boolean {
             return true
         }
         when n.op() is {
-            ir::OMAKECHAN | ir::OMAKEMAP | ir::OMAKESLICE | ir::OMAKESLICECOPY | ir::OMAPLIT | ir::ONEW | ir::OPTRLIT | ir::OSLICELIT | ir::OSTR2_BYTES | ir::OSTR2_RUNES => {
+            ir::OMAKECHAN, ir::OMAKEMAP, ir::OMAKESLICE, ir::OMAKESLICECOPY, ir::OMAPLIT, ir::ONEW, ir::OPTRLIT, ir::OSLICELIT, ir::OSTR2_BYTES, ir::OSTR2_RUNES => {
                 return true
             }
         }
@@ -824,7 +824,7 @@ function subst(mutable n: ir::Node, m: {&ir::Name: ir::Node}) -> (ir::Node, bool
                 }
                 return x
             }
-            ir::ONONAME | ir::OLITERAL | ir::ONIL | ir::OTYPE => {
+            ir::ONONAME, ir::OLITERAL, ir::ONIL, ir::OTYPE => {
                 return x
             }
         }

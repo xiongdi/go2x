@@ -947,7 +947,7 @@ export function test_implicits_info(mutable t: &testing::T) {
         for (n, obj) in info.implicits {
             {
                 let x = n
-                when x is {
+                when x is type {
                     &syntax::ImportDecl => {
                         got = "importSpec"
                     }
@@ -1134,7 +1134,7 @@ export function test_scopes_info(mutable t: &testing::T) {
         }
         for (node, scope) in info.scopes {
             let mutable kind: string = ""
-            when node is {
+            when node is type {
                 &syntax::File => {
                     kind = "file"
                 }
@@ -1245,7 +1245,7 @@ export function test_files(mutable t: &testing::T) {
     }
 }
 
-type TestImporter = {string: &Package}
+newtype TestImporter = {string: &Package}
 
 export function (m: TestImporter).import(path: string) -> (&Package, Error) {
     {
@@ -1739,7 +1739,7 @@ export function test_object_parents(mutable t: &testing::T) {
             continue
         }
         let mutable want_parent = true
-        when obj is {
+        when obj is type {
             &Var as obj => {
                 if obj.is_field() {
                     want_parent = false
@@ -2024,7 +2024,7 @@ export function test_instantiated_objects(mutable t: &testing::T) {
 }
 
 function origin_object(obj: Object) -> Object {
-    when obj is {
+    when obj is type {
         &Var as obj => {
             return obj.origin()
         }

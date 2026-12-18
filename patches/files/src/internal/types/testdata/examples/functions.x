@@ -194,12 +194,12 @@ function g3<T>(_: &T, _: [T]...) {
 }
 
 function _() {
-    type IntSlice = [integer]
+    newtype IntSlice = [integer]
     g1(([integer])::with_length(0))
     g1(IntSlice::with_length(0))
     g2(nil, 0)
 
-    type MyString = string
+    newtype MyString = string
     let mutable s1: string = ""
     g3(nil, "1", ("2" as MyString), "3")
     g3(& /* ERROR "cannot use &s1 (value of type *string) as *myString value in argument to g3" */ s1, "1", ("2" as MyString), "3")
@@ -223,7 +223,7 @@ function append<T>(mutable s: [T], mutable t: [T]...) -> [T] {
 
 function _() {
     let mutable f: () -> unit = nil
-    type Funcs = [() -> unit]
+    newtype Funcs = [() -> unit]
     let mutable funcs: Funcs = nil
     _ = append(funcs, f)
 }

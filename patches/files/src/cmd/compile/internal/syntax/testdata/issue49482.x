@@ -18,12 +18,12 @@ struct _<P: (&struct {})> {}
 struct _<P: ([integer])> {}
 
 // array declarations
-type _ = [struct {}; P(T)]
-type _ = [struct {}; P((T))]
-type _ = [struct {}; P * *T] // this could be a name followed by a type but it makes the rules more complicated
-type _ = [struct {}; P * T]
-type _ = [struct {}; P(*T)]
-type _ = [struct {}; P(**T)]
-type _ = [struct {}; P * T - T]
-type _ = [struct {}; P*T-T /* ERROR unexpected comma */ ,]
-type _ = [struct {}; 10 /* ERROR unexpected comma */ ,]
+newtype _ = [struct {}; P(T)]
+newtype _ = [struct {}; P((T))]
+newtype _ = [struct {}; P * *T] // this could be a name followed by a type but it makes the rules more complicated
+newtype _ = [struct {}; P * T]
+newtype _ = [struct {}; P(*T)]
+newtype _ = [struct {}; P(**T)]
+newtype _ = [struct {}; P * T - T]
+newtype _ = [struct {}; P*T-T /* ERROR unexpected comma */ ,]
+newtype _ = [struct {}; 10 /* ERROR unexpected comma */ ,]

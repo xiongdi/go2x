@@ -20,7 +20,7 @@ function (mutable e: &Escape).call(ks: [Hole], call: ir::Node) {
         e.expr(k.note(call, "call parameter"), arg)
     }
     when call.op() is {
-        ir::OCALLFUNC | ir::OCALLINTER => {
+        ir::OCALLFUNC, ir::OCALLINTER => {
             let mutable call = assert_as<&ir::CallExpr>(call)
             typecheck::assert_fixed_call(call)
             let mutable fns: [&ir::Name] = nil
@@ -160,21 +160,21 @@ function (mutable e: &Escape).call(ks: [Hole], call: ir::Node) {
             e.discard(call.x)
             e.discard(call.y)
         }
-        ir::ODELETE | ir::OPRINT | ir::OPRINTLN | ir::ORECOVER => {
+        ir::ODELETE, ir::OPRINT, ir::OPRINTLN, ir::ORECOVER => {
             let call = assert_as<&ir::CallExpr>(call)
             for arg in call.args {
                 e.discard(arg)
             }
             e.discard(call.r_type)
         }
-        ir::OMIN | ir::OMAX => {
+        ir::OMIN, ir::OMAX => {
             let call = assert_as<&ir::CallExpr>(call)
             for arg in call.args {
                 argument(ks[0], arg)
             }
             e.discard(call.r_type)
         }
-        ir::OLEN | ir::OCAP | ir::OREAL | ir::OIMAG | ir::OCLOSE => {
+        ir::OLEN, ir::OCAP, ir::OREAL, ir::OIMAG, ir::OCLOSE => {
             let call = assert_as<&ir::UnaryExpr>(call)
             e.discard(call.x)
         }
@@ -182,11 +182,11 @@ function (mutable e: &Escape).call(ks: [Hole], call: ir::Node) {
             let call = assert_as<&ir::UnaryExpr>(call)
             argument(e.batch.mutator_hole(), call.x)
         }
-        ir::OUNSAFESTRINGDATA | ir::OUNSAFESLICEDATA => {
+        ir::OUNSAFESTRINGDATA, ir::OUNSAFESLICEDATA => {
             let call = assert_as<&ir::UnaryExpr>(call)
             argument(ks[0], call.x)
         }
-        ir::OUNSAFEADD | ir::OUNSAFESLICE | ir::OUNSAFESTRING => {
+        ir::OUNSAFEADD, ir::OUNSAFESLICE, ir::OUNSAFESTRING => {
             let call = assert_as<&ir::BinaryExpr>(call)
             argument(ks[0], call.x)
             e.discard(call.y)

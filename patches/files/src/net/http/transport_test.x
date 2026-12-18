@@ -871,7 +871,7 @@ function test_transport_max_conns_per_host_dial_cancellation_inner(mutable t: &t
     defer set_pending_dial_hooks(nil, nil)
     let (mutable req, _) = new_request_with_context(ctx, "GET", ts.url, nil)
     let (_, mutable err) = c.do(req)
-    if not errors::is(err, context::canceled) {
+    if not errors::is_(err, context::canceled) {
         t.errorf("expected error %v, got %v", context::canceled, err)
     }
     set_pending_dial_hooks(nil, nil)
@@ -2872,7 +2872,7 @@ function run_cancel_test_transport(mutable t: &testing::T, mode: TestMode, f: (&
                 tr.cancel_request(req)
             },
             check_err: function(when_val: string, err: Error) {
-                if not errors::is(err, export_err_request_canceled) and not errors::is(err, export_err_request_canceled_conn) {
+                if not errors::is_(err, export_err_request_canceled) and not errors::is_(err, export_err_request_canceled_conn) {
                     t.errorf("%v error = %v, want errRequestCanceled or errRequestCanceledConn", when_val, err)
                 }
             },
@@ -2896,7 +2896,7 @@ function run_cancel_test_channel(mutable t: &testing::T, mode: TestMode, f: (&te
             cancel_once()
         },
         check_err: function(when_val: string, err: Error) {
-            if not errors::is(err, export_err_request_canceled) and not errors::is(err, export_err_request_canceled_conn) {
+            if not errors::is_(err, export_err_request_canceled) and not errors::is_(err, export_err_request_canceled_conn) {
                 t.errorf("%v error = %v, want errRequestCanceled or errRequestCanceledConn", when_val, err)
             }
         },
@@ -2915,7 +2915,7 @@ function run_cancel_test_context(mutable t: &testing::T, mode: TestMode, f: (&te
             cancel()
         },
         check_err: function(when_val: string, err: Error) {
-            if not errors::is(err, context::canceled) {
+            if not errors::is_(err, context::canceled) {
                 t.errorf("%v error = %v, want context.Canceled", when_val, err)
             }
         },
@@ -3915,7 +3915,7 @@ function test_tls_server_closes_connection_inner(mutable t: &testing::T, mode: T
 // ByteFromChanReader is an io.Reader that reads a single byte at a
 // time from the channel. When the channel is closed, the reader
 // returns io.EOF.
-type ByteFromChanReader = Channel<byte>
+newtype ByteFromChanReader = Channel<byte>
 
 export function (c: ByteFromChanReader).read(mutable p: [byte]) -> (integer, Error) {
     let n: integer = 0
@@ -4032,7 +4032,7 @@ function test_transport_issue10457_inner(mutable t: &testing::T, mode: TestMode)
     }
 }
 
-type CloserFunc = () -> Error
+newtype CloserFunc = () -> Error
 
 export function (f: CloserFunc).close() -> Error {
     return f()
@@ -5672,7 +5672,7 @@ function test_transport_idle_conn_timeout_inner(mutable t: &testing::T, mode: Te
         t.skip("skipping in short mode")
     }
     let mutable timeout = 1 * time::MILLISECOND
-    label 'timeout_loop:
+    label timeout_loop:
     loop {
         let mutable cst = new_client_server_test(t, mode, function(w: ResponseWriter, r: &Request) {
         } as HandlerFunc)
@@ -5725,7 +5725,7 @@ function test_transport_idle_conn_timeout_inner(mutable t: &testing::T, mode: Te
                     t.logf("idle conn timeout %v appears to be too short; retrying with longer", timeout)
                     timeout *= 2
                     cst.close()
-                    continue 'timeout_loop
+                    continue timeout_loop
                 }
                 time::sleep(timeout / 2)
                 i += 1
@@ -6028,7 +6028,7 @@ function test_transport_proxy_get_connect_header_inner(mutable t: &testing::T, m
 
 let err_fake_round_trip = errors::new("fake roundtrip")
 
-type FuncRoundTripper = () -> unit
+newtype FuncRoundTripper = () -> unit
 
 export function (fn: FuncRoundTripper).round_trip(_: &Request) -> (&Response, Error) {
     fn()
@@ -6179,7 +6179,7 @@ function test_no_body_on_chunked304_response_inner(mutable t: &testing::T, mode:
     }
 }
 
-type FuncWriter = ([byte]) -> (integer, Error)
+newtype FuncWriter = ([byte]) -> (integer, Error)
 
 export function (f: FuncWriter).write(p: [byte]) -> (integer, Error) {
     return f(p)
@@ -6896,7 +6896,7 @@ function test_invalid_header_response_inner(mutable t: &testing::T, mode: TestMo
     }
 }
 
-type BodyCloser = boolean
+newtype BodyCloser = boolean
 
 export function (mutable bc: &BodyCloser).close() -> Error {
     *bc = true
@@ -7164,7 +7164,7 @@ export function (CancelProto).round_trip(req: &Request) -> (&Response, Error) {
     return (nil, err_cancel_proto)
 }
 
-type RoundTripFunc = (&Request) -> (&Response, Error)
+newtype RoundTripFunc = (&Request) -> (&Response, Error)
 
 export function (f: RoundTripFunc).round_trip(r: &Request) -> (&Response, Error) {
     return f(r)
@@ -7407,7 +7407,7 @@ function test_cancel_request_when_sharing_connection_inner(mutable t: &testing::
         if err == nil {
             res.body.close()
         }
-        if not errors::is(err, context::canceled) {
+        if not errors::is_(err, context::canceled) {
             t.errorf("request 2: got err %v, want Canceled", err)
         }
         idlec.close()
@@ -7629,7 +7629,7 @@ export function test_transport_response_body_drain_read_and_close(t: &testing::T
             if tc.close_early {
                 {
                     let err = res.body.close()
-                    if not errors::is(err, tc.want_close_err) {
+                    if not errors::is_(err, tc.want_close_err) {
                         t.fatalf("Close = %v, want %v", err, tc.want_close_err)
                     }
                 }
@@ -7643,7 +7643,7 @@ export function test_transport_response_body_drain_read_and_close(t: &testing::T
                 synctest::wait()
                 {
                     let err = read_err.receive()
-                    if not errors::is(err, tc.want_read_err) {
+                    if not errors::is_(err, tc.want_read_err) {
                         t.fatalf("Read = %v, want %v", err, tc.want_read_err)
                     }
                 }
@@ -7651,7 +7651,7 @@ export function test_transport_response_body_drain_read_and_close(t: &testing::T
             if tc.close_after_read {
                 {
                     let err = res.body.close()
-                    if not errors::is(err, tc.want_close_err) {
+                    if not errors::is_(err, tc.want_close_err) {
                         t.fatalf("Close = %v, want %v", err, tc.want_close_err)
                     }
                 }
