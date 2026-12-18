@@ -399,6 +399,53 @@ func TestTranslateAnonymousStructFieldNoCollision(t *testing.T) {
 	}
 }
 
+func TestTranslateBitclearShiftNoConstCast(t *testing.T) {
+	src := t.TempDir()
+	writeTestFile(t, filepath.Join(src, "go.mod"), "module example.com/bits\n\ngo 1.24\n")
+	writeTestFile(t, filepath.Join(src, "types_a.go"), "package bits\n\ntype FdSet struct {\n\tBits [16]int64\n}\n")
+	writeTestFile(t, filepath.Join(src, "types_z.go"), "package bits\n\ntype FdSet struct {\n\tBits [64]int32\n}\n")
+	writeTestFile(t, filepath.Join(src, "fdset.go"), "package bits\n\nfunc (fds *FdSet) Clear(fd int) {\n\tfds.Bits[fd/64] &^= 1 << (uintptr(fd) % 64)\n}\n\nfunc Mask(x int32) int32 {\n\tx &^= 1 << 3\n\treturn x\n}\n")
+	dst := t.TempDir()
+	if _, err := Translate(src, dst, "", nil, false); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(dst, "fdset.x"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	if !strings.Contains(text, "fds.bits[fd / 64] &= ~(1 <<") {
+		t.Errorf("non-constant shift should not be cast to inferred platform width:\n%s", text)
+	}
+	if strings.Contains(text, "fds.bits[fd / 64] &= ~((1 <<") && strings.Contains(text, "as int32)") {
+		t.Errorf("non-constant shift unexpectedly cast:\n%s", text)
+	}
+	if !strings.Contains(text, "x &= ~(1 << 3 as int32)") {
+		t.Errorf("constant shift should keep its cast:\n%s", text)
+	}
+}
+
+func TestTranslateUnsafeSizeofBitclearType(t *testing.T) {
+	src := t.TempDir()
+	writeTestFile(t, filepath.Join(src, "go.mod"), "module example.com/app\n\ngo 1.24\n")
+	writeTestFile(t, filepath.Join(src, "app.go"), "package app\n\nimport \"unsafe\"\n\nfunc NewPage[T any]() uintptr {\n\tconst pageSize = 4096\n\treturn (unsafe.Sizeof(*new(T)) + pageSize - 1) &^ (pageSize - 1)\n}\n")
+	dst := t.TempDir()
+	if _, err := Translate(src, dst, "", nil, false); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(dst, "app.x"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	if !strings.Contains(text, "as uintptr") {
+		t.Errorf("unsafe.Sizeof bitclear should cast to uintptr:\n%s", text)
+	}
+	if strings.Contains(text, "as integer") {
+		t.Errorf("unsafe.Sizeof bitclear should not cast to integer:\n%s", text)
+	}
+}
+
 func TestTranslateTreePaths(t *testing.T) {
 	src := filepath.Join("..", "..", "fixtures", "tree")
 	dst := t.TempDir()

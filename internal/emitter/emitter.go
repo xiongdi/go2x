@@ -3309,10 +3309,10 @@ func (e *Emitter) callResultTypes(n *xast.Node, scope *Scope, seen map[*xast.Nod
 							return res
 						}
 					}
+					if t := e.stdlibCallResult(imp, x.Str("name"), sel.Str("name")); t != nil {
+						return []*xast.Node{t}
+					}
 					if imp.XSyms != nil {
-						if t := e.stdlibCallResult(imp, x.Str("name"), sel.Str("name")); t != nil {
-							return []*xast.Node{t}
-						}
 						sn := naming.Snake(sel.Str("name"))
 						raw := imp.XSyms.FuncResults[sn]
 						if raw == "" {

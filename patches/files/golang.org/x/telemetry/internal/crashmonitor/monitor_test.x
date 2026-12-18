@@ -190,7 +190,7 @@ export function test_start(t: &testing::T) {
             t_4.fatalf("failed to read file: %v", err_3)
         }
         let got_2 = sanitize(counter::decode_stack((data_3 as string)))
-        let want_re_2 = regexp::must_compile("(?m)crash/crash\nruntime.*\nruntime.ReadMemStats.func.*:--\nruntime.systemstack:--\nruntime.ReadMemStats:--\ngolang.org/x/telemetry/internal/crashmonitor_test.*\ngolang.org/x/telemetry/internal/crashmonitor_test.test_main.func5:\\+1,.*\nruntime.goexit:--")
+        let want_re_2 = regexp::must_compile("(?m)crash/crash\nruntime.*\nruntime.read_mem_stats.func.*:--\nruntime.systemstack:--\nruntime.ReadMemStats:--\ngolang.org/x/telemetry/internal/crashmonitor_test.*\ngolang.org/x/telemetry/internal/crashmonitor_test.test_main.func5:\\+1,.*\nruntime.goexit:--")
         if not want_re_2.match_string(got_2) {
             t_4.errorf("got counter name <<%s>>, want match for <<%s>>", got_2, want_re_2)
         }

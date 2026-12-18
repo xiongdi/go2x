@@ -695,6 +695,16 @@ func (e *Emitter) bitclearOperand(y, leftNode *xast.Node, scope *Scope, ind int)
 	case "Ident", "SelectorExpr", "ParenExpr", "BinaryExpr", "UnaryExpr":
 		cast = true
 	}
+	// A non-constant shift is contextually typed in X just like in Go, and
+	// its operand type cannot always be inferred reliably when a package
+	// has multiple build-tagged declarations of the same type. Casting there
+	// can pick the wrong platform's integer width; skip the cast instead.
+	if inner := unwrapParen(y); xast.Kind(inner) == "BinaryExpr" {
+		op := xast.TokStr(inner, "op")
+		if (op == "<<" || op == ">>") && !e.isConstExpr(inner.Node("y"), scope) {
+			cast = false
+		}
+	}
 	if cast {
 		if ts, ok := e.bitclearCastType(leftNode, scope); ok {
 			return "(" + rv + " as " + ts + ")"
@@ -717,7 +727,7 @@ func (e *Emitter) bitclearCastType(leftNode *xast.Node, scope *Scope) (string, b
 		nm := base.Str("name")
 		_, isBuiltin := naming.BuiltinTypeMap[nm]
 		switch nm {
-		case "bool", "string", "error", "any", "uintptr":
+		case "bool", "string", "error", "any":
 			isBuiltin = false
 		}
 		if isBuiltin {
@@ -742,6 +752,70 @@ func (e *Emitter) bitclearCastType(leftNode *xast.Node, scope *Scope) (string, b
 		return ts, true
 	}
 	return "", false
+}
+
+// isConstExpr reports whether n is definitely a Go constant expression.
+// Unknown forms return false so callers keep type casts where folding could
+// yield an untyped negative value.
+func (e *Emitter) isConstExpr(n *xast.Node, scope *Scope) bool {
+	if n == nil {
+		return false
+	}
+	switch xast.Kind(n) {
+	case "BasicLit":
+		return true
+	case "ParenExpr":
+		return e.isConstExpr(n.Node("x"), scope)
+	case "UnaryExpr":
+		op := xast.TokStr(n, "op")
+		if op == "&" || op == "*" || op == "<-" {
+			return false
+		}
+		return e.isConstExpr(n.Node("x"), scope)
+	case "BinaryExpr":
+		return e.isConstExpr(n.Node("x"), scope) && e.isConstExpr(n.Node("y"), scope)
+	case "Ident":
+		name := n.Str("name")
+		if name == "true" || name == "false" || name == "iota" {
+			return true
+		}
+		if scope != nil {
+			if b := scope.Lookup(name); b != nil {
+				return b.Kind == "const"
+			}
+		}
+		if e.Fm.ImportByName[name] != nil {
+			return false
+		}
+		if d := e.Pkg.Decls[name]; d != nil {
+			return d.Kind == "const"
+		}
+		if len(e.Fm.DotImports) > 0 {
+			for _, imp := range e.Fm.DotImports {
+				if imp.Pkg != nil {
+					if d := imp.Pkg.Decls[name]; d != nil {
+						return d.Kind == "const"
+					}
+				}
+			}
+		}
+		return false
+	case "SelectorExpr":
+		x := n.Node("x")
+		sel := n.Node("sel")
+		if xast.Kind(x) == "Ident" && xast.Kind(sel) == "Ident" {
+			name := x.Str("name")
+			if scope == nil || scope.Lookup(name) == nil {
+				if imp := e.Fm.ImportByName[name]; imp != nil && imp.Pkg != nil {
+					if d := imp.Pkg.Decls[sel.Str("name")]; d != nil {
+						return d.Kind == "const"
+					}
+				}
+			}
+		}
+		return false
+	}
+	return false
 }
 
 func (e *Emitter) emitIndexExpr(n *xast.Node, scope *Scope, ind int) string {
@@ -2726,6 +2800,11 @@ func (e *Emitter) stdlibCallResult(imp *packages.ImportSpec, pkgIdent, fn string
 		return nil
 	}
 	switch imp.Path {
+	case "unsafe":
+		switch fn {
+		case "Sizeof", "Alignof", "Offsetof":
+			return mkIdent("uintptr")
+		}
 	case "archive/zip":
 		switch fn {
 		case "OpenReader":

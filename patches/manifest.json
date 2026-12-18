@@ -4425,6 +4425,24 @@
       "source": "gopls/vendor/golang.org/x/tools/go/analysis/checker/checker.go",
       "target": "gopls/vendor/golang.org/x/tools/go/analysis/checker/checker.x",
       "file": "golang.org/x/tools/gopls/gopls/vendor/golang.org/x/tools/go/analysis/checker/checker.x"
+    },
+    {
+      "module": "golang.org/x/telemetry",
+      "source": "cmd/stacks/stacks_test.go",
+      "target": "cmd/stacks/stacks_test.x",
+      "file": "golang.org/x/telemetry/cmd/stacks/stacks_test.x"
+    },
+    {
+      "module": "golang.org/x/tools",
+      "source": "go/analysis/internal/analysisflags/flags_test.go",
+      "target": "x/analysis/internal/analysisflags/flags_test.x",
+      "file": "golang.org/x/tools/x/analysis/internal/analysisflags/flags_test.x"
+    },
+    {
+      "module": "golang.org/x/tools",
+      "source": "go/analysis/multichecker/multichecker_test.go",
+      "target": "x/analysis/multichecker/multichecker_test.x",
+      "file": "golang.org/x/tools/x/analysis/multichecker/multichecker_test.x"
     }
   ]
 }

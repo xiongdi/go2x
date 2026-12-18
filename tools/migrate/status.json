@@ -98,7 +98,7 @@
         "blake2s/blake2s_amd64.s",
         "salsa20/salsa/salsa20_amd64.s"
       ],
-      "notes": "root and x509roots/fallback nested module pass build/test; 7 _asm generator-only nested modules (avo) not vendored/built; assembly symbol references translated",
+      "notes": "root and x509roots/fallback nested module pass build/test on Windows and Linux/amd64 (Linux pebble ACME tests require Go 1.27.5 toolchain in PATH); 7 _asm generator-only nested modules (avo) not vendored/built; assembly symbol references translated",
       "blocked_reason": ""
     },
     "debug": {
@@ -253,7 +253,7 @@
       "patches": [
         "vector/acc_amd64.s"
       ],
-      "notes": "root build/test pass; named slice make (color.Palette) and assembly preserved",
+      "notes": "root build/test pass on Windows and Linux/amd64; named slice make (color.Palette) and assembly preserved",
       "blocked_reason": ""
     },
     "mobile": {
@@ -303,7 +303,7 @@
         "bpf/instructions_test.go",
         "bpf/vm_test.go"
       ],
-      "notes": "root build/test pass; vendored crypto assembly symbol references translated",
+      "notes": "root build/test pass on Windows and Linux/amd64; vendored crypto assembly symbol references translated",
       "blocked_reason": ""
     },
     "oauth2": {
@@ -317,7 +317,7 @@
         "cloud.google.com/go/compute/metadata"
       ],
       "patches": [],
-      "notes": "root build/test pass; temp result.*.json files created by Windows tests removed before publish",
+      "notes": "root build/test pass on Windows and Linux/amd64; temp result.*.json files created by Windows tests removed before publish",
       "blocked_reason": ""
     },
     "open2opaque": {
@@ -544,9 +544,10 @@
         "cmd/gotelemetry/help_test.go",
         "internal/counter/counter_test.go",
         "internal/crashmonitor/monitor_test.go",
-        "godev/cmd/telemetrygodev/main_test.go"
+        "godev/cmd/telemetrygodev/main_test.go",
+        "cmd/stacks/stacks_test.go"
       ],
-      "notes": "root, config and godev nested modules pass build/test; godev test gate adapted to X x.mod layout; vendored assembly translated",
+      "notes": "root, config and godev nested modules pass build/test on Windows and Linux/amd64; godev test gate adapted to X x.mod layout; Linux stacks tests test_read_pc_line_table and test_update_issues skip (download source from internet); crashmonitor systemstack regex uses X runtime symbol spelling; vendored assembly translated",
       "blocked_reason": ""
     },
     "term": {
@@ -650,10 +651,12 @@
         "gopls/vendor/golang.org/x/tools/go/ast/edge/edge.go",
         "gopls/vendor/golang.org/x/tools/go/ast/astutil/rewrite.go",
         "gopls/vendor/golang.org/x/tools/internal/testenv/testenv.go",
-        "gopls/vendor/golang.org/x/tools/go/analysis/checker/checker.go"
+        "gopls/vendor/golang.org/x/tools/go/analysis/checker/checker.go",
+        "go/analysis/internal/analysisflags/flags_test.go",
+        "go/analysis/multichecker/multichecker_test.go"
       ],
       "preserve_testdata": true,
-      "notes": "root build/test pass (cgo tests skipped for CGO_ENABLED=0; tool-building tests use x; Go fixtures use Go 1.27.5 GOROOT). Nested gopls and doc/assets modules build; doc/assets test pass. gopls test suite not green (test-only translation gaps: local type decls edge_set/change_map, dot-import shownDocument shadowing, reflect panics in mcp/cmd integration tests)",
+      "notes": "root build/test pass on Windows and Linux/amd64 (cgo tests skipped for CGO_ENABLED=0; tool-building tests use x or Go 1.27.5 GOROOT); nested gopls and doc/assets modules build on Windows and Linux, doc/assets test pass; Linux-only analysis test run flags use X test names; gopls test suite not green (test-only translation gaps: local type decls edge_set/change_map, dot-import shownDocument shadowing, reflect panics in mcp/cmd integration tests)",
       "blocked_reason": ""
     },
     "tour": {

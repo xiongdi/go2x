@@ -830,6 +830,19 @@ func (e *Environment) StdDir(xpath string) string {
 	return filepath.Join(e.XRoot, "src", filepath.FromSlash(xpath))
 }
 
+func isXBuildIgnoredText(text string) bool {
+	for _, line := range splitLinesPython(text) {
+		s := strings.TrimSpace(line)
+		if strings.HasPrefix(s, "module ") {
+			break
+		}
+		if s == "//x:build ignore" {
+			return true
+		}
+	}
+	return false
+}
+
 func (e *Environment) ScanXPackage(xpath string) *XPackageSymbols {
 	if syms, ok := e.xScanCache[xpath]; ok {
 		return syms
@@ -854,6 +867,9 @@ func (e *Environment) ScanXPackage(xpath string) *XPackageSymbols {
 					continue
 				}
 				text := readXText(p)
+				if isXBuildIgnoredText(text) {
+					continue
+				}
 				syms.ScanText(text)
 			}
 		}
