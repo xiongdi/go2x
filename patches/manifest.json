@@ -4443,6 +4443,18 @@
       "source": "go/analysis/multichecker/multichecker_test.go",
       "target": "x/analysis/multichecker/multichecker_test.x",
       "file": "golang.org/x/tools/x/analysis/multichecker/multichecker_test.x"
+    },
+    {
+      "module": "golang.org/x/oauth2",
+      "source": "google/default_test.go",
+      "target": "google/default_test.x",
+      "file": "golang.org/x/oauth2/google/default_test.x"
+    },
+    {
+      "module": "golang.org/x/oauth2",
+      "source": "google/externalaccount/aws_test.go",
+      "target": "google/externalaccount/aws_test.x",
+      "file": "golang.org/x/oauth2/google/externalaccount/aws_test.x"
     }
   ]
 }
